@@ -1,0 +1,203 @@
+
+/*
+ * Project: Medical Math
+ * Author: Devjeet Kumar Dawn
+ * Copyright (c) 2026 Devjeet Kumar Dawn
+ * Project ID: MM-DEVJEET-2026
+ *
+ * Original source code. All rights reserved.
+ */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #0b1120;
+    color: #ffffff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Header */
+
+header {
+    padding: 25px 7%;
+    background: #111c30;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header h2 {
+    color: #60a5fa;
+}
+
+header span {
+    color: #94a3b8;
+}
+
+/* Main section */
+
+main {
+    padding: 70px 7%;
+    flex: 1;
+}
+
+.hero {
+    margin-bottom: 50px;
+}
+
+.hero h1 {
+    font-size: 38px;
+    margin-bottom: 15px;
+}
+
+.hero p {
+    color: #94a3b8;
+    line-height: 1.7;
+}
+
+/* Dashboard */
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(240px, 1fr)
+    );
+    gap: 25px;
+}
+
+.card {
+    background: #162238;
+    border: 1px solid #263650;
+    border-radius: 12px;
+    padding: 28px;
+}
+
+.card h3 {
+    margin-bottom: 18px;
+    color: #60a5fa;
+}
+
+.card p {
+    color: #cbd5e1;
+    margin-bottom: 20px;
+    line-height: 1.6;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+.status {
+    color: #fbbf24;
+    font-size: 14px;
+}
+
+/* Developer Footer */
+
+footer {
+    background: #111c30;
+    border-top: 1px solid #263650;
+    padding: 35px 7% 20px;
+}
+
+.footer-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 30px;
+    padding-bottom: 25px;
+}
+
+.footer-brand h3 {
+    color: #60a5fa;
+    margin-bottom: 10px;
+}
+
+.footer-brand p,
+.footer-developer p {
+    color: #94a3b8;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.footer-developer h4 {
+    color: #ffffff;
+    margin-bottom: 10px;
+}
+
+.social-links {
+    display: flex;
+    gap: 18px;
+    margin-top: 12px;
+}
+
+.social-links a {
+    color: #60a5fa;
+    text-decoration: none;
+    font-size: 14px;
+    transition: color 0.2s ease;
+}
+
+.social-links a:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+.footer-bottom {
+    border-top: 1px solid #263650;
+    padding-top: 18px;
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.footer-bottom p {
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* Responsive Design */
+
+@media (max-width: 600px) {
+
+    header {
+        padding: 20px 6%;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    main {
+        padding: 45px 6%;
+    }
+
+    .hero h1 {
+        font-size: 28px;
+    }
+
+    .footer-content {
+        flex-direction: column;
+    }
+
+    .footer-bottom {
+        flex-direction: column;
+    }
+}

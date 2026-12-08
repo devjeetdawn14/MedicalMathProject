@@ -78,7 +78,7 @@
             <div class="ct-layout">
                 <section class="ct-card">
                     <div class="ct-toolbar">
-                        <label class="ct-file-label" for="dicomFiles">＋ Load CT DICOM folder</label>
+                        <label class="ct-file-label" for="dicomFiles">&#65291; Load CT DICOM folder</label>
                         <input id="dicomFiles" type="file" multiple webkitdirectory accept=".dcm,application/dicom">
 
                         <label class="ct-file-label rtstruct-file-label" for="rtstructFile">
@@ -95,8 +95,8 @@
                             No RTSTRUCT loaded
                         </span>
 
-                        <button id="prev" type="button" disabled>← Previous</button>
-                        <button id="next" type="button" disabled>Next →</button>
+                        <button id="prev" type="button" disabled>&#8592; Previous</button>
+                        <button id="next" type="button" disabled>Next &#8594;</button>
                         <button id="reset" type="button" disabled>Reset view</button>
                         <span class="ct-status" id="ctStatus">No series loaded</span>
                     </div>
@@ -118,7 +118,7 @@
                         <div class="ct-slice-row">
                             <label for="slice">Slice</label>
                             <input id="slice" type="range" min="0" max="0" value="0" disabled>
-                            <output id="sliceValue">—</output>
+                            <output id="sliceValue">&#8212;</output>
                         </div>
                     </div>
                 </section>
@@ -148,13 +148,13 @@
                     </div>
                     <div class="ct-meta">
                         <h3>Series information</h3>
-                        <div><span>Modality</span><b id="modality">—</b></div>
-                        <div><span>Matrix</span><b id="matrix">—</b></div>
-                        <div><span>Pixel spacing</span><b id="spacing">—</b></div>
-                        <div><span>Slice thickness</span><b id="thickness">—</b></div>
-                        <div><span>Current position</span><b id="position">—</b></div>
-                        <div><span>Rescale</span><b id="rescale">—</b></div>
-                        <div><span>Series UID</span><b id="seriesUid">—</b></div>
+                        <div><span>Modality</span><b id="modality">&#8212;</b></div>
+                        <div><span>Matrix</span><b id="matrix">&#8212;</b></div>
+                        <div><span>Pixel spacing</span><b id="spacing">&#8212;</b></div>
+                        <div><span>Slice thickness</span><b id="thickness">&#8212;</b></div>
+                        <div><span>Current position</span><b id="position">&#8212;</b></div>
+                        <div><span>Rescale</span><b id="rescale">&#8212;</b></div>
+                        <div><span>Series UID</span><b id="seriesUid">&#8212;</b></div>
                     </div>
                     
                     <!-- RTSTRUCT Structure Management -->
@@ -349,7 +349,7 @@
 
         <div class="footer-bottom">
             <p>
-                © 2026 Devjeet Kumar Dawn. All rights reserved.
+                &copy; 2026 Devjeet Kumar Dawn. All rights reserved.
             </p>
 
             <p>
@@ -360,6 +360,7 @@
     </footer>
 
     <script src="script.js"></script>
+    <script src="matrad-reference.js"></script>
 
 </body>
 </html>

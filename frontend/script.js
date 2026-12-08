@@ -1292,6 +1292,11 @@ function renderMPR() {
 // Draw reconstructed RTSTRUCT boundaries.
 // This runs after grayscale rendering and before crosshairs.
 drawRTStructMPRContours();
+window.medicalMathReference?.renderMPR({
+    axialIndex: axialZ,
+    coronalIndex: mprCoronalIndex,
+    sagittalIndex: mprSagittalIndex
+});
 
 /* =========================================
    SYNCHRONIZED MPR CROSSHAIRS
@@ -1411,7 +1416,7 @@ $("mprVoxelIndex").textContent =
     `Column ${columnIndex}, Row ${rowIndex}, Slice ${sliceIndex}`;
 
 $("mprCoordinateStatus").textContent =
-    "DICOM LPS coordinates · millimetres";
+    "DICOM LPS coordinates \u00B7 millimetres";
 
 }
 
@@ -1742,7 +1747,7 @@ function drawRTStructAxialContours(slice) {
         /* Update image overlays */
 
         $("overlayTL").textContent =
-            `${slice.modality || "CT"} | ${slice.cols} × ${slice.rows}`;
+            `${slice.modality || "CT"} | ${slice.cols} \u00D7 ${slice.rows}`;
 
         $("overlayTR").textContent =
             `W ${ww}  L ${wl}`;
@@ -1751,7 +1756,7 @@ function drawRTStructAxialContours(slice) {
             `${slice.file} | ${slice.z.toFixed(1)} mm`;
 
         $("overlayBR").textContent =
-            `${(slice.spacing || "").replaceAll("\\", " × ")} mm`;
+            `${(slice.spacing || "").replaceAll("\\", " \u00D7 ")} mm`;
 
 
         /* Update metadata */
@@ -1788,7 +1793,7 @@ function drawRTStructAxialContours(slice) {
 
 
             $("ctStatus").textContent =
-                "Reading DICOM files…";
+                "Reading DICOM files\u2026";
 
 
             try {
@@ -1826,6 +1831,7 @@ function drawRTStructAxialContours(slice) {
                 /* Expose volume for browser inspection */
 
                 window.medicalMathCTVolume = ctVolume;
+                window.medicalMathReference?.onCTVolumeLoaded(ctVolume);
 
                 console.log("Medical Math 3D CT Volume:", ctVolume);
 
@@ -2009,21 +2015,21 @@ $("mprSagittalCanvas").addEventListener(
                     first.modality;
 
                 $("matrix").textContent =
-                    `${first.cols} × ${first.rows}`;
+                    `${first.cols} \u00D7 ${first.rows}`;
 
                 $("spacing").textContent =
-                    first.spacing.replaceAll("\\", " × ") + " mm";
+                    first.spacing.replaceAll("\\", " \u00D7 ") + " mm";
 
                 $("thickness").textContent =
                     first.thickness + " mm";
 
                 $("rescale").textContent =
-                    `${first.slope} × pixel + (${first.intercept}) HU`;
+                    `${first.slope} \u00D7 pixel + (${first.intercept}) HU`;
 
                 $("seriesUid").textContent =
                     first.seriesUid
-                        ? first.seriesUid.slice(0, 22) + "…"
-                        : "—";
+                        ? first.seriesUid.slice(0, 22) + "\u2026"
+                        : "\u2014";
 
 
                 setEnabled(true);
@@ -2177,6 +2183,7 @@ $("rtstructFile").addEventListener(
             rtStructData = parsed;
 
             window.medicalMathRTStruct = rtStructData;
+            window.medicalMathReference?.onRTStructLoaded(rtStructData);
 
             // Make all imported structures visible initially.
             roiVisibility = new Map(
@@ -2200,7 +2207,7 @@ $("rtstructFile").addEventListener(
             );
 
             $("rtstructStatus").textContent =
-                `${parsed.rois.length} ROIs · ` +
+                `${parsed.rois.length} ROIs \u00B7 ` +
                 `${parsed.totalContours} contours loaded`;
 
             console.log(

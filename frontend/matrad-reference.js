@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
     "use strict";
 
     const state = {
@@ -111,6 +111,47 @@
         );
     }
 
+    function applyDicomColors() {
+        if (!state.rtStruct || !state.rois.length) {
+            return 0;
+        }
+
+        const dicomROIs = new Map(
+            state.rtStruct.rois.map(roi => [
+                normalizeName(roi.name),
+                roi
+            ])
+        );
+
+        let matched = 0;
+
+        for (const referenceROI of state.rois) {
+            const dicomROI = dicomROIs.get(
+                normalizeName(referenceROI.name)
+            );
+
+            if (
+                !dicomROI ||
+                !dicomROI.color ||
+                dicomROI.color.length < 3
+            ) {
+                continue;
+            }
+
+            referenceROI.color = normalizeColor(
+                Array.from(dicomROI.color),
+                referenceROI.color
+            );
+
+            matched++;
+        }
+
+        console.log(
+            `matRad reference colours matched to DICOM: ${matched}/${state.rois.length}`
+        );
+
+        return matched;
+    }
     function showLegend() {
         const legend = $("matRadReferenceLegend");
         if (!legend) return;
@@ -690,6 +731,10 @@
                 };
             });
 
+            if (state.rtStruct) {
+                applyDicomColors();
+            }
+
             showLegend();
 
             setStatus(
@@ -729,8 +774,18 @@
 
     function onRTStructLoaded(data) {
         state.rtStruct = data;
+
+        const matched = applyDicomColors();
+
+        showLegend();
+
         state.comparisonComplete = false;
         compareROIs();
+
+        console.log(
+            "Reference overlay colours now use original RTSTRUCT colours:",
+            matched
+        );
     }
 
     window.medicalMathReference = {

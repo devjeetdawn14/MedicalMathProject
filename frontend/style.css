@@ -777,3 +777,21 @@ footer {
     font-size: 11px;
     font-family: Consolas, monospace;
 }
+
+/* Dashboard development status indicators */
+
+.status-success {
+    color: #4ade80;
+}
+
+.status-progress {
+    color: #fbbf24;
+}
+
+.card .status-detail {
+    margin-top: 12px;
+    margin-bottom: 0;
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1.5;
+}

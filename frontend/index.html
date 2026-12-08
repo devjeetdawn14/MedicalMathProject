@@ -18,7 +18,8 @@
     <meta name="copyright" content="Copyright 2026 Devjeet Kumar Dawn">
 
     <title>Medical Math | Treatment Planning</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
+    <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
 
 <body>
@@ -62,6 +63,255 @@
             </div>
 
         </section>
+
+
+        <!-- CT Viewer: styled to match the Medical Math dashboard -->
+        <section class="ct-section" id="ct-viewer">
+            <div class="ct-section-heading">
+                <div>
+                    <h2>CT Imaging Viewer</h2>
+                    <p>Load and inspect the synthetic DICOM CT series.</p>
+                </div>
+                <span class="ct-badge">Research workspace</span>
+            </div>
+
+            <div class="ct-layout">
+                <section class="ct-card">
+                    <div class="ct-toolbar">
+                        <label class="ct-file-label" for="dicomFiles">＋ Load CT DICOM folder</label>
+                        <input id="dicomFiles" type="file" multiple webkitdirectory accept=".dcm,application/dicom">
+
+                        <label class="ct-file-label rtstruct-file-label" for="rtstructFile">
+                            Load RTSTRUCT
+                        </label>
+
+                        <input
+                            id="rtstructFile"
+                            type="file"
+                            accept=".dcm,application/dicom"
+                        >
+
+                        <span class="ct-status" id="rtstructStatus">
+                            No RTSTRUCT loaded
+                        </span>
+
+                        <button id="prev" type="button" disabled>← Previous</button>
+                        <button id="next" type="button" disabled>Next →</button>
+                        <button id="reset" type="button" disabled>Reset view</button>
+                        <span class="ct-status" id="ctStatus">No series loaded</span>
+                    </div>
+
+                    <div class="ct-viewer" id="viewer">
+                        <div class="ct-empty" id="empty">
+                            <strong>Load a CT DICOM series</strong>
+                            Select the extracted folder containing CT-01_01.dcm through CT-01_40.dcm.
+                            Your files are read locally in this browser.
+                        </div>
+                        <canvas id="imageCanvas" hidden></canvas>
+                        <div class="ct-overlay ct-top-left" id="overlayTL"></div>
+                        <div class="ct-overlay ct-top-right" id="overlayTR"></div>
+                        <div class="ct-overlay ct-bottom-left" id="overlayBL"></div>
+                        <div class="ct-overlay ct-bottom-right" id="overlayBR"></div>
+                    </div>
+
+                    <div class="ct-controls">
+                        <div class="ct-slice-row">
+                            <label for="slice">Slice</label>
+                            <input id="slice" type="range" min="0" max="0" value="0" disabled>
+                            <output id="sliceValue">—</output>
+                        </div>
+                    </div>
+                </section>
+
+                <aside class="ct-card ct-side">
+                    <h3>Image adjustments</h3>
+                    <div class="ct-field">
+                        <label for="ww">Window width <output id="wwValue">400</output></label>
+                        <input id="ww" type="range" min="1" max="3000" value="400" disabled>
+                    </div>
+                    <div class="ct-field">
+                        <label for="wl">Window level <output id="wlValue">40</output></label>
+                        <input id="wl" type="range" min="-1000" max="1500" value="40" disabled>
+                    </div>
+                    <div class="ct-field">
+                        <span class="ct-field-label">Presets</span>
+                        <div class="ct-presets">
+                            <button type="button" data-ww="400" data-wl="40">Soft tissue</button>
+                            <button type="button" data-ww="1500" data-wl="-600">Lung</button>
+                            <button type="button" data-ww="2000" data-wl="300">Bone</button>
+                            <button type="button" data-ww="80" data-wl="40">Brain</button>
+                        </div>
+                    </div>
+                    <div class="ct-field">
+                        <label for="zoom">Zoom <output id="zoomValue">100%</output></label>
+                        <input id="zoom" type="range" min="25" max="300" value="100" disabled>
+                    </div>
+                    <div class="ct-meta">
+                        <h3>Series information</h3>
+                        <div><span>Modality</span><b id="modality">—</b></div>
+                        <div><span>Matrix</span><b id="matrix">—</b></div>
+                        <div><span>Pixel spacing</span><b id="spacing">—</b></div>
+                        <div><span>Slice thickness</span><b id="thickness">—</b></div>
+                        <div><span>Current position</span><b id="position">—</b></div>
+                        <div><span>Rescale</span><b id="rescale">—</b></div>
+                        <div><span>Series UID</span><b id="seriesUid">—</b></div>
+                    </div>
+                    
+                    <!-- RTSTRUCT Structure Management -->
+                    <div class="roi-management" id="roiManagementPanel" hidden>
+
+                        <div class="roi-management-heading">
+                            <h3>Structure Management</h3>
+                            <span id="roiCount">0 structures</span>
+                        </div>
+
+                        <div class="roi-management-actions">
+                            <button type="button" id="showAllROIs">
+                                Show all
+                            </button>
+
+                            <button type="button" id="hideAllROIs">
+                                Hide all
+                            </button>
+                        </div>
+
+                        <div class="roi-list" id="roiList">
+                            <!-- ROI controls generated from RTSTRUCT -->
+                        </div>
+
+                    </div>
+
+                </aside>
+            </div>
+            <p class="ct-disclaimer">Educational/research prototype only. Not for diagnosis or clinical treatment decisions.</p>
+        </section>
+
+        
+        <!-- Multiplanar Reconstruction Workspace -->
+        <section class="mpr-section" id="mpr-workspace">
+
+            <div class="mpr-heading">
+                <div>
+                    <h2>Multiplanar Reconstruction</h2>
+                    <p>Explore the loaded CT volume across three anatomical planes.</p>
+                </div>
+                <span class="ct-badge">3D Volume Workspace</span>
+            </div>
+
+            <div class="mpr-grid">
+
+                <!-- AXIAL VIEW -->
+                <article class="mpr-card">
+                    <div class="mpr-card-heading">
+                        <h3>Axial</h3>
+                        <span id="mprAxialInfo">Not loaded</span>
+                    </div>
+
+                    <div class="mpr-viewport" id="mprAxialViewport">
+                        <span class="mpr-orientation top">A</span>
+                        <span class="mpr-orientation bottom">P</span>
+                        <span class="mpr-orientation left">R</span>
+                        <span class="mpr-orientation right">L</span>
+                        <canvas id="mprAxialCanvas" width="512" height="512"></canvas>
+                    </div>
+
+                    <div class="mpr-control">
+                        <label for="mprAxialSlice">Axial slice</label>
+                        <input id="mprAxialSlice" type="range"
+                               min="0" max="39" value="20" disabled>
+                        <output id="mprAxialValue">--</output>
+                    </div>
+                </article>
+
+                <!-- CORONAL VIEW -->
+                <article class="mpr-card">
+                    <div class="mpr-card-heading">
+                        <h3>Coronal</h3>
+                        <span id="mprCoronalInfo">Not loaded</span>
+                    </div>
+
+                    <div class="mpr-viewport" id="mprCoronalViewport">
+                        <canvas id="mprCoronalCanvas" width="512" height="40"></canvas>
+                    </div>
+
+                    <div class="mpr-control">
+                        <label for="mprCoronalSlice">Coronal position</label>
+                        <input id="mprCoronalSlice" type="range"
+                               min="0" max="511" value="255" disabled>
+                        <output id="mprCoronalValue">--</output>
+                    </div>
+                </article>
+
+                <!-- SAGITTAL VIEW -->
+                <article class="mpr-card">
+                    <div class="mpr-card-heading">
+                        <h3>Sagittal</h3>
+                        <span id="mprSagittalInfo">Not loaded</span>
+                    </div>
+
+                    <div class="mpr-viewport" id="mprSagittalViewport">
+                        <canvas id="mprSagittalCanvas" width="512" height="40"></canvas>
+                    </div>
+
+                    <div class="mpr-control">
+                        <label for="mprSagittalSlice">Sagittal position</label>
+                        <input id="mprSagittalSlice" type="range"
+                               min="0" max="511" value="255" disabled>
+                        <output id="mprSagittalValue">--</output>
+                    </div>
+                </article>
+
+            </div>
+
+
+            <!-- Patient-space coordinate readout -->
+            <div class="mpr-coordinate-panel" id="mpr-coordinate-panel">
+
+                <div class="mpr-coordinate-heading">
+                    <h3>Patient-space coordinates</h3>
+                    <span id="mprCoordinateStatus">Waiting for CT volume</span>
+                </div>
+
+                <div class="mpr-coordinate-grid">
+
+                    <div class="mpr-coordinate-item">
+                        <span>Patient X (LPS)</span>
+                        <strong>
+                            <output id="mprPatientX">--</output> mm
+                        </strong>
+                    </div>
+
+                    <div class="mpr-coordinate-item">
+                        <span>Patient Y (LPS)</span>
+                        <strong>
+                            <output id="mprPatientY">--</output> mm
+                        </strong>
+                    </div>
+
+                    <div class="mpr-coordinate-item">
+                        <span>Patient Z (LPS)</span>
+                        <strong>
+                            <output id="mprPatientZ">--</output> mm
+                        </strong>
+                    </div>
+
+                </div>
+
+                <div class="mpr-voxel-readout">
+                    Voxel index:
+                    <span id="mprVoxelIndex">--</span>
+                </div>
+
+            </div>
+
+
+            <p class="mpr-disclaimer">
+                Reconstructed views are for educational and research purposes.
+                Not intended for clinical diagnosis.
+            </p>
+
+        </section>
+
 
     </main>
 

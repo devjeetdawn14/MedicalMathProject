@@ -201,3 +201,579 @@ footer {
         flex-direction: column;
     }
 }
+
+
+/* CT Viewer — uses the existing Medical Math blue/navy design */
+.ct-section {
+    margin-top: 65px;
+}
+.ct-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+.ct-section-heading h2 {
+    color: #60a5fa;
+    font-size: 26px;
+    margin-bottom: 8px;
+}
+.ct-section-heading p {
+    color: #94a3b8;
+    line-height: 1.6;
+}
+.ct-badge {
+    color: #93c5fd;
+    background: #172b49;
+    border: 1px solid #2c4c78;
+    border-radius: 20px;
+    padding: 7px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.ct-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 22px;
+}
+.ct-card {
+    min-width: 0;
+    background: #162238;
+    border: 1px solid #263650;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.ct-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 14px;
+    border-bottom: 1px solid #263650;
+}
+.ct-toolbar button,
+.ct-presets button {
+    padding: 9px 12px;
+    font-size: 13px;
+}
+.ct-toolbar button:disabled,
+.ct-side input:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.ct-file-label {
+    display: inline-block;
+    background: #2563eb;
+    color: #fff;
+    padding: 10px 13px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.ct-file-label:hover {
+    background: #1d4ed8;
+}
+#dicomFiles { display: none; }
+.ct-status {
+    color: #fbbf24;
+    font-size: 12px;
+    margin-left: auto;
+}
+.ct-viewer {
+    height: min(65vh, 680px);
+    min-height: 380px;
+    background: #02050b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+.ct-viewer canvas {
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: auto;
+    cursor: grab;
+}
+.ct-viewer canvas.dragging { cursor: grabbing; }
+.ct-overlay {
+    position: absolute;
+    pointer-events: none;
+    color: #dbeafe;
+    font: 12px/1.5 Consolas, monospace;
+    text-shadow: 0 1px 3px #000;
+}
+.ct-top-left { top: 13px; left: 15px; }
+.ct-top-right { top: 13px; right: 15px; text-align: right; }
+.ct-bottom-left { bottom: 13px; left: 15px; }
+.ct-bottom-right { bottom: 13px; right: 15px; text-align: right; }
+.ct-empty {
+    max-width: 440px;
+    padding: 25px;
+    color: #94a3b8;
+    text-align: center;
+    line-height: 1.7;
+}
+.ct-empty strong {
+    display: block;
+    color: #fff;
+    font-size: 18px;
+    margin-bottom: 8px;
+}
+.ct-controls {
+    padding: 16px;
+    border-top: 1px solid #263650;
+}
+.ct-slice-row {
+    display: grid;
+    grid-template-columns: 55px minmax(0, 1fr) 75px;
+    align-items: center;
+    gap: 12px;
+    color: #cbd5e1;
+}
+.ct-slice-row output { text-align: right; font-variant-numeric: tabular-nums; }
+.ct-section input[type="range"] {
+    width: 100%;
+    accent-color: #60a5fa;
+}
+.ct-side { padding: 22px; }
+.ct-side h3 {
+    color: #60a5fa;
+    font-size: 16px;
+    margin-bottom: 18px;
+}
+.ct-field { margin-bottom: 20px; }
+.ct-field label,
+.ct-field-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: #94a3b8;
+    font-size: 12px;
+    margin-bottom: 8px;
+}
+.ct-field output { color: #fff; }
+.ct-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-presets button { padding: 7px 9px; }
+.ct-meta {
+    border-top: 1px solid #263650;
+    margin-top: 22px;
+    padding-top: 18px;
+}
+.ct-meta h3 { margin-bottom: 12px; }
+.ct-meta div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    color: #94a3b8;
+    font-size: 12px;
+}
+.ct-meta b {
+    color: #e2e8f0;
+    font-weight: 500;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.ct-disclaimer {
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 13px;
+}
+@media (max-width: 900px) {
+    .ct-layout { grid-template-columns: 1fr; }
+    .ct-viewer { height: 58vh; min-height: 340px; }
+    .ct-side { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+    .ct-side > h3, .ct-meta { grid-column: 1 / -1; }
+    .ct-meta { margin-top: 0; }
+}
+@media (max-width: 600px) {
+    .ct-section { margin-top: 45px; }
+    .ct-section-heading { align-items: flex-start; flex-direction: column; }
+    .ct-section-heading h2 { font-size: 23px; }
+    .ct-side { display: block; }
+    .ct-viewer { min-height: 300px; }
+    .ct-toolbar { align-items: stretch; }
+    .ct-status { width: 100%; margin-left: 0; }
+}
+
+/* =========================================
+   MULTIPLANAR RECONSTRUCTION WORKSPACE
+========================================= */
+
+.mpr-section {
+    margin-top: 65px;
+}
+
+.mpr-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+
+.mpr-heading h2 {
+    color: #60a5fa;
+    font-size: 26px;
+    margin-bottom: 8px;
+}
+
+.mpr-heading p {
+    color: #94a3b8;
+    line-height: 1.6;
+}
+
+.mpr-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.mpr-card {
+    min-width: 0;
+    overflow: hidden;
+    background: #162238;
+    border: 1px solid #263650;
+    border-radius: 12px;
+}
+
+.mpr-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+    border-bottom: 1px solid #263650;
+}
+
+.mpr-card-heading h3 {
+    color: #60a5fa;
+    font-size: 16px;
+}
+
+.mpr-card-heading span {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.mpr-viewport {
+    height: 300px;
+    padding: 12px;
+    background: #02050b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.mpr-viewport canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: auto;
+}
+
+.mpr-control {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 9px;
+    padding: 14px;
+    border-top: 1px solid #263650;
+}
+
+.mpr-control label {
+    color: #cbd5e1;
+    font-size: 13px;
+}
+
+.mpr-control input[type="range"] {
+    width: 100%;
+    accent-color: #60a5fa;
+}
+
+.mpr-control output {
+    color: #93c5fd;
+    font-size: 12px;
+    font-family: Consolas, monospace;
+    text-align: right;
+}
+
+.mpr-disclaimer {
+    margin-top: 18px;
+    color: #94a3b8;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* MPR responsive layout */
+
+@media (max-width: 1000px) {
+    .mpr-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .mpr-section {
+        margin-top: 45px;
+    }
+
+    .mpr-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .mpr-heading h2 {
+        font-size: 23px;
+    }
+
+    .mpr-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mpr-viewport {
+        height: 280px;
+    }
+}
+/* Linked MPR navigation cursor */
+
+.mpr-viewport canvas {
+    cursor: crosshair;
+}
+
+/* =========================================
+   PATIENT-SPACE COORDINATE PANEL
+========================================= */
+
+.mpr-coordinate-panel {
+    margin-top: 22px;
+    padding: 22px;
+    background: #162238;
+    border: 1px solid #263650;
+    border-radius: 12px;
+}
+
+.mpr-coordinate-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.mpr-coordinate-heading h3 {
+    color: #60a5fa;
+    font-size: 17px;
+}
+
+.mpr-coordinate-heading span {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.mpr-coordinate-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.mpr-coordinate-item {
+    padding: 16px;
+    background: #0b1424;
+    border: 1px solid #263650;
+    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.mpr-coordinate-item span {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.mpr-coordinate-item strong {
+    color: #60a5fa;
+    font-size: 23px;
+    font-family: Consolas, monospace;
+    font-weight: 600;
+}
+
+.mpr-voxel-readout {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #263650;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.mpr-voxel-readout span {
+    color: #e2e8f0;
+    font-family: Consolas, monospace;
+    margin-left: 8px;
+}
+
+@media (max-width: 650px) {
+    .mpr-coordinate-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mpr-coordinate-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+/* =========================================
+   MPR ANATOMICAL ORIENTATION MARKERS
+========================================= */
+
+.mpr-viewport {
+    position: relative;
+}
+
+.mpr-orientation {
+    position: absolute;
+    z-index: 3;
+    color: #60a5fa;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    text-shadow: 0 1px 4px #000;
+    pointer-events: none;
+}
+
+.mpr-orientation.top {
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.mpr-orientation.bottom {
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.mpr-orientation.left {
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.mpr-orientation.right {
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+/* RTSTRUCT file selector */
+
+#rtstructFile {
+    display: none;
+}
+
+.rtstruct-file-label {
+    background: #0f766e;
+}
+
+.rtstruct-file-label:hover {
+    background: #0d9488;
+}
+
+/* =========================================
+   RTSTRUCT STRUCTURE MANAGEMENT
+========================================= */
+
+.roi-management {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #263650;
+}
+
+.roi-management[hidden] {
+    display: none;
+}
+
+.roi-management-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.roi-management-heading h3 {
+    color: #60a5fa;
+    font-size: 16px;
+    margin: 0;
+}
+
+.roi-management-heading span {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.roi-management-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.roi-management-actions button {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 12px;
+    background: #263650;
+    color: #dbeafe;
+    border: 1px solid #365174;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.roi-management-actions button:hover {
+    background: #334967;
+}
+
+.roi-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.roi-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    background: #0b1424;
+    border: 1px solid #263650;
+    border-radius: 7px;
+}
+
+.roi-item input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: #60a5fa;
+    cursor: pointer;
+}
+
+.roi-color {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    border-radius: 3px;
+}
+
+.roi-name {
+    flex: 1;
+    min-width: 0;
+    color: #e2e8f0;
+    font-size: 12px;
+}
+
+.roi-contour-count {
+    color: #94a3b8;
+    font-size: 11px;
+    font-family: Consolas, monospace;
+}

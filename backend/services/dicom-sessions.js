@@ -361,7 +361,7 @@ async function saveStructureProfile(sessionId, submitted) {
 
         const objectiveType = String(entry.objectiveType || "none");
         const permittedObjectives = role === "TARGET"
-            ? ["squaredDeviation"]
+            ? ["squaredDeviation", "squaredUnderdosing"]
             : role === "OAR"
                 ? ["none", "squaredOverdosing", "meanDose", "eud"]
                 : ["none"];

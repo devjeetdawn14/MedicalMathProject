@@ -26,6 +26,7 @@
 
     const state = {
         results: null,
+        resultsSource: "tg119",
         selectedNames: new Set(),
         doseMode: "total_course",
 busy: false,
@@ -886,12 +887,13 @@ busy: false,
         renderMetrics();
     }
 
-    function useResults(results) {
+    function useResults(results, source = "tg119") {
         if (!results || !Array.isArray(results.structures)) {
             throw new Error("The server returned results without a structures array.");
         }
 
         state.results = results;
+        state.resultsSource = source;
 
         // Reset the analysis view to its default state on every reload.
         state.doseMode = "total_course";
@@ -912,7 +914,7 @@ busy: false,
     // Allows the separate patient-DICOM workflow to display its completed
     // research results in this existing analysis workspace.
     window.medicalMathUseTreatmentResults = results => {
-        useResults(results);
+        useResults(results, "patient");
         state.hasRunThisPage = true;
         el.refreshButton.disabled = false;
         setStatus(
@@ -923,7 +925,15 @@ busy: false,
     };
 
     async function loadResults() {
-        setStatus("Loading the latest exported matRad results...", "loading");
+        const patientSessionId = window.medicalMathMatRadDicomSessionId || "";
+        const loadingPatientPlan = state.resultsSource === "patient" && patientSessionId;
+
+        setStatus(
+            loadingPatientPlan
+                ? "Refreshing the imported CT + RTSTRUCT research plan..."
+                : "Loading the latest exported TG-119 matRad results...",
+            "loading"
+        );
         setChartLoading(
             true,
             "Retrieving dose-volume data and preparing the graph.",
@@ -932,10 +942,20 @@ busy: false,
         el.refreshButton.disabled = true;
 
         try {
-            const payload = await requestJSON(`${API_BASE}/results`);
-            useResults(payload.results);
+            if (loadingPatientPlan) {
+                const payload = await requestJSON(
+                    API_BASE + "/dicom/sessions/" + encodeURIComponent(patientSessionId)
+                );
+                if (!payload.planResults) {
+                    throw new Error("No completed patient-case plan results are saved for this DICOM session.");
+                }
+                useResults(payload.planResults, "patient");
+            } else {
+                const payload = await requestJSON(API_BASE + "/results");
+                useResults(payload.results, "tg119");
+            }
             setStatus(
-                `Loaded ${structures().length} structures from ${state.results.plan?.name || "the latest matRad plan"}.`,
+                `Loaded ${structures().length} structures from ${state.results.plan?.name || "the selected research plan"}.`,
                 "success"
             );
         } catch (error) {
@@ -2288,6 +2308,7 @@ busy: false,
         });
         // Start every page session with an empty DVH workspace.
         state.results = null;
+        state.resultsSource = "tg119";
         state.selectedNames.clear();
         state.doseMode = "total_course";
         state.hasRunThisPage = false;

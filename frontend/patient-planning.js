@@ -94,7 +94,9 @@
             "Objective",
             "Dose (Gy/fraction)",
             "Penalty",
-            "EUD exponent"
+            "EUD exponent",
+            "Dose constraint",
+            "Constraint dose"
         ].forEach(label => {
             const th = document.createElement("th");
             th.textContent = label;
@@ -176,13 +178,33 @@
             exponent.dataset.field = "eudExponent";
             exponentCell.appendChild(exponent);
 
+            const constraintCell = document.createElement("td");
+            const constraint = createSelect([
+                {value:"none",label:"No constraint"},
+                {value:"minDose",label:"Minimum dose (target)"},
+                {value:"maxDose",label:"Maximum dose (OAR)"},
+                {value:"maxMeanDose",label:"Maximum mean dose (OAR)"}
+            ], saved?.constraintType || "none", "Dose constraint for " + structure.name);
+            constraint.dataset.field = "constraintType";
+            constraintCell.appendChild(constraint);
+
+            const constraintDoseCell = document.createElement("td");
+            const constraintDose = createInput(
+                "number", saved?.constraintDoseGyPerFraction ?? "",
+                0.01, 100, "any", "Constraint dose per fraction for " + structure.name
+            );
+            constraintDose.dataset.field = "constraintDoseGyPerFraction";
+            constraintDoseCell.appendChild(constraintDose);
+
             role.addEventListener("change", () => updateRowControls(row));
             objective.addEventListener("change", () => updateRowControls(row));
+            constraint.addEventListener("change", () => updateRowControls(row));
 
             row.dataset.structureName = structure.name;
             row.append(
                 nameCell, roleCell, alphaCell, betaCell,
-                objectiveCell, doseCell, penaltyCell, exponentCell
+                objectiveCell, doseCell, penaltyCell, exponentCell,
+                constraintCell, constraintDoseCell
             );
             tbody.appendChild(row);
             updateRowControls(row);
@@ -215,6 +237,8 @@
         const dose = row.querySelector('[data-field="doseGyPerFraction"]');
         const penalty = row.querySelector('[data-field="penalty"]');
         const exponent = row.querySelector('[data-field="eudExponent"]');
+        const constraint = row.querySelector('[data-field="constraintType"]');
+        const constraintDose = row.querySelector('[data-field="constraintDoseGyPerFraction"]');
 
         const squaredDeviationOption = [...objective.options].find(
             option => option.value === "squaredDeviation"
@@ -238,6 +262,21 @@
         dose.disabled = !requiresDose;
         penalty.disabled = !requiresDose;
         exponent.disabled = objective.value !== "eud";
+
+        const allowedConstraints = role === "TARGET"
+            ? ["none", "minDose"]
+            : role === "OAR"
+                ? ["none", "maxDose", "maxMeanDose"]
+                : ["none"];
+
+        [...constraint.options].forEach(option => {
+            option.disabled = !allowedConstraints.includes(option.value);
+        });
+        if (!allowedConstraints.includes(constraint.value)) {
+            constraint.value = "none";
+        }
+        constraint.disabled = role === "ANATOMY";
+        constraintDose.disabled = constraint.value === "none" || role === "ANATOMY";
     }
 
     function collectProfile() {
@@ -258,7 +297,10 @@
                 penalty: objectiveType === "none"
                     ? null : Number(value("penalty")),
                 eudExponent: objectiveType === "eud"
-                    ? Number(value("eudExponent")) : null
+                    ? Number(value("eudExponent")) : null,
+                constraintType: value("constraintType"),
+                constraintDoseGyPerFraction: value("constraintType") === "none"
+                    ? null : Number(value("constraintDoseGyPerFraction"))
             };
         });
     }

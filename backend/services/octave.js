@@ -455,5 +455,6 @@ function runPatientDicomImport(sessionDirectory) {
 module.exports = {
     runMatRad,
     getMatRadResults,
-    getExecutionStatus
+    getExecutionStatus,
+    runPatientDicomImport
 };

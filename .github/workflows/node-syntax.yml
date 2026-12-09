@@ -1,0 +1,31 @@
+name: Node syntax checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - milestone/dicom-import-to-matrad
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate changed backend and frontend JavaScript
+        run: |
+          node --check backend/server.js
+          node --check backend/routes/dicom.js
+          node --check backend/services/dicom-sessions.js
+          node --check backend/services/octave.js
+          node --check frontend/script.js

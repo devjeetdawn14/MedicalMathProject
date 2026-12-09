@@ -301,7 +301,7 @@
     }
 
     async function saveProfile() {
-        if (!sessionId || busy) return;
+        if (!sessionId) return;
         const structures = collectProfile();
 
         const likelyTargetNames = structures.filter(

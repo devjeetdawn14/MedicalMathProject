@@ -256,14 +256,146 @@ async function importSession(sessionId, runPatientDicomImport) {
     }
 }
 
-async function getSessionSummary(sessionId) {
+async function getSessionDetails(sessionId) {
     const { state } = await readSession(sessionId);
     if (state.status !== "imported" || !state.summary) {
         const error = new Error("This DICOM session has not been imported successfully.");
         error.statusCode = 409;
         throw error;
     }
-    return state.summary;
+
+    return {
+        summary: state.summary,
+        structureProfile: state.structureProfile || null,
+        lastPlan: state.lastPlan || null
+    };
+}
+
+function boundedNumber(value, label, minimum, maximum) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < minimum || number > maximum) {
+        const error = new Error(label + " must be between " + minimum + " and " + maximum + ".");
+        error.statusCode = 400;
+        throw error;
+    }
+    return number;
+}
+
+async function saveStructureProfile(sessionId, submitted) {
+    const { directory, state } = await readSession(sessionId);
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("Import the CT and RTSTRUCT before assigning structure roles.");
+        error.statusCode = 409;
+        throw error;
+    }
+    if (activeImports.has(sessionId)) {
+        const error = new Error("A matRad operation is active for this session.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const source = submitted && Array.isArray(submitted.structures)
+        ? submitted.structures
+        : [];
+    const expected = state.summary.structures || [];
+
+    if (source.length !== expected.length) {
+        const error = new Error("Assign an explicit role to every imported structure.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const seen = new Set();
+    const normalized = [];
+    let targetCount = 0;
+    let oarCount = 0;
+
+    for (const entry of source) {
+        const name = String(entry && entry.name || "").trim();
+        const match = expected.find(item => item.name === name);
+        if (!match || seen.has(name)) {
+            const error = new Error("Structure list contains an unknown or duplicate structure name.");
+            error.statusCode = 400;
+            throw error;
+        }
+        seen.add(name);
+
+        const role = String(entry.role || "");
+        if (!["TARGET", "OAR", "ANATOMY"].includes(role)) {
+            const error = new Error("Each structure role must be TARGET, OAR, or ANATOMY.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const alphaX = boundedNumber(entry.alphaX, name + " alphaX", 0.000001, 100);
+        const betaX = boundedNumber(entry.betaX, name + " betaX", 0.000001, 100);
+
+        const objectiveType = String(entry.objectiveType || "none");
+        const permittedObjectives = role === "TARGET"
+            ? ["squaredDeviation"]
+            : role === "OAR"
+                ? ["none", "squaredOverdosing", "meanDose", "eud"]
+                : ["none"];
+
+        if (!permittedObjectives.includes(objectiveType)) {
+            const error = new Error("The selected objective is not permitted for " + role + " structure " + name + ".");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        let doseGyPerFraction = null;
+        let penalty = null;
+        let eudExponent = null;
+
+        if (objectiveType !== "none") {
+            doseGyPerFraction = boundedNumber(
+                entry.doseGyPerFraction,
+                name + " objective dose per fraction",
+                0.01,
+                100
+            );
+            penalty = boundedNumber(entry.penalty, name + " objective penalty", 0.001, 100000);
+        }
+
+        if (objectiveType === "eud") {
+            eudExponent = boundedNumber(entry.eudExponent, name + " EUD exponent", 0.1, 20);
+        }
+
+        if (role === "TARGET") targetCount += 1;
+        if (role === "OAR") oarCount += 1;
+
+        normalized.push({
+            name,
+            role,
+            alphaX,
+            betaX,
+            objectiveType,
+            doseGyPerFraction,
+            penalty,
+            eudExponent
+        });
+    }
+
+    if (targetCount < 1) {
+        const error = new Error("At least one manually reviewed TARGET structure is required.");
+        error.statusCode = 400;
+        throw error;
+    }
+    if (oarCount < 1) {
+        const error = new Error("At least one structure must be classified as OAR.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    state.structureProfile = {
+        structures: normalized,
+        savedAt: new Date().toISOString(),
+        targetCount,
+        oarCount
+    };
+    await writeSession(directory, state);
+
+    return state.structureProfile;
 }
 
 async function deleteSession(sessionId) {
@@ -281,5 +413,7 @@ module.exports = {
     storeDicomFile,
     importSession,
     getSessionSummary,
+    getSessionDetails,
+    saveStructureProfile,
     deleteSession
 };

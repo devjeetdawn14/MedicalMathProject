@@ -333,9 +333,14 @@
 
     function parseAngles(id, label) {
         const raw = $(id)?.value || "";
+        if (!raw.trim()) {
+            throw new Error(label + " are required. Enter one angle per beam.");
+        }
+
         const values = raw.split(",").map(value => Number(value.trim()));
-        if (!values.length || values.some(value => !Number.isFinite(value) || value < -360 || value > 360)) {
-            throw new Error(label + " must be a comma-separated list of angles between -360 and 360 degrees.");
+        if (!values.length || values.length > 12 ||
+            values.some(value => !Number.isFinite(value) || value < -360 || value > 360)) {
+            throw new Error(label + " must contain 1–12 comma-separated angles between -360 and 360 degrees.");
         }
         return values;
     }

@@ -1815,6 +1815,15 @@ function drawRTStructAxialContours(slice) {
 
             if (!files.length) return;
 
+            // A new CT series invalidates the previously selected RTSTRUCT.
+            ctFilesForMatRad = [];
+            rtStructFileForMatRad = null;
+            rtStructData = null;
+            roiVisibility.clear();
+            window.medicalMathRTStruct = null;
+            buildROIControls([]);
+            $("rtstructStatus").textContent = "Select the RTSTRUCT matching this CT series.";
+            updateMatRadImportAvailability();
 
             $("ctStatus").textContent =
                 "Reading DICOM files\u2026";
@@ -2317,6 +2326,7 @@ $("rtstructFile").addEventListener(
         }
 
         matRadImportBusy = true;
+        deleteButton.disabled = true;
         updateMatRadImportAvailability();
         importButton.textContent = "Preparing DICOM import";
 
@@ -2394,6 +2404,7 @@ $("rtstructFile").addEventListener(
             importButton.textContent = "Import CT + RTSTRUCT into matRad";
         } finally {
             matRadImportBusy = false;
+            deleteButton.disabled = !window.medicalMathMatRadDicomSessionId;
             updateMatRadImportAvailability();
         }
     });

@@ -372,7 +372,7 @@ async function runDicomImportProcess(sessionDirectory) {
 
                 const matRadPath = MATRAD_ROOT.replace(/\\/g, "/");
                 const octaveCode = [
-                    \`cd('\${matRadPath}')\`,
+                    "cd('" + matRadPath + "')",
                     "addpath(genpath(pwd))",
                     "run('userdata/scripts/import_patient_dicom.m')"
                 ].join("; ");

@@ -2458,6 +2458,10 @@ $("rtstructFile").addEventListener(
             summaryElement.textContent = "";
             summaryElement.hidden = true;
             deleteButton.hidden = true;
+            const importButton = $("importMatRadDicom");
+            if (importButton) {
+                importButton.textContent = "Import CT + RTSTRUCT into matRad";
+            }
             document.dispatchEvent(new CustomEvent("medicalmath:dicom-session-deleted"));
             status.textContent = "Saved matRad import deleted. You can import the current CT + RTSTRUCT again.";
         } catch (error) {

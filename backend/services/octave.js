@@ -548,6 +548,8 @@ function runPatientDicomPlanProcess(sessionDirectory, structureProfile, planConf
                     couchAngles: planConfig.couchAngles,
                     beamletWidthMm: planConfig.beamletWidthMm,
                     doseGridResolutionMm: planConfig.doseGridResolutionMm,
+                    maxIterations: planConfig.maxIterations,
+                    convergenceTolerance: planConfig.convergenceTolerance,
                     runSequencing: planConfig.runSequencing
                 }, null, 2), "utf8");
 

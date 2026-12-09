@@ -909,6 +909,19 @@ busy: false,
         taExportCustomCSVButton.disabled = true;
     }
 
+    // Allows the separate patient-DICOM workflow to display its completed
+    // research results in this existing analysis workspace.
+    window.medicalMathUseTreatmentResults = results => {
+        useResults(results);
+        state.hasRunThisPage = true;
+        el.refreshButton.disabled = false;
+        setStatus(
+            "Loaded results from the imported CT + RTSTRUCT research calculation.",
+            "success"
+        );
+        setChartLoading(false);
+    };
+
     async function loadResults() {
         setStatus("Loading the latest exported matRad results...", "loading");
         setChartLoading(

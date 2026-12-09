@@ -264,11 +264,23 @@ async function getSessionDetails(sessionId) {
         throw error;
     }
 
+    let planResults = null;
+    if (state.lastPlan && state.planStatus === "completed") {
+        try {
+            planResults = JSON.parse(
+                await fs.readFile(path.join(directory, "patient_plan_results.json"), "utf8")
+            );
+        } catch (error) {
+            if (error.code !== "ENOENT") throw error;
+        }
+    }
+
     return {
         summary: state.summary,
         structureProfile: state.structureProfile || null,
         lastPlan: state.lastPlan || null,
-        planStatus: state.planStatus || "not_run"
+        planStatus: state.planStatus || "not_run",
+        planResults
     };
 }
 

@@ -14,15 +14,15 @@ Medical Math is an educational and research-oriented prototype for exploring med
 - **RT Structure Sets:** RTSTRUCT parsing, contour overlays, ROI visibility controls and structure inspection.
 - **Multiplanar reconstruction:** Axial, coronal and sagittal CT review, synchronized crosshairs and LPS coordinate readout.
 - **RT Dose visualization:** Browser-side RTDOSE import, geometry checks, dose overlays, isodose contours and dose profiles.
-- **Photon planning configuration:** TG-119 demonstration workflow with configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, IPOPT, sequencing and optional objective overrides.
+- **Photon planning:** tested TG-119 demonstration workflow plus a separate experimental patient-case photon workflow with explicit ROI roles, objectives, constraints and IPOPT controls. The patient-case calculation has not yet been validated on a target-containing dataset.
 - **Treatment analysis:** DVH display, dose statistics, quality indicators where exported, custom Dₓ/Vₓ evaluation, session history, saved presets, run logs and saved-plan comparison.
 - **Research workspace:** Local sessions, planning presets and calculation history stored by the backend.
 
-The current calculation engine is configured for photon planning using the Generic machine, IPOPT and physical dose in GNU Octave with matRad. The calculation runner currently uses matRad's TG-119 demonstration dataset.
+The calculation environment uses GNU Octave and matRad with photon mode, Generic machine, IPOPT and physical dose. TG-119 is the tested benchmark workflow. An additional experimental path accepts imported CT/RTSTRUCT cases but remains unvalidated for patient-case plan execution.
 
 ## Important workflow boundary
 
-The browser CT/RTSTRUCT imaging workflow and the tested TG-119 matRad photon-planning workflow are currently separate workflows. Loading a CT or RTSTRUCT in the browser does **not** make that dataset the input to the TG-119 calculation. The RTDOSE visualization module is also a separate DICOM inspection workflow; the synthetic aligned RTDOSE sample used during testing is not a clinical plan result.
+The browser CT/RTSTRUCT importer and the TG-119 benchmark remain separate workflows. Loading a CT or RTSTRUCT does **not** change the TG-119 calculation input. A separate experimental patient-case workflow can use the imported CT/CST, but patient planning has not been validated on a target-containing dataset. The RTDOSE visualization module remains a separate DICOM inspection workflow; the synthetic aligned RTDOSE sample used during testing is not a clinical plan result.
 
 Do not interpret the current application as a patient-specific, clinically commissioned treatment-planning system.
 
@@ -78,7 +78,7 @@ MedicalMathProject/
 - Node.js LTS and npm.
 - GNU Octave 8.4.0.
 - matRad 3.2.3, retrieved through the configured Git submodule.
-- An Octave environment with the matRad-required dependencies. The DICOM importer requires the Octave Forge DICOM package.
+- An Octave environment with the matRad-required dependencies. The native DICOM importer requires the Octave Forge DICOM and image packages.
 
 The browser loads dicom-parser from a CDN, so the frontend needs network access to retrieve that library unless it is separately hosted locally.
 
@@ -166,6 +166,9 @@ The planning configuration is written to the same runtime scripts directory. Num
 | GET | `/api/matrad/progress` | Current execution stage and elapsed time |
 | POST | `/api/matrad/run` | Execute the configured TG-119 matRad workflow |
 | GET | `/api/matrad/results` | Read the latest exported results |
+| POST | `/api/matrad/dicom/sessions/:id/structure-profile` (PUT) | Save explicit patient-case ROI roles, tissue parameters, objectives and constraints |
+| POST | `/api/matrad/dicom/sessions/:id/plan` | Run experimental patient-case photon research planning |
+| GET | `/api/matrad/dicom/sessions/:id` | Retrieve imported CT summary, saved profile and patient plan result snapshot |
 | GET / POST | `/api/matrad/workspace/sessions` | List or create research sessions |
 | GET / POST | `/api/matrad/workspace/presets` | List or save planning presets |
 | DELETE | `/api/matrad/workspace/presets/:id` | Delete a planning preset |
@@ -234,13 +237,11 @@ The imaging workspace can send the already validated browser-loaded CT series an
 - The server generates file names and does not accept client-controlled paths.
 - On successful import, raw DICOM upload files are deleted. The imported CT/structure MAT file and summary remain under backend/data/dicom-imports/ until **Delete saved import** is used. This directory is ignored by Git. The summary retains ROI names; do not use identifying text as an ROI name.
 - The workflow removes the full DICOM metadata struct and PatientName/PatientID fields from the retained matRad CT object before saving it. Structure names are preserved and may themselves contain user-entered identifying text. The source DICOM is still processed locally by Octave during import.
-- The import result includes CT dimensions, spacing, origin, structure names, initial matRad target/OAR classification, voxel counts, and approximate volumes.
+- The import result includes CT dimensions, spacing, origin, structure names, matRad's initial name-derived target/OAR classification, α/β placeholders, voxel counts, and approximate volumes.
 
 ### Important planning boundary
 
-This milestone is **import and inspection only**. It does not run dose calculation, inverse planning, MLC sequencing, or DAO with the imported patient dataset. matRad's DICOM importer initially infers TARGET/OAR roles from ROI names; these assignments must be reviewed and explicitly confirmed before patient-specific planning is implemented. The tested TG-119 planning workflow remains separate and unchanged.
-
-The DICOM import workflow has not yet been validated on the local Windows installation. Run the Node syntax checks and perform an import using a de-identified research dataset before treating it as validated.
+The native DICOM importer is locally validated for the imported LCTSC case. Patient-case dose calculation and optimization are a separate experimental workflow and have not yet completed an end-to-end run on a target-containing DICOM dataset. The imported LCTSC case contains five normal-anatomy structures and no explicit GTV/CTV/PTV target; patient planning is intentionally blocked for that case. The tested TG-119 workflow remains unchanged.
 
 ## Patient-case photon research planning (experimental)
 

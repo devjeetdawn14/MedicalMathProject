@@ -15,6 +15,7 @@ const DATA_ROOT = path.resolve(__dirname, "../data/dicom-imports");
 const SESSION_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const MAX_CT_FILES = 2000;
+const MAX_SESSION_BYTES = 1024 * 1024 * 1024;
 
 function assertSessionId(sessionId) {
     if (typeof sessionId !== "string" || !SESSION_PATTERN.test(sessionId)) {
@@ -120,6 +121,16 @@ async function storeDicomFile(sessionId, kind, index, request) {
         throw error;
     }
 
+    const storedBytes = ["ct", "rtstruct"].reduce(
+        (total, type) => total + state.files[type].reduce((sum, file) => sum + file.bytes, 0),
+        0
+    );
+    if (storedBytes + declaredLength > MAX_SESSION_BYTES) {
+        const error = new Error("The DICOM session exceeds the 1 GiB total upload limit.");
+        error.statusCode = 413;
+        throw error;
+    }
+
     const subdirectory = kind === "ct" ? "ct" : "rtstruct";
     const filename = kind === "ct"
         ? "CT_" + String(index + 1).padStart(6, "0") + ".dcm"
@@ -132,6 +143,12 @@ async function storeDicomFile(sessionId, kind, index, request) {
             bytesReceived += chunk.length;
             if (bytesReceived > MAX_FILE_BYTES) {
                 const error = new Error("A DICOM file exceeds the 64 MiB upload limit.");
+                error.statusCode = 413;
+                callback(error);
+                return;
+            }
+            if (storedBytes + bytesReceived > MAX_SESSION_BYTES) {
+                const error = new Error("The DICOM session exceeds the 1 GiB total upload limit.");
                 error.statusCode = 413;
                 callback(error);
                 return;
@@ -195,6 +212,13 @@ async function importSession(sessionId, runPatientDicomImport) {
         throw error;
     }
 
+    const ctIndices = state.files.ct.map(file => file.index);
+    if (ctIndices.some((index, position) => index !== position)) {
+        const error = new Error("CT uploads must be a continuous sequence starting at index zero.");
+        error.statusCode = 400;
+        throw error;
+    }
+
     state.status = "importing";
     await writeSession(directory, state);
 
@@ -233,7 +257,12 @@ async function getSessionSummary(sessionId) {
 }
 
 async function deleteSession(sessionId) {
-    const directory = sessionDirectory(sessionId);
+    const { directory, state } = await readSession(sessionId);
+    if (state.status === "importing") {
+        const error = new Error("Cannot delete a DICOM session while matRad is importing it.");
+        error.statusCode = 409;
+        throw error;
+    }
     await fs.rm(directory, { recursive: true, force: true });
 }
 

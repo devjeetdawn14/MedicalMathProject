@@ -201,8 +201,11 @@ router.post("/sessions/:id/plan", async (req, res) => {
             runPatientDicomPlan
         );
 
+        // Keep Octave stdout/stderr in the local backend process rather than
+        // returning file paths or technical logs to browser clients.
         res.json({
-            ...result,
+            status: "success",
+            results: result.results,
             message: "Imported CT/RTSTRUCT patient-case photon research planning completed."
         });
     } catch (error) {

@@ -1,0 +1,448 @@
+/*
+ * Medical Math patient-case structure profile and photon research planning UI.
+ * Explicit role assignment is required; no clinical prescriptions are supplied.
+ */
+(() => {
+    "use strict";
+
+    const API = "http://localhost:5000/api/matrad/dicom";
+    const $ = id => document.getElementById(id);
+
+    const panel = $("patientStructureProfile");
+    const tableHost = $("patientStructureRoleTable");
+    const warning = $("patientStructureWarning");
+    const saveButton = $("savePatientStructureProfile");
+    const runButton = $("runPatientPlan");
+    const resultBox = $("patientPlanResult");
+
+    if (!panel || !tableHost || !saveButton || !runButton) return;
+
+    let sessionId = null;
+    let summary = null;
+    let savedProfile = null;
+    let busy = false;
+
+    function setMessage(message, kind = "") {
+        if (!warning) return;
+        warning.textContent = message;
+        warning.dataset.kind = kind;
+    }
+
+    async function parseResponse(response) {
+        let payload;
+        try {
+            payload = await response.json();
+        } catch {
+            throw new Error("The local planning API returned an unreadable response.");
+        }
+        if (!response.ok || payload.status !== "success") {
+            throw new Error(payload.message || "The local planning API request failed.");
+        }
+        return payload;
+    }
+
+    function isLikelyTargetName(name) {
+        return /(^|[^a-z])(ptv|ctv|gtv|target|tumou?r|boost)([^a-z]|$)/i.test(String(name || ""));
+    }
+
+    function getSavedStructure(name) {
+        return savedProfile?.structures?.find(item => item.name === name) || null;
+    }
+
+    function createInput(type, value, min, max, step, label) {
+        const input = document.createElement("input");
+        input.type = type;
+        if (value !== null && value !== undefined) input.value = String(value);
+        if (min !== undefined) input.min = String(min);
+        if (max !== undefined) input.max = String(max);
+        if (step !== undefined) input.step = String(step);
+        input.setAttribute("aria-label", label);
+        return input;
+    }
+
+    function createSelect(options, selected, label) {
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", label);
+        for (const entry of options) {
+            const option = document.createElement("option");
+            option.value = entry.value;
+            option.textContent = entry.label;
+            select.appendChild(option);
+        }
+        select.value = selected;
+        return select;
+    }
+
+    function renderProfile() {
+        if (!summary || !Array.isArray(summary.structures)) return;
+
+        panel.hidden = false;
+        tableHost.replaceChildren();
+
+        const tableWrap = document.createElement("div");
+        tableWrap.className = "patient-plan-table-wrap";
+
+        const table = document.createElement("table");
+        table.className = "patient-plan-table";
+
+        const header = document.createElement("tr");
+        [
+            "Structure / volume",
+            "Role",
+            "αX (Gy⁻¹)",
+            "βX (Gy⁻²)",
+            "Objective",
+            "Dose (Gy/fraction)",
+            "Penalty",
+            "EUD exponent"
+        ].forEach(label => {
+            const th = document.createElement("th");
+            th.textContent = label;
+            header.appendChild(th);
+        });
+
+        const thead = document.createElement("thead");
+        thead.appendChild(header);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+
+        for (const structure of summary.structures) {
+            const saved = getSavedStructure(structure.name);
+            const row = document.createElement("tr");
+
+            const nameCell = document.createElement("td");
+            nameCell.textContent =
+                structure.name + " · " +
+                Number(structure.volumeMl || 0).toFixed(2) + " mL";
+
+            const roleCell = document.createElement("td");
+            const role = createSelect([
+                {value:"ANATOMY",label:"Anatomy only"},
+                {value:"TARGET",label:"Target"},
+                {value:"OAR",label:"OAR"}
+            ], saved?.role || "ANATOMY", "Role for " + structure.name);
+            role.dataset.field = "role";
+            roleCell.appendChild(role);
+
+            const alphaCell = document.createElement("td");
+            const alpha = createInput(
+                "number", saved?.alphaX ?? structure.alphaX ?? 0.1,
+                0.000001, 100, "any", "Alpha X for " + structure.name
+            );
+            alpha.dataset.field = "alphaX";
+            alphaCell.appendChild(alpha);
+
+            const betaCell = document.createElement("td");
+            const beta = createInput(
+                "number", saved?.betaX ?? structure.betaX ?? 0.05,
+                0.000001, 100, "any", "Beta X for " + structure.name
+            );
+            beta.dataset.field = "betaX";
+            betaCell.appendChild(beta);
+
+            const objectiveCell = document.createElement("td");
+            const objective = createSelect([
+                {value:"none",label:"No objective"},
+                {value:"squaredDeviation",label:"Squared deviation (target)"},
+                {value:"squaredOverdosing",label:"Squared overdosing"},
+                {value:"meanDose",label:"Mean dose"},
+                {value:"eud",label:"EUD"}
+            ], saved?.objectiveType || "none", "Objective for " + structure.name);
+            objective.dataset.field = "objectiveType";
+            objectiveCell.appendChild(objective);
+
+            const doseCell = document.createElement("td");
+            const dose = createInput(
+                "number", saved?.doseGyPerFraction ?? "",
+                0.01, 100, "any", "Objective dose per fraction for " + structure.name
+            );
+            dose.dataset.field = "doseGyPerFraction";
+            doseCell.appendChild(dose);
+
+            const penaltyCell = document.createElement("td");
+            const penalty = createInput(
+                "number", saved?.penalty ?? "",
+                0.001, 100000, "any", "Objective penalty for " + structure.name
+            );
+            penalty.dataset.field = "penalty";
+            penaltyCell.appendChild(penalty);
+
+            const exponentCell = document.createElement("td");
+            const exponent = createInput(
+                "number", saved?.eudExponent ?? 3.5,
+                0.1, 20, "any", "EUD exponent for " + structure.name
+            );
+            exponent.dataset.field = "eudExponent";
+            exponentCell.appendChild(exponent);
+
+            role.addEventListener("change", () => updateRowControls(row));
+            objective.addEventListener("change", () => updateRowControls(row));
+
+            row.dataset.structureName = structure.name;
+            row.append(
+                nameCell, roleCell, alphaCell, betaCell,
+                objectiveCell, doseCell, penaltyCell, exponentCell
+            );
+            tbody.appendChild(row);
+            updateRowControls(row);
+        }
+
+        table.appendChild(tbody);
+        tableWrap.appendChild(table);
+        tableHost.appendChild(tableWrap);
+
+        const hasNamedTarget = summary.structures.some(item => isLikelyTargetName(item.name));
+        if (!hasNamedTarget) {
+            setMessage(
+                "No contour name indicates a GTV, CTV, PTV, target, tumour or boost in this dataset. The current LCTSC case contains normal anatomy only; do not relabel a lung, heart, oesophagus or spinal cord as a tumour target. Import a separate research case with a real target contour before patient-case planning.",
+                "warning"
+            );
+        } else {
+            setMessage(
+                "Review every role. A target name is only a screening clue; confirm it is genuinely the intended research target contour. Enter objective doses and penalties from your approved research protocol.",
+                "warning"
+            );
+        }
+
+        saveButton.disabled = busy;
+        runButton.disabled = busy || !savedProfile;
+    }
+
+    function updateRowControls(row) {
+        const role = row.querySelector('[data-field="role"]').value;
+        const objective = row.querySelector('[data-field="objectiveType"]');
+        const dose = row.querySelector('[data-field="doseGyPerFraction"]');
+        const penalty = row.querySelector('[data-field="penalty"]');
+        const exponent = row.querySelector('[data-field="eudExponent"]');
+
+        if (role === "TARGET") {
+            objective.value = "squaredDeviation";
+            objective.disabled = true;
+        } else if (role === "ANATOMY") {
+            objective.value = "none";
+            objective.disabled = true;
+        } else {
+            objective.disabled = false;
+            if (objective.value === "squaredDeviation") objective.value = "squaredOverdosing";
+        }
+
+        const requiresDose = objective.value !== "none";
+        dose.disabled = !requiresDose;
+        penalty.disabled = !requiresDose;
+        exponent.disabled = objective.value !== "eud";
+    }
+
+    function collectProfile() {
+        const rows = [...tableHost.querySelectorAll("tbody tr")];
+        return rows.map(row => {
+            const value = field => row.querySelector('[data-field="' + field + '"]')?.value;
+            const role = value("role");
+            const objectiveType = value("objectiveType");
+
+            return {
+                name: row.dataset.structureName,
+                role,
+                alphaX: Number(value("alphaX")),
+                betaX: Number(value("betaX")),
+                objectiveType,
+                doseGyPerFraction: objectiveType === "none"
+                    ? null : Number(value("doseGyPerFraction")),
+                penalty: objectiveType === "none"
+                    ? null : Number(value("penalty")),
+                eudExponent: objectiveType === "eud"
+                    ? Number(value("eudExponent")) : null
+            };
+        });
+    }
+
+    function parseAngles(id, label) {
+        const raw = $(id)?.value || "";
+        const values = raw.split(",").map(value => Number(value.trim()));
+        if (!values.length || values.some(value => !Number.isFinite(value) || value < -360 || value > 360)) {
+            throw new Error(label + " must be a comma-separated list of angles between -360 and 360 degrees.");
+        }
+        return values;
+    }
+
+    function collectPlanConfig() {
+        const gantryAngles = parseAngles("patientPlanGantry", "Gantry angles");
+        const couchAngles = parseAngles("patientPlanCouch", "Couch angles");
+
+        if (gantryAngles.length !== couchAngles.length) {
+            throw new Error("Gantry and couch angle lists must contain the same number of values.");
+        }
+        if (new Set(gantryAngles).size !== gantryAngles.length) {
+            throw new Error("Gantry angles cannot contain duplicates.");
+        }
+
+        const config = {
+            numOfFractions: Number($("patientPlanFractions").value),
+            beamletWidthMm: Number($("patientPlanBeamlet").value),
+            doseGridResolutionMm: Number($("patientPlanGrid").value),
+            gantryAngles,
+            couchAngles,
+            runSequencing: $("patientPlanSequencing").checked
+        };
+
+        if (!Number.isInteger(config.numOfFractions) ||
+            config.numOfFractions < 1 || config.numOfFractions > 100) {
+            throw new Error("Fractions must be an integer from 1 to 100.");
+        }
+        for (const [key, label] of [
+            ["beamletWidthMm","Beamlet width"],
+            ["doseGridResolutionMm","Dose-grid resolution"]
+        ]) {
+            if (!Number.isFinite(config[key]) || config[key] < 1 || config[key] > 20) {
+                throw new Error(label + " must be between 1 and 20 mm.");
+            }
+        }
+        return config;
+    }
+
+    async function saveProfile() {
+        if (!sessionId || busy) return;
+        const structures = collectProfile();
+
+        const likelyTargetNames = structures.filter(
+            item => item.role === "TARGET" && isLikelyTargetName(item.name)
+        );
+        if (!likelyTargetNames.length) {
+            throw new Error(
+                "No selected TARGET name resembles GTV, CTV, PTV, tumour, target or boost. This dataset has no identified target contour; do not use a normal organ as a substitute."
+            );
+        }
+
+        const response = await fetch(
+            API + "/sessions/" + encodeURIComponent(sessionId) + "/structure-profile",
+            {
+                method: "PUT",
+                headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({structures})
+            }
+        );
+        const payload = await parseResponse(response);
+        savedProfile = payload.structureProfile;
+        setMessage(
+            "Structure profile saved. Review the roles and objective values before running a research calculation.",
+            "success"
+        );
+        runButton.disabled = false;
+    }
+
+    async function runPlan() {
+        if (!sessionId || !savedProfile || busy) return;
+
+        const config = collectPlanConfig();
+        busy = true;
+        saveButton.disabled = true;
+        runButton.disabled = true;
+        runButton.textContent = "Running patient photon plan...";
+        resultBox.hidden = true;
+
+        try {
+            setMessage(
+                "GNU Octave and matRad are calculating this imported case. This can take several minutes; keep the backend terminal open.",
+                "loading"
+            );
+
+            const response = await fetch(
+                API + "/sessions/" + encodeURIComponent(sessionId) + "/plan",
+                {
+                    method: "POST",
+                    headers: {"Content-Type":"application/json"},
+                    body: JSON.stringify(config)
+                }
+            );
+            const payload = await parseResponse(response);
+
+            resultBox.textContent = JSON.stringify({
+                plan: payload.results?.plan,
+                provenance: payload.results?.provenance,
+                dose: payload.results?.dose,
+                structures: payload.results?.structures
+            }, null, 2);
+            resultBox.hidden = false;
+
+            if (typeof window.medicalMathUseTreatmentResults === "function") {
+                window.medicalMathUseTreatmentResults(payload.results);
+            }
+
+            setMessage(
+                "Patient-case photon research calculation completed. Review the DVH and dose metrics in Treatment Analysis. These results are not clinically validated.",
+                "success"
+            );
+        } catch (error) {
+            console.error("Patient photon planning failed:", error);
+            setMessage(error.message, "error");
+        } finally {
+            busy = false;
+            saveButton.disabled = false;
+            runButton.disabled = !savedProfile;
+            runButton.textContent = "Run patient photon research plan";
+        }
+    }
+
+    async function restoreSession() {
+        const storedId = window.medicalMathMatRadDicomSessionId ||
+            localStorage.getItem("medicalMathMatRadDicomSessionId");
+        if (!storedId || !/^[0-9a-f-]{36}$/i.test(storedId)) return;
+
+        sessionId = storedId;
+        try {
+            const response = await fetch(API + "/sessions/" + encodeURIComponent(sessionId));
+            const payload = await parseResponse(response);
+            summary = payload.summary;
+            savedProfile = payload.structureProfile;
+            renderProfile();
+
+            if (savedProfile) {
+                setMessage(
+                    "Saved structure profile restored. Review it before starting another research calculation.",
+                    "success"
+                );
+            }
+
+            if (payload.lastPlan) {
+                resultBox.textContent = JSON.stringify(payload.lastPlan, null, 2);
+                resultBox.hidden = false;
+            }
+        } catch (error) {
+            console.warn("Could not restore patient planning session.", error);
+        }
+    }
+
+    function activateSession(detail) {
+        sessionId = detail.sessionId;
+        summary = detail.summary;
+        savedProfile = null;
+        renderProfile();
+    }
+
+    saveButton.addEventListener("click", async () => {
+        try {
+            busy = true;
+            saveButton.disabled = true;
+            await saveProfile();
+        } catch (error) {
+            setMessage(error.message, "error");
+        } finally {
+            busy = false;
+            saveButton.disabled = false;
+        }
+    });
+
+    runButton.addEventListener("click", async () => {
+        try {
+            await runPlan();
+        } catch (error) {
+            setMessage(error.message, "error");
+        }
+    });
+
+    document.addEventListener("medicalmath:dicom-import-complete", event => {
+        if (event.detail) activateSession(event.detail);
+    });
+
+    restoreSession();
+})();

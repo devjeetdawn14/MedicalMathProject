@@ -1,0 +1,113 @@
+/*
+ * Medical Math native DICOM import API.
+ * Local educational/research workflow only. No treatment planning is run here.
+ */
+
+const express = require("express");
+const router = express.Router();
+
+const {
+    createSession,
+    storeDicomFile,
+    importSession,
+    getSessionSummary,
+    deleteSession
+} = require("../services/dicom-sessions");
+
+const { runPatientDicomImport } = require("../services/octave");
+
+function sendError(res, error) {
+    const statusCode = Number.isInteger(error.statusCode)
+        ? error.statusCode
+        : 500;
+
+    res.status(statusCode).json({
+        status: "error",
+        message: error.message || "DICOM import request failed."
+    });
+}
+
+router.post("/sessions", async (req, res) => {
+    try {
+        const session = await createSession();
+        res.status(201).json({
+            status: "success",
+            sessionId: session.id,
+            createdAt: session.createdAt,
+            message: "Local DICOM import session created."
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+// Each file is streamed as application/dicom. The API generates safe filenames;
+// the browser does not control server-side paths or filenames.
+router.put("/sessions/:id/files/:kind/:index", async (req, res) => {
+    try {
+        const index = Number(req.params.index);
+        if (!Number.isInteger(index)) {
+            const error = new Error("File index must be an integer.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const uploaded = await storeDicomFile(
+            req.params.id,
+            req.params.kind,
+            index,
+            req
+        );
+
+        res.status(201).json({
+            status: "success",
+            message: "DICOM file uploaded.",
+            uploaded
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.post("/sessions/:id/import", async (req, res) => {
+    try {
+        const summary = await importSession(
+            req.params.id,
+            runPatientDicomImport
+        );
+
+        res.json({
+            status: "success",
+            message: "CT and RTSTRUCT were imported by matRad.",
+            summary
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.get("/sessions/:id", async (req, res) => {
+    try {
+        const summary = await getSessionSummary(req.params.id);
+        res.json({
+            status: "success",
+            summary
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.delete("/sessions/:id", async (req, res) => {
+    try {
+        await deleteSession(req.params.id);
+        res.json({
+            status: "success",
+            message: "Imported DICOM session and saved matRad data were deleted."
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+module.exports = router;

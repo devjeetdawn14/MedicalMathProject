@@ -428,7 +428,7 @@ function runDicomImportProcess(sessionDirectory) {
                     if (code !== 0) {
                         return finish(new Error(
                             "matRad DICOM import failed with Octave exit code " + code +
-                            ". Check the local backend terminal for technical diagnostics."
+                            ". Verify the DICOM series, RTSTRUCT references, and installed Octave packages."
                         ));
                     }
 

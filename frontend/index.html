@@ -413,6 +413,10 @@
                         <p id="matRadDicomStatus" role="status" aria-live="polite">
                             Load a CT series and its matching RTSTRUCT to enable native matRad import.
                         </p>
+                        <p class="ct-import-privacy-note">
+                            Files are processed by the local workstation API. Raw DICOM uploads are deleted after successful import;
+                            the saved CT and structures remain locally until deleted. Review ROI names for identifying text.
+                        </p>
                         <pre id="matRadDicomSummary" hidden></pre>
                     </div>
 

@@ -36,9 +36,12 @@
         runButton.disabled = busy || !savedProfile || !hasNamedTargetProfile(savedProfile) || profileDirty;
     }
 
-    function markProfileDirty() {
+    function markProfileDirty(resetConfirmation = true) {
         if (busy) return;
         profileDirty = true;
+        if (resetConfirmation && $("patientProfileReviewed")) {
+            $("patientProfileReviewed").checked = false;
+        }
         updateActionButtons();
         setMessage(
             "The structure profile has unsaved changes. Save the reviewed roles and objective/constraint settings before running the plan.",
@@ -254,6 +257,10 @@
         }
 
         profileDirty = !savedProfile;
+        if ($("patientProfileReviewed")) {
+            $("patientProfileReviewed").checked = Boolean(savedProfile?.reviewedAt);
+            $("patientProfileReviewed").disabled = busy;
+        }
         updateActionButtons();
     }
 
@@ -393,6 +400,9 @@
 
     async function saveProfile() {
         if (!sessionId) return;
+        if (!$("patientProfileReviewed")?.checked) {
+            throw new Error("Confirm that you reviewed the CT/RTSTRUCT masks and structure-role assignments before saving.");
+        }
         const structures = collectProfile();
 
         const response = await fetch(
@@ -400,7 +410,10 @@
             {
                 method: "PUT",
                 headers: {"Content-Type":"application/json"},
-                body: JSON.stringify({structures})
+                body: JSON.stringify({
+                    structures,
+                    confirmedReview: true
+                })
             }
         );
         const payload = await parseResponse(response);
@@ -624,6 +637,10 @@
             executionPollTimer = null;
         }
     }
+
+    $("patientProfileReviewed")?.addEventListener("change", () => {
+        markProfileDirty(false);
+    });
 
     saveButton.addEventListener("click", async () => {
         try {

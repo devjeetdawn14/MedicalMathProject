@@ -257,11 +257,21 @@ async function importSession(sessionId, runPatientDicomImport) {
 }
 
 async function getSessionDetails(sessionId) {
-    const { state } = await readSession(sessionId);
+    const { directory, state } = await readSession(sessionId);
     if (state.status !== "imported" || !state.summary) {
         const error = new Error("This DICOM session has not been imported successfully.");
         error.statusCode = 409;
         throw error;
+    }
+
+    // Detect a planning process interrupted by a backend restart.
+    if (state.planStatus === "running" && !activeImports.has(sessionId)) {
+        state.planStatus = "interrupted";
+        state.lastPlan = {
+            completedAt: new Date().toISOString(),
+            error: "The backend restarted before the patient-case planning run completed."
+        };
+        await writeSession(directory, state);
     }
 
     let planResults = null;

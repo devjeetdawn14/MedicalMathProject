@@ -2331,6 +2331,7 @@ $("rtstructFile").addEventListener(
         importButton.textContent = "Preparing DICOM import";
 
         let sessionId = null;
+        let progressTimer = null;
 
         try {
             status.textContent = "Creating a local DICOM import session...";
@@ -2379,6 +2380,22 @@ $("rtstructFile").addEventListener(
 
             status.textContent =
                 "GNU Octave and matRad are importing the CT volume and converting RTSTRUCT contours...";
+            importButton.textContent = "Importing with matRad";
+            progressTimer = window.setInterval(async () => {
+                try {
+                    const progressResponse = await fetch("http://localhost:5000/api/matrad/progress");
+                    if (!progressResponse.ok) return;
+                    const progressPayload = await progressResponse.json();
+                    const execution = progressPayload.execution;
+                    if (execution && execution.active) {
+                        const seconds = Math.round((execution.elapsedMs || 0) / 1000);
+                        status.textContent = "matRad " + execution.stage + ": " +
+                            execution.message + " (" + seconds + "s)";
+                    }
+                } catch {
+                    // The import request remains authoritative; progress polling is supplemental.
+                }
+            }, 2000);
             const importResponse = await fetch(
                 "http://localhost:5000/api/matrad/dicom/sessions/" +
                 encodeURIComponent(sessionId) + "/import",
@@ -2408,6 +2425,7 @@ $("rtstructFile").addEventListener(
                 (sessionId ? " Use Delete saved import to clear this session before retrying." : "");
             importButton.textContent = "Import CT + RTSTRUCT into matRad";
         } finally {
+            if (progressTimer !== null) window.clearInterval(progressTimer);
             matRadImportBusy = false;
             deleteButton.disabled = !window.medicalMathMatRadDicomSessionId;
             updateMatRadImportAvailability();

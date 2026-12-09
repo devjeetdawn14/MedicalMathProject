@@ -1825,11 +1825,6 @@ function drawRTStructAxialContours(slice) {
                 const loaded = await Promise.all(
                     files.map(parseDicomFile)
                 );
-                ctFilesForMatRad = loaded.reduce((result, slice, fileIndex) => {
-                    if (slice && slice.modality === "CT") result.push(files[fileIndex]);
-                    return result;
-                }, []);
-                updateMatRadImportAvailability();
                 console.log("STEP A: DICOM parsing completed");
 
                 console.log("Total files:", loaded.length);
@@ -1855,6 +1850,11 @@ function drawRTStructAxialContours(slice) {
                 /* Construct the 3D CT volume */
                 console.log("STEP B: Starting 3D volume construction");
                 ctVolume = buildCTVolume(slices);
+                ctFilesForMatRad = loaded.reduce((result, slice, fileIndex) => {
+                    if (slice && slice.modality === "CT") result.push(files[fileIndex]);
+                    return result;
+                }, []);
+                updateMatRadImportAvailability();
                 console.log("STEP C: 3D volume construction completed");
 
                 /* Expose volume for browser inspection */

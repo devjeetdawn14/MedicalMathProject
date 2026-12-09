@@ -4,8 +4,8 @@
  * Copyright (c) 2026 Devjeet Dawn
  * Project ID: MM-DEVJEET-2026
  *
- * Original source code. All rights reserved.
- * Third-party libraries retain their respective licenses.
+ * Octave execution service for the tracked Medical Math workflows.
+ * Educational and research use only.
  */
 
 const { spawn } = require("child_process");
@@ -17,23 +17,31 @@ const OCTAVE_PATH =
     "C:\\Program Files\\GNU Octave\\Octave-8.4.0\\mingw64\\bin\\octave.exe";
 
 const MATRAD_ROOT = path.resolve(__dirname, "../../matRad");
-
-const JSON_OUTPUT = path.join(
+const WORKFLOW_ROOT = path.resolve(__dirname, "../workflows");
+const RUNTIME_SCRIPTS_ROOT = path.join(
     MATRAD_ROOT,
     "userdata",
-    "scripts",
+    "scripts"
+);
+
+const BATCH_SOURCE = path.join(WORKFLOW_ROOT, "matRad_batch.m");
+const EXPORT_SOURCE = path.join(WORKFLOW_ROOT, "export_results.m");
+const BATCH_RUNTIME = path.join(RUNTIME_SCRIPTS_ROOT, "matRad_batch.m");
+const EXPORT_RUNTIME = path.join(RUNTIME_SCRIPTS_ROOT, "export_results.m");
+
+const JSON_OUTPUT = path.join(
+    RUNTIME_SCRIPTS_ROOT,
     "exports",
     "matRad_results.json"
 );
 
 const CONFIG_OUTPUT = path.join(
-    MATRAD_ROOT,
-    "userdata",
-    "scripts",
+    RUNTIME_SCRIPTS_ROOT,
     "planning_config.json"
 );
 
 const EXECUTION_TIMEOUT = 15 * 60 * 1000;
+const MAX_LOG_BYTES = 2 * 1024 * 1024;
 
 // Serialize computations to prevent output-file collisions.
 let executionQueue = Promise.resolve();
@@ -67,112 +75,196 @@ function getExecutionStatus() {
     return { ...executionStatus, elapsedMs };
 }
 
+async function installWorkflowScripts() {
+    await fs.mkdir(RUNTIME_SCRIPTS_ROOT, { recursive: true });
+
+    // matRad intentionally ignores its userdata folder. Keep the source
+    // scripts in this repository and copy them into the runtime folder.
+    await fs.access(BATCH_SOURCE);
+    await fs.access(EXPORT_SOURCE);
+
+    await fs.copyFile(BATCH_SOURCE, BATCH_RUNTIME);
+    await fs.copyFile(EXPORT_SOURCE, EXPORT_RUNTIME);
+
+    await fs.access(BATCH_RUNTIME);
+    await fs.access(EXPORT_RUNTIME);
+}
+
 function runOctaveProcess(config = {}) {
-    return new Promise(async (resolve, reject) => {
-        try {
-            await fs.access(OCTAVE_PATH);
-            await fs.access(
-                path.join(MATRAD_ROOT, "userdata", "scripts", "matRad_batch.m")
-            );
-            await fs.access(
-                path.join(MATRAD_ROOT, "userdata", "scripts", "export_results.m")
-            );
+    return new Promise(resolveReject => {
+        const startedAt = new Date();
+        const startedClock = Date.now();
 
-            // Remove any previous JSON so stale results cannot be returned.
-            await fs.rm(JSON_OUTPUT, { force: true });
+        executionStatus = {
+            active: true,
+            stage: "preparing",
+            message: "Preparing tracked matRad workflow scripts.",
+            startedAt: startedAt.toISOString(),
+            updatedAt: startedAt.toISOString(),
+            endedAt: null,
+            durationMs: 0,
+            lastError: null
+        };
 
-            // The request is validated by the API before reaching this service.
-            await fs.writeFile(
-                CONFIG_OUTPUT,
-                JSON.stringify(config, null, 2),
-                "utf8"
-            );
+        let child = null;
+        let timer = null;
+        let stdout = "";
+        let stderr = "";
+        let progressBuffer = "";
+        let settled = false;
 
-            const matRadPath = MATRAD_ROOT.replace(/\\/g, "/");
-
-            const octaveCode = [
-                `cd('${matRadPath}')`,
-                "addpath(genpath(pwd))",
-                "run('userdata/scripts/matRad_batch.m')",
-                "run('userdata/scripts/export_results.m')"
-            ].join("; ");
-
-            const process = spawn(
-                OCTAVE_PATH,
-                ["--no-gui", "--quiet", "--eval", octaveCode],
-                {
-                    cwd: MATRAD_ROOT,
-                    windowsHide: true,
-                    shell: false
-                }
-            );
-
-            let stdout = "";
-            let stderr = "";
-            let progressBuffer = "";
-            let settled = false;
-
-            const timer = setTimeout(() => {
-                process.kill();
-                finish(new Error("Octave execution timed out."));
-            }, EXECUTION_TIMEOUT);
-
-            function finish(error, result) {
-                if (settled) return;
-
-                settled = true;
-                clearTimeout(timer);
-
-                if (error) {
-                    reject(error);
-                } else {
-                    resolve(result);
-                }
-            }
-
-            process.stdout.on("data", data => {
-                stdout += data.toString();
-            });
-
-            process.stderr.on("data", data => {
-                stderr += data.toString();
-            });
-
-            process.on("error", error => {
-                finish(error);
-            });
-
-            process.on("close", async code => {
-                if (code !== 0) {
-                    return finish(
-                        new Error(
-                            `Octave exited with code ${code}.\n${stderr}\n${stdout}`
-                        )
-                    );
-                }
-
-                try {
-                    const json = await fs.readFile(JSON_OUTPUT, "utf8");
-                    const results = JSON.parse(json);
-
-                    finish(null, {
-                        status: "success",
-                        message: "matRad computation completed.",
-                        results,
-                        logs: stdout
-                    });
-                } catch (error) {
-                    finish(
-                        new Error(
-                            `Could not read valid matRad JSON output: ${error.message}`
-                        )
-                    );
-                }
-            });
-
-        } catch (error) {
-            reject(error);
+        function appendLog(current, incoming) {
+            const next = current + incoming;
+            return next.length > MAX_LOG_BYTES
+                ? next.slice(-MAX_LOG_BYTES)
+                : next;
         }
+
+        function parseProgressLine(line) {
+            const match = line.trim().match(
+                /^MEDICALMATH_STAGE\\|([a-z0-9_-]+)\\|(.+)$/i
+            );
+
+            if (match) {
+                updateExecutionStage(match[1], match[2]);
+            }
+        }
+
+        function consumeProgress(data) {
+            progressBuffer += data;
+
+            const lines = progressBuffer.split(/\\r?\\n/);
+            progressBuffer = lines.pop() || "";
+
+            lines.forEach(parseProgressLine);
+        }
+
+        function finish(error, result) {
+            if (settled) return;
+            settled = true;
+
+            if (timer) clearTimeout(timer);
+
+            const endedAt = new Date();
+            executionStatus = {
+                ...executionStatus,
+                active: false,
+                stage: error ? "failed" : "completed",
+                message: error
+                    ? "matRad calculation failed."
+                    : "matRad calculation completed successfully.",
+                updatedAt: endedAt.toISOString(),
+                endedAt: endedAt.toISOString(),
+                durationMs: Math.max(0, Date.now() - startedClock),
+                lastError: error ? String(error.message || error) : null
+            };
+
+            if (error) {
+                resolveReject.reject(error);
+            } else {
+                resolveReject.resolve(result);
+            }
+        }
+
+        (async () => {
+            try {
+                await fs.access(OCTAVE_PATH);
+                await installWorkflowScripts();
+                await fs.mkdir(path.dirname(JSON_OUTPUT), { recursive: true });
+
+                // Remove any previous JSON so stale results cannot be returned.
+                await fs.rm(JSON_OUTPUT, { force: true });
+
+                // The API validates the request before it reaches this service.
+                await fs.writeFile(
+                    CONFIG_OUTPUT,
+                    JSON.stringify(config, null, 2),
+                    "utf8"
+                );
+
+                const matRadPath = MATRAD_ROOT.replace(/\\\\/g, "/");
+
+                const octaveCode = [
+                    `cd('${matRadPath}')`,
+                    "addpath(genpath(pwd))",
+                    "run('userdata/scripts/matRad_batch.m')",
+                    "run('userdata/scripts/export_results.m')"
+                ].join("; ");
+
+                child = spawn(
+                    OCTAVE_PATH,
+                    ["--no-gui", "--quiet", "--eval", octaveCode],
+                    {
+                        cwd: MATRAD_ROOT,
+                        windowsHide: true,
+                        shell: false
+                    }
+                );
+
+                updateExecutionStage(
+                    "starting",
+                    "GNU Octave process started; waiting for matRad stages."
+                );
+
+                timer = setTimeout(() => {
+                    if (child && !settled) {
+                        child.kill();
+                        finish(new Error("Octave execution timed out."));
+                    }
+                }, EXECUTION_TIMEOUT);
+
+                child.stdout.on("data", data => {
+                    const chunk = data.toString();
+                    stdout = appendLog(stdout, chunk);
+                    consumeProgress(chunk);
+                });
+
+                child.stderr.on("data", data => {
+                    stderr = appendLog(stderr, data.toString());
+                });
+
+                child.on("error", error => {
+                    finish(error);
+                });
+
+                child.on("close", async code => {
+                    if (settled) return;
+
+                    if (progressBuffer) {
+                        parseProgressLine(progressBuffer);
+                        progressBuffer = "";
+                    }
+
+                    if (code !== 0) {
+                        return finish(
+                            new Error(
+                                `Octave exited with code ${code}.\\n${stderr}\\n${stdout}`
+                            )
+                        );
+                    }
+
+                    try {
+                        const json = await fs.readFile(JSON_OUTPUT, "utf8");
+                        const results = JSON.parse(json);
+
+                        finish(null, {
+                            status: "success",
+                            message: "matRad computation completed.",
+                            results,
+                            logs: stdout
+                        });
+                    } catch (error) {
+                        finish(
+                            new Error(
+                                `Could not read valid matRad JSON output: ${error.message}`
+                            )
+                        );
+                    }
+                });
+            } catch (error) {
+                finish(error);
+            }
+        })();
     });
 }
 
@@ -180,6 +272,7 @@ async function getMatRadResults() {
     const json = await fs.readFile(JSON_OUTPUT, "utf8");
     return JSON.parse(json);
 }
+
 function runMatRad(config = {}) {
     const currentExecution = executionQueue.then(
         () => runOctaveProcess(config)

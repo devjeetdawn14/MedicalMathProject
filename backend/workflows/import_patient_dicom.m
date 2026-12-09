@@ -1,6 +1,6 @@
 % Medical Math - native matRad DICOM import workflow
 % Educational/research use only. This workflow imports CT + RTSTRUCT and
-% saves a de-identified matRad data structure for inspection. It does NOT
+% saves a metadata-stripped matRad data structure for inspection. It does NOT
 % run treatment planning or optimization.
 
 fprintf('MEDICALMATH_STAGE|initialization|Preparing native matRad DICOM importer.\n');
@@ -47,7 +47,7 @@ end
 dcmImpObj.visBool = 0;
 dcmImpObj.matRad_importDicom();
 
-fprintf('MEDICALMATH_STAGE|structure_conversion|Converting RTSTRUCT contours into native matRad structures.\n');
+fprintf('MEDICALMATH_STAGE|native_import|Converting CT and RTSTRUCT into native matRad structures.\n');
 fflush(stdout);
 
 ct = dcmImpObj.ct;

@@ -71,6 +71,8 @@ for profileIndex = 1:numel(profile)
     cst{structureIndex, 5}.alphaX = double(item.alphaX);
     cst{structureIndex, 5}.betaX = double(item.betaX);
 
+    constraintType = char(item.constraintType);
+
     switch role
         case 'TARGET'
             targetCount = targetCount + 1;
@@ -117,6 +119,41 @@ for profileIndex = 1:numel(profile)
 
         otherwise
             error('Unsupported role "%s" for structure "%s".', role, structureName);
+    end
+
+    % Apply an explicit hard dose constraint where the user configured one.
+    % Dose parameters are fraction-scaled by matRad during optimization.
+    constraintDose = [];
+    if isfield(item, 'constraintDoseGyPerFraction')
+        constraintDose = double(item.constraintDoseGyPerFraction);
+    end
+
+    switch constraintType
+        case 'none'
+            % No additional hard dose constraint.
+        case 'minDose'
+            if ~strcmp(role, 'TARGET') || isempty(constraintDose)
+                error('Minimum-dose constraints are only valid for a configured TARGET.');
+            end
+            doseConstraint = DoseConstraints.matRad_MinMaxDose( ...
+                constraintDose, Inf, 'approx');
+            cst{structureIndex, 6}{end + 1} = struct(doseConstraint);
+        case 'maxDose'
+            if ~strcmp(role, 'OAR') || isempty(constraintDose)
+                error('Maximum-dose constraints are only valid for a configured OAR.');
+            end
+            doseConstraint = DoseConstraints.matRad_MinMaxDose( ...
+                0, constraintDose, 'approx');
+            cst{structureIndex, 6}{end + 1} = struct(doseConstraint);
+        case 'maxMeanDose'
+            if ~strcmp(role, 'OAR') || isempty(constraintDose)
+                error('Mean-dose constraints are only valid for a configured OAR.');
+            end
+            doseConstraint = DoseConstraints.matRad_MinMaxMeanDose( ...
+                0, constraintDose);
+            cst{structureIndex, 6}{end + 1} = struct(doseConstraint);
+        otherwise
+            error('Unsupported dose constraint "%s" for structure "%s".', constraintType, structureName);
     end
 end
 

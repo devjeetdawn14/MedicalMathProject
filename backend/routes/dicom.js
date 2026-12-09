@@ -190,6 +190,8 @@ router.post("/sessions/:id/plan", async (req, res) => {
             couchAngles,
             beamletWidthMm: numberInRange(body.beamletWidthMm, "Beamlet width", 1, 20),
             doseGridResolutionMm: numberInRange(body.doseGridResolutionMm, "Dose-grid resolution", 1, 20),
+            maxIterations: numberInRange(body.maxIterations, "Maximum iterations", 1, 5000, true),
+            convergenceTolerance: numberInRange(body.convergenceTolerance, "Convergence tolerance", 1e-12, 1e-2),
             runSequencing: body.runSequencing !== false
         };
 

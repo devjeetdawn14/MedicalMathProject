@@ -375,6 +375,28 @@ async function saveStructureProfile(sessionId, submitted) {
             eudExponent = boundedNumber(entry.eudExponent, name + " EUD exponent", 0.1, 20);
         }
 
+        const constraintType = String(entry.constraintType || "none");
+        const permittedConstraints = role === "TARGET"
+            ? ["none", "minDose"]
+            : role === "OAR"
+                ? ["none", "maxDose", "maxMeanDose"]
+                : ["none"];
+
+        if (!permittedConstraints.includes(constraintType)) {
+            const error = new Error("The selected constraint is not permitted for " + role + " structure " + name + ".");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const constraintDoseGyPerFraction = constraintType === "none"
+            ? null
+            : boundedNumber(
+                entry.constraintDoseGyPerFraction,
+                name + " constraint dose per fraction",
+                0.01,
+                100
+            );
+
         if (role === "TARGET") targetCount += 1;
         if (role === "OAR") {
             oarCount += 1;
@@ -389,7 +411,9 @@ async function saveStructureProfile(sessionId, submitted) {
             objectiveType,
             doseGyPerFraction,
             penalty,
-            eudExponent
+            eudExponent,
+            constraintType,
+            constraintDoseGyPerFraction
         });
     }
 
@@ -403,8 +427,11 @@ async function saveStructureProfile(sessionId, submitted) {
         error.statusCode = 400;
         throw error;
     }
-    if (activeOarObjectiveCount < 1) {
-        const error = new Error("Add at least one explicit OAR dose objective before saving the planning profile.");
+    const activeOarConstraintCount = normalized.filter(item =>
+        item.role === "OAR" && item.constraintType !== "none"
+    ).length;
+    if (activeOarObjectiveCount < 1 && activeOarConstraintCount < 1) {
+        const error = new Error("Add at least one explicit OAR dose objective or dose constraint before saving the planning profile.");
         error.statusCode = 400;
         throw error;
     }

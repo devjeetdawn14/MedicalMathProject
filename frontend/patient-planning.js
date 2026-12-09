@@ -470,8 +470,12 @@
     }
 
     async function restoreSession() {
-        const storedId = window.medicalMathMatRadDicomSessionId ||
-            localStorage.getItem("medicalMathMatRadDicomSessionId");
+        let storedId = window.medicalMathMatRadDicomSessionId;
+        try {
+            storedId = storedId || localStorage.getItem("medicalMathMatRadDicomSessionId");
+        } catch (error) {
+            console.warn("Could not access the saved local DICOM session ID.", error);
+        }
         if (!storedId || !/^[0-9a-f-]{36}$/i.test(storedId)) return;
 
         sessionId = storedId;
@@ -618,7 +622,7 @@
             setMessage(error.message, "error");
         } finally {
             busy = false;
-            saveButton.disabled = false;
+            updateActionButtons();
         }
     });
 

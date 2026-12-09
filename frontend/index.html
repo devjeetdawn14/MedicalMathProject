@@ -427,6 +427,10 @@
                                 <p>Assign roles explicitly. matRad's initial name-based classification is not accepted as user approval. Alpha/beta values are importer placeholders until verified against a research protocol; this physical-dose workflow does not use them to calculate biological effect.</p>
                             </div>
                             <div id="patientStructureRoleTable"></div>
+                            <label class="patient-plan-review-confirm">
+                                <input id="patientProfileReviewed" type="checkbox">
+                                <span>I reviewed the imported CT and structure masks and manually checked every TARGET, OAR and anatomy assignment. I will not classify normal anatomy as a tumour target.</span>
+                            </label>
                             <p class="patient-plan-warning" id="patientStructureWarning">
                                 A valid target contour (e.g. GTV, CTV or PTV) is required. Do not assign a normal organ as a target.
                             </p>

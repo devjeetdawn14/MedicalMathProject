@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
+    <link rel="stylesheet" href="dicom-import.css?v=1">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
 
@@ -369,7 +370,7 @@
             <div class="ct-section-heading">
                 <div>
                     <h2>CT Imaging Viewer</h2>
-                    <p>Load and inspect the synthetic DICOM CT series.</p>
+                    <p>Load and inspect a CT DICOM series and its matching RTSTRUCT.</p>
                 </div>
                 <span class="ct-badge">Research workspace</span>
             </div>
@@ -398,6 +399,25 @@
                         <button id="next" type="button" disabled>Next &#8594;</button>
                         <button id="reset" type="button" disabled>Reset view</button>
                         <span class="ct-status" id="ctStatus">No series loaded</span>
+                    </div>
+
+                    <div class="ct-import-panel">
+                        <div class="ct-import-actions">
+                            <button id="importMatRadDicom" type="button" disabled>
+                                Import CT + RTSTRUCT into matRad
+                            </button>
+                            <button id="deleteMatRadDicomSession" type="button" disabled hidden>
+                                Delete saved import
+                            </button>
+                        </div>
+                        <p id="matRadDicomStatus" role="status" aria-live="polite">
+                            Load a CT series and its matching RTSTRUCT to enable native matRad import.
+                        </p>
+                        <p class="ct-import-privacy-note">
+                            Files are processed by the local workstation API. Raw DICOM uploads are deleted after successful import;
+                            the saved CT and structures remain locally until deleted. Review ROI names for identifying text.
+                        </p>
+                        <pre id="matRadDicomSummary" hidden></pre>
                     </div>
 
                     <div class="ct-viewer" id="viewer">
@@ -1414,7 +1434,7 @@
 
             <div class="footer-developer">
                 <h4>Developed by</h4>
-                <p>Devjeet Kumar Dawn</p>
+                <p>Devjeet Dawn</p>
 
                 <div class="social-links">
                     <a href="https://github.com/devjeetdawn14"
@@ -1435,7 +1455,7 @@
 
         <div class="footer-bottom">
             <p>
-                &copy; 2026 Devjeet Kumar Dawn. All rights reserved.
+                &copy; 2026 Devjeet Dawn. All rights reserved.
             </p>
 
             <p>

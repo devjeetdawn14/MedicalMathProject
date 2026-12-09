@@ -66,7 +66,20 @@ if (connectButton && connectionStatus) {
     let index = 0;
     let ctVolume = null;
     let rtStructData = null;
+    let ctFilesForMatRad = [];
+    let rtStructFileForMatRad = null;
+    let matRadImportBusy = false;
     let roiVisibility = new Map();
+
+    function updateMatRadImportAvailability() {
+        const button = $("importMatRadDicom");
+        if (!button) return;
+        const hasSavedSession = Boolean(window.medicalMathMatRadDicomSessionId);
+        button.disabled = matRadImportBusy ||
+            hasSavedSession ||
+            ctFilesForMatRad.length < 2 ||
+            !rtStructFileForMatRad;
+    }
     let mprCoronalIndex = 0;
     let mprSagittalIndex = 0;
 
@@ -1802,6 +1815,15 @@ function drawRTStructAxialContours(slice) {
 
             if (!files.length) return;
 
+            // A new CT series invalidates the previously selected RTSTRUCT.
+            ctFilesForMatRad = [];
+            rtStructFileForMatRad = null;
+            rtStructData = null;
+            roiVisibility.clear();
+            window.medicalMathRTStruct = null;
+            buildROIControls([]);
+            $("rtstructStatus").textContent = "Select the RTSTRUCT matching this CT series.";
+            updateMatRadImportAvailability();
 
             $("ctStatus").textContent =
                 "Reading DICOM files\u2026";
@@ -1837,6 +1859,11 @@ function drawRTStructAxialContours(slice) {
                 /* Construct the 3D CT volume */
                 console.log("STEP B: Starting 3D volume construction");
                 ctVolume = buildCTVolume(slices);
+                ctFilesForMatRad = loaded.reduce((result, slice, fileIndex) => {
+                    if (slice && slice.modality === "CT") result.push(files[fileIndex]);
+                    return result;
+                }, []);
+                updateMatRadImportAvailability();
                 console.log("STEP C: 3D volume construction completed");
 
                 /* Expose volume for browser inspection */
@@ -2193,6 +2220,8 @@ $("rtstructFile").addEventListener(
             /* STORE VERIFIED RTSTRUCT DATA */
 
             rtStructData = parsed;
+            rtStructFileForMatRad = file;
+            updateMatRadImportAvailability();
 
             window.medicalMathRTStruct = rtStructData;
             window.medicalMathReference?.onRTStructLoaded(rtStructData);
@@ -2242,6 +2271,8 @@ $("rtstructFile").addEventListener(
         } catch (error) {
 
             rtStructData = null;
+            rtStructFileForMatRad = null;
+            updateMatRadImportAvailability();
 
             window.medicalMathRTStruct = null;
 
@@ -2257,6 +2288,227 @@ $("rtstructFile").addEventListener(
 
     }
 );
+
+/* =========================================
+   SEND VERIFIED CT + RTSTRUCT TO NATIVE MATRAD
+========================================= */
+
+(() => {
+    const importButton = $("importMatRadDicom");
+    const deleteButton = $("deleteMatRadDicomSession");
+    const status = $("matRadDicomStatus");
+    const summaryElement = $("matRadDicomSummary");
+
+    if (!importButton || !deleteButton || !status || !summaryElement) return;
+
+    async function readApiResponse(response) {
+        let payload;
+        try {
+            payload = await response.json();
+        } catch {
+            throw new Error("The backend returned an unreadable response.");
+        }
+        if (!response.ok || payload.status !== "success") {
+            throw new Error(payload.message || "The DICOM API request failed.");
+        }
+        return payload;
+    }
+
+    importButton.addEventListener("click", async () => {
+        if (ctFilesForMatRad.length < 2 || !rtStructFileForMatRad) {
+            status.textContent = "Load a CT series and its matching RTSTRUCT first.";
+            return;
+        }
+
+        if (window.medicalMathMatRadDicomSessionId) {
+            status.textContent = "Delete the previous saved import before importing another dataset.";
+            return;
+        }
+
+        matRadImportBusy = true;
+        deleteButton.disabled = true;
+        updateMatRadImportAvailability();
+        importButton.textContent = "Preparing DICOM import";
+
+        let sessionId = null;
+        let progressTimer = null;
+
+        try {
+            status.textContent = "Creating a local DICOM import session...";
+            const createdResponse = await fetch("http://localhost:5000/api/matrad/dicom/sessions", {
+                method: "POST"
+            });
+            const created = await readApiResponse(createdResponse);
+            sessionId = created.sessionId;
+            window.medicalMathMatRadDicomSessionId = sessionId;
+            try {
+                localStorage.setItem("medicalMathMatRadDicomSessionId", sessionId);
+            } catch (storageError) {
+                console.warn("Could not persist the local DICOM session ID.", storageError);
+            }
+            deleteButton.hidden = false;
+            deleteButton.disabled = true;
+
+            for (let fileIndex = 0; fileIndex < ctFilesForMatRad.length; fileIndex++) {
+                const file = ctFilesForMatRad[fileIndex];
+                status.textContent =
+                    "Uploading CT slice " + (fileIndex + 1) + " of " + ctFilesForMatRad.length + "...";
+
+                const uploadResponse = await fetch(
+                    "http://localhost:5000/api/matrad/dicom/sessions/" +
+                    encodeURIComponent(sessionId) + "/files/ct/" + fileIndex,
+                    {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/dicom" },
+                        body: file
+                    }
+                );
+                await readApiResponse(uploadResponse);
+            }
+
+            status.textContent = "Uploading matching RTSTRUCT...";
+            const rtstructResponse = await fetch(
+                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                encodeURIComponent(sessionId) + "/files/rtstruct/0",
+                {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/dicom" },
+                    body: rtStructFileForMatRad
+                }
+            );
+            await readApiResponse(rtstructResponse);
+
+            status.textContent =
+                "GNU Octave and matRad are importing the CT volume and converting RTSTRUCT contours...";
+            importButton.textContent = "Importing with matRad";
+            progressTimer = window.setInterval(async () => {
+                try {
+                    const progressResponse = await fetch("http://localhost:5000/api/matrad/progress");
+                    if (!progressResponse.ok) return;
+                    const progressPayload = await progressResponse.json();
+                    const execution = progressPayload.execution;
+                    if (execution && execution.active) {
+                        const seconds = Math.round((execution.elapsedMs || 0) / 1000);
+                        status.textContent = "matRad " + execution.stage + ": " +
+                            execution.message + " (" + seconds + "s)";
+                    }
+                } catch {
+                    // The import request remains authoritative; progress polling is supplemental.
+                }
+            }, 2000);
+            const importResponse = await fetch(
+                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                encodeURIComponent(sessionId) + "/import",
+                { method: "POST" }
+            );
+            const imported = await readApiResponse(importResponse);
+            const result = imported.summary;
+
+            summaryElement.textContent = JSON.stringify({
+                dataset: result.dataset,
+                ct: result.ct,
+                structures: result.structures,
+                notice: result.notice,
+                planningEnabled: result.planningEnabled
+            }, null, 2);
+            summaryElement.hidden = false;
+
+            importButton.textContent = "CT + RTSTRUCT imported into matRad";
+            importButton.disabled = true;
+            status.textContent =
+                "Native matRad import complete: " +
+                result.ct.sliceCount + " CT slices and " +
+                result.structureCount + " structures. Planning remains disabled pending review.";
+        } catch (error) {
+            console.error("Native matRad DICOM import failed:", error);
+            status.textContent = error.message +
+                (sessionId ? " Use Delete saved import to clear this session before retrying." : "");
+            importButton.textContent = "Import CT + RTSTRUCT into matRad";
+        } finally {
+            if (progressTimer !== null) window.clearInterval(progressTimer);
+            matRadImportBusy = false;
+            deleteButton.disabled = !window.medicalMathMatRadDicomSessionId;
+            updateMatRadImportAvailability();
+        }
+    });
+
+    deleteButton.addEventListener("click", async () => {
+        const sessionId = window.medicalMathMatRadDicomSessionId;
+        if (!sessionId) return;
+
+        deleteButton.disabled = true;
+        status.textContent = "Deleting the saved local matRad import...";
+        try {
+            const response = await fetch(
+                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                encodeURIComponent(sessionId),
+                { method: "DELETE" }
+            );
+            await readApiResponse(response);
+
+            window.medicalMathMatRadDicomSessionId = null;
+            try {
+                localStorage.removeItem("medicalMathMatRadDicomSessionId");
+            } catch (storageError) {
+                console.warn("Could not clear the saved DICOM session ID.", storageError);
+            }
+            summaryElement.textContent = "";
+            summaryElement.hidden = true;
+            deleteButton.hidden = true;
+            status.textContent = "Saved matRad import deleted. You can import the current CT + RTSTRUCT again.";
+        } catch (error) {
+            status.textContent = error.message;
+            deleteButton.disabled = false;
+        }
+
+        updateMatRadImportAvailability();
+    });
+
+    // Restore the session identifier after a page refresh so local imported
+    // data remains discoverable and can be explicitly deleted.
+    try {
+        const savedSessionId = localStorage.getItem("medicalMathMatRadDicomSessionId");
+        if (savedSessionId && /^[0-9a-f-]{36}$/i.test(savedSessionId)) {
+            window.medicalMathMatRadDicomSessionId = savedSessionId;
+            deleteButton.hidden = false;
+            deleteButton.disabled = false;
+            status.textContent = "A saved local matRad import exists. Retrieve its summary or delete it before importing another dataset.";
+
+            fetch(
+                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                encodeURIComponent(savedSessionId)
+            ).then(async response => {
+                const payload = await readApiResponse(response);
+                const result = payload.summary;
+                summaryElement.textContent = JSON.stringify({
+                    dataset: result.dataset,
+                    ct: result.ct,
+                    structures: result.structures,
+                    notice: result.notice,
+                    planningEnabled: result.planningEnabled
+                }, null, 2);
+                summaryElement.hidden = false;
+                status.textContent = "Saved matRad import restored: " +
+                    result.ct.sliceCount + " CT slices and " +
+                    result.structureCount + " structures. Planning remains disabled.";
+            }).catch(error => {
+                if (error.message.includes("not found")) {
+                    window.medicalMathMatRadDicomSessionId = null;
+                    localStorage.removeItem("medicalMathMatRadDicomSessionId");
+                    deleteButton.hidden = true;
+                    updateMatRadImportAvailability();
+                    status.textContent = "The saved import session no longer exists on the backend.";
+                } else {
+                    status.textContent = "Saved import is recorded in this browser. Start the backend to retrieve or delete it.";
+                }
+            });
+        }
+    } catch (storageError) {
+        console.warn("Could not restore the local DICOM session ID.", storageError);
+    }
+
+    updateMatRadImportAvailability();
+})();
 
 
     /* =========================================

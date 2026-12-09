@@ -203,3 +203,41 @@ Medical Math integrates [matRad](https://github.com/e0404/matRad), an open-sourc
 
 Copyright © 2026 Devjeet Kumar Dawn.  
 Medical Math — Educational and Research Prototype.
+
+
+## Native CT + RTSTRUCT import (separate from TG-119 planning)
+
+The imaging workspace can send the already validated browser-loaded CT series and matching RTSTRUCT to matRad's native DICOM importer.
+
+### Workflow
+
+1. Load one CT DICOM series in the browser.
+2. Load the RTSTRUCT that references that CT series. The browser checks Study Instance UID, referenced Series Instance UID, Frame of Reference UID, and contour CT SOP Instance references.
+3. Select **Import CT + RTSTRUCT into matRad**.
+4. The backend streams the CT slices and the single RTSTRUCT into a temporary local session, then invokes the native matRad DICOM importer.
+5. matRad converts the CT into its native CT representation and converts RTSTRUCT contours into a native structure set (cst).
+6. The page displays CT geometry and a summary of the imported structures.
+
+### API routes
+
+- POST /api/matrad/dicom/sessions — create a local import session.
+- PUT /api/matrad/dicom/sessions/:id/files/ct/:index — stream one CT DICOM file (application/dicom).
+- PUT /api/matrad/dicom/sessions/:id/files/rtstruct/0 — stream the RTSTRUCT.
+- POST /api/matrad/dicom/sessions/:id/import — run matRad's native DICOM importer.
+- GET /api/matrad/dicom/sessions/:id — retrieve the import summary.
+- DELETE /api/matrad/dicom/sessions/:id — delete the saved imported dataset and session.
+
+### Data handling and limits
+
+- The upload is for the local educational/research workstation. Do not expose this unauthenticated development API to the public internet or use it as a clinical service.
+- Uploads accept one CT series and exactly one RTSTRUCT per session, with at least two CT slices. Files are limited to 64 MiB each, 2,000 CT slices, and 1 GiB total per session.
+- The server generates file names and does not accept client-controlled paths.
+- On successful import, raw DICOM upload files are deleted. The imported CT/structure MAT file and summary remain under backend/data/dicom-imports/ until **Delete saved import** is used. This directory is ignored by Git. The summary retains ROI names; do not use identifying text as an ROI name.
+- The workflow removes the full DICOM metadata struct and PatientName/PatientID fields from the retained matRad CT object before saving it. Structure names are preserved and may themselves contain user-entered identifying text. The source DICOM is still processed locally by Octave during import.
+- The import result includes CT dimensions, spacing, origin, structure names, initial matRad target/OAR classification, voxel counts, and approximate volumes.
+
+### Important planning boundary
+
+This milestone is **import and inspection only**. It does not run dose calculation, inverse planning, MLC sequencing, or DAO with the imported patient dataset. matRad's DICOM importer initially infers TARGET/OAR roles from ROI names; these assignments must be reviewed and explicitly confirmed before patient-specific planning is implemented. The tested TG-119 planning workflow remains separate and unchanged.
+
+The DICOM import workflow has not yet been validated on the local Windows installation. Run the Node syntax checks and perform an import using a de-identified research dataset before treating it as validated.

@@ -284,8 +284,183 @@ function runMatRad(config = {}) {
     return currentExecution;
 }
 
+
+function runDicomImportProcess(sessionDirectory) {
+    return new Promise((resolve, reject) => {
+        const importSource = path.join(WORKFLOW_ROOT, "import_patient_dicom.m");
+        const importRuntime = path.join(RUNTIME_SCRIPTS_ROOT, "import_patient_dicom.m");
+        const configPath = path.join(sessionDirectory, "dicom_import_config.json");
+        const outputJsonPath = path.join(sessionDirectory, "import_summary.json");
+        const outputMatPath = path.join(sessionDirectory, "patient_data.mat");
+        const inputDirectory = path.join(sessionDirectory, "input");
+
+        const startedAt = new Date();
+        const startedClock = Date.now();
+
+        executionStatus = {
+            active: true,
+            stage: "preparing",
+            message: "Preparing native matRad DICOM import.",
+            startedAt: startedAt.toISOString(),
+            updatedAt: startedAt.toISOString(),
+            endedAt: null,
+            durationMs: 0,
+            lastError: null
+        };
+
+        let child = null;
+        let timer = null;
+        let stdout = "";
+        let stderr = "";
+        let progressBuffer = "";
+        let settled = false;
+
+        function appendLog(current, incoming) {
+            const next = current + incoming;
+            return next.length > MAX_LOG_BYTES ? next.slice(-MAX_LOG_BYTES) : next;
+        }
+
+        function parseProgressLine(line) {
+            const match = line.trim().match(/^MEDICALMATH_STAGE\|([a-z0-9_-]+)\|(.+)$/i);
+            if (match) updateExecutionStage(match[1], match[2]);
+        }
+
+        function consumeProgress(data) {
+            progressBuffer += data;
+            const lines = progressBuffer.split(/\r?\n/);
+            progressBuffer = lines.pop() || "";
+            lines.forEach(parseProgressLine);
+        }
+
+        function finish(error, result) {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+
+            const endedAt = new Date();
+            executionStatus = {
+                ...executionStatus,
+                active: false,
+                stage: error ? "failed" : "completed",
+                message: error
+                    ? "matRad DICOM import failed."
+                    : "matRad DICOM import completed successfully.",
+                updatedAt: endedAt.toISOString(),
+                endedAt: endedAt.toISOString(),
+                durationMs: Math.max(0, Date.now() - startedClock),
+                lastError: error ? String(error.message || error) : null
+            };
+
+            if (error) reject(error);
+            else resolve(result);
+        }
+
+        (async () => {
+            try {
+                await fs.access(OCTAVE_PATH);
+                await fs.access(importSource);
+                await fs.access(inputDirectory);
+
+                await fs.mkdir(RUNTIME_SCRIPTS_ROOT, { recursive: true });
+                await fs.copyFile(importSource, importRuntime);
+                await fs.rm(outputJsonPath, { force: true });
+                await fs.rm(outputMatPath, { force: true });
+
+                await fs.writeFile(configPath, JSON.stringify({
+                    inputDirectory,
+                    outputMatPath,
+                    outputJsonPath
+                }, null, 2), "utf8");
+
+                const matRadPath = MATRAD_ROOT.replace(/\\/g, "/");
+                const octaveCode = [
+                    "cd('" + matRadPath + "')",
+                    "addpath(genpath(pwd))",
+                    "run('userdata/scripts/import_patient_dicom.m')"
+                ].join("; ");
+
+                child = spawn(
+                    OCTAVE_PATH,
+                    ["--no-gui", "--quiet", "--eval", octaveCode],
+                    {
+                        cwd: MATRAD_ROOT,
+                        windowsHide: true,
+                        shell: false,
+                        env: {
+                            ...process.env,
+                            MEDICALMATH_DICOM_CONFIG: configPath
+                        }
+                    }
+                );
+
+                updateExecutionStage(
+                    "starting",
+                    "GNU Octave started for native DICOM import."
+                );
+
+                timer = setTimeout(() => {
+                    if (child && !settled) {
+                        child.kill();
+                        finish(new Error("Octave DICOM import timed out."));
+                    }
+                }, EXECUTION_TIMEOUT);
+
+                child.stdout.on("data", data => {
+                    const chunk = data.toString();
+                    stdout = appendLog(stdout, chunk);
+                    if (!settled) consumeProgress(chunk);
+                });
+
+                child.stderr.on("data", data => {
+                    stderr = appendLog(stderr, data.toString());
+                });
+
+                child.on("error", error => finish(error));
+
+                child.on("close", async code => {
+                    if (settled) return;
+
+                    if (progressBuffer) {
+                        parseProgressLine(progressBuffer);
+                        progressBuffer = "";
+                    }
+
+                    if (code !== 0) {
+                        return finish(new Error(
+                            "matRad DICOM import failed with Octave exit code " + code +
+                            ". Verify the DICOM series, RTSTRUCT references, and installed Octave packages."
+                        ));
+                    }
+
+                    try {
+                        const summaryText = await fs.readFile(outputJsonPath, "utf8");
+                        const summary = JSON.parse(summaryText);
+                        await fs.access(outputMatPath);
+                        finish(null, { summary, logs: stdout });
+                    } catch (error) {
+                        finish(new Error(
+                            "Could not read valid DICOM import output: " + error.message
+                        ));
+                    }
+                });
+            } catch (error) {
+                finish(error);
+            }
+        })();
+    });
+}
+
+function runPatientDicomImport(sessionDirectory) {
+    const currentExecution = executionQueue.then(
+        () => runDicomImportProcess(sessionDirectory)
+    );
+    executionQueue = currentExecution.catch(() => {});
+    return currentExecution;
+}
+
 module.exports = {
     runMatRad,
     getMatRadResults,
-    getExecutionStatus
+    getExecutionStatus,
+    runPatientDicomImport
 };

@@ -31,3 +31,4 @@ jobs:
           node --check backend/services/octave.js
           node --check frontend/script.js
           node --check frontend/patient-planning.js
+          node --check frontend/patient-cases.js

@@ -2340,8 +2340,13 @@ $("rtstructFile").addEventListener(
             const created = await readApiResponse(createdResponse);
             sessionId = created.sessionId;
             window.medicalMathMatRadDicomSessionId = sessionId;
+            try {
+                localStorage.setItem("medicalMathMatRadDicomSessionId", sessionId);
+            } catch (storageError) {
+                console.warn("Could not persist the local DICOM session ID.", storageError);
+            }
             deleteButton.hidden = false;
-            deleteButton.disabled = false;
+            deleteButton.disabled = true;
 
             for (let fileIndex = 0; fileIndex < ctFilesForMatRad.length; fileIndex++) {
                 const file = ctFilesForMatRad[fileIndex];
@@ -2424,6 +2429,11 @@ $("rtstructFile").addEventListener(
             await readApiResponse(response);
 
             window.medicalMathMatRadDicomSessionId = null;
+            try {
+                localStorage.removeItem("medicalMathMatRadDicomSessionId");
+            } catch (storageError) {
+                console.warn("Could not clear the saved DICOM session ID.", storageError);
+            }
             summaryElement.textContent = "";
             summaryElement.hidden = true;
             deleteButton.hidden = true;
@@ -2435,6 +2445,49 @@ $("rtstructFile").addEventListener(
 
         updateMatRadImportAvailability();
     });
+
+    // Restore the session identifier after a page refresh so local imported
+    // data remains discoverable and can be explicitly deleted.
+    try {
+        const savedSessionId = localStorage.getItem("medicalMathMatRadDicomSessionId");
+        if (savedSessionId && /^[0-9a-f-]{36}$/i.test(savedSessionId)) {
+            window.medicalMathMatRadDicomSessionId = savedSessionId;
+            deleteButton.hidden = false;
+            deleteButton.disabled = false;
+            status.textContent = "A saved local matRad import exists. Retrieve its summary or delete it before importing another dataset.";
+
+            fetch(
+                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                encodeURIComponent(savedSessionId)
+            ).then(async response => {
+                const payload = await readApiResponse(response);
+                const result = payload.summary;
+                summaryElement.textContent = JSON.stringify({
+                    dataset: result.dataset,
+                    ct: result.ct,
+                    structures: result.structures,
+                    notice: result.notice,
+                    planningEnabled: result.planningEnabled
+                }, null, 2);
+                summaryElement.hidden = false;
+                status.textContent = "Saved matRad import restored: " +
+                    result.ct.sliceCount + " CT slices and " +
+                    result.structureCount + " structures. Planning remains disabled.";
+            }).catch(error => {
+                if (error.message.includes("not found")) {
+                    window.medicalMathMatRadDicomSessionId = null;
+                    localStorage.removeItem("medicalMathMatRadDicomSessionId");
+                    deleteButton.hidden = true;
+                    updateMatRadImportAvailability();
+                    status.textContent = "The saved import session no longer exists on the backend.";
+                } else {
+                    status.textContent = "Saved import is recorded in this browser. Start the backend to retrieve or delete it.";
+                }
+            });
+        }
+    } catch (storageError) {
+        console.warn("Could not restore the local DICOM session ID.", storageError);
+    }
 
     updateMatRadImportAvailability();
 })();

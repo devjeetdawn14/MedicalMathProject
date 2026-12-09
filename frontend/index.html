@@ -418,6 +418,32 @@
                             Files are processed by the local workstation API. Raw DICOM uploads are deleted after successful import;
                             the saved CT and structures remain locally until deleted. Review ROI names for identifying text.
                         </p>
+
+                        <section class="patient-case-manager">
+                            <div class="patient-case-manager-heading">
+                                <div>
+                                    <h4>Saved local research cases</h4>
+                                    <p>Reopen a previously imported matRad CT/structure dataset without uploading it again.</p>
+                                </div>
+                                <button id="refreshPatientCases" type="button">Refresh list</button>
+                            </div>
+                            <div class="patient-case-manager-controls">
+                                <label for="patientCaseSelect">Research case</label>
+                                <select id="patientCaseSelect">
+                                    <option value="">No saved cases found</option>
+                                </select>
+                                <label for="patientCaseLabel">De-identified label</label>
+                                <input id="patientCaseLabel" type="text" maxlength="80" placeholder="e.g. Lung contour study A">
+                            </div>
+                            <div class="ct-import-actions">
+                                <button id="openPatientCase" type="button" disabled>Open saved case</button>
+                                <button id="renamePatientCase" type="button" disabled>Save label</button>
+                            </div>
+                            <p id="patientCaseManagerStatus" role="status" aria-live="polite">
+                                Saved imported datasets will appear here.
+                            </p>
+                        </section>
+
                         <pre id="matRadDicomSummary" hidden></pre>
 
                         <section id="patientStructureProfile" class="patient-plan-panel" hidden>

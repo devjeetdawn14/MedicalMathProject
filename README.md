@@ -252,7 +252,7 @@ After importing a CT series and its matching RTSTRUCT through the native importe
 - Every imported ROI must be explicitly assigned as TARGET, OAR, or ANATOMY.
 - A TARGET name must identify a GTV, CTV, PTV, target, tumour/tumor, or boost contour. This is a conservative guard against treating normal anatomy as a tumour target.
 - AlphaX and betaX tissue parameters are retained in the native matRad CST for later biological-model research. The current photon physical-dose calculation does not use them to compute an effect/RBE result.
-- Target objective: squared deviation.
+- Target objectives: squared deviation and squared underdosing.
 - OAR objectives: squared overdosing, mean dose, or EUD; a structure can also have no objective.
 - Optional constraints: minimum dose for TARGET, maximum dose or maximum mean dose for OAR.
 - Objective and constraint doses in the browser are entered in Gy per fraction. The Octave workflow converts those values to course-dose parameters because matRad applies its own fraction scaling internally.

@@ -1,0 +1,124 @@
+.patient-plan-panel {
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px solid #dbe4ee;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.patient-plan-heading h3 {
+    margin: 5px 0;
+    color: #1e293b;
+    font-size: 1rem;
+}
+
+.patient-plan-heading p,
+.patient-plan-warning {
+    color: #64748b;
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.patient-plan-warning {
+    padding: 9px 11px;
+    border-left: 3px solid #d97706;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.patient-plan-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.patient-plan-table {
+    width: 100%;
+    min-width: 790px;
+    border-collapse: collapse;
+    font-size: 0.76rem;
+}
+
+.patient-plan-table th,
+.patient-plan-table td {
+    padding: 8px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.patient-plan-table th {
+    color: #64748b;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.patient-plan-table td:first-child {
+    min-width: 130px;
+    color: #1e293b;
+    font-weight: 600;
+}
+
+.patient-plan-table input,
+.patient-plan-table select,
+.patient-plan-config-grid input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 76px;
+    padding: 7px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #334155;
+    font: inherit;
+}
+
+.patient-plan-config-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.patient-plan-config-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: #475569;
+    font-size: 0.76rem;
+}
+
+.patient-plan-config-grid .patient-plan-checkbox {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 22px;
+}
+
+.patient-plan-config-grid .patient-plan-checkbox input {
+    width: auto;
+    min-width: auto;
+}
+
+.patient-plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.patient-plan-divider {
+    height: 1px;
+    margin: 18px 0;
+    background: #e2e8f0;
+}
+
+#patientPlanResult {
+    max-height: 250px;
+    overflow: auto;
+    padding: 12px;
+    border-radius: 7px;
+    background: #f4f7fb;
+    color: #334155;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.74rem;
+}

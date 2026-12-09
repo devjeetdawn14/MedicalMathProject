@@ -21,11 +21,29 @@
     let summary = null;
     let savedProfile = null;
     let busy = false;
+    let profileDirty = true;
+    let executionPollTimer = null;
+    let executionPollBusy = false;
 
     function setMessage(message, kind = "") {
         if (!warning) return;
         warning.textContent = message;
         warning.dataset.kind = kind;
+    }
+
+    function updateActionButtons() {
+        saveButton.disabled = busy || !sessionId;
+        runButton.disabled = busy || !savedProfile || profileDirty;
+    }
+
+    function markProfileDirty() {
+        if (busy) return;
+        profileDirty = true;
+        updateActionButtons();
+        setMessage(
+            "The structure profile has unsaved changes. Save the reviewed roles and objective/constraint settings before running the plan.",
+            "loading"
+        );
     }
 
     async function parseResponse(response) {
@@ -196,9 +214,11 @@
             constraintDose.dataset.field = "constraintDoseGyPerFraction";
             constraintDoseCell.appendChild(constraintDose);
 
-            role.addEventListener("change", () => updateRowControls(row));
-            objective.addEventListener("change", () => updateRowControls(row));
-            constraint.addEventListener("change", () => updateRowControls(row));
+            row.addEventListener("input", markProfileDirty);
+            row.addEventListener("change", () => {
+                updateRowControls(row);
+                markProfileDirty();
+            });
 
             row.dataset.structureName = structure.name;
             row.append(
@@ -227,8 +247,8 @@
             );
         }
 
-        saveButton.disabled = busy;
-        runButton.disabled = busy || !savedProfile;
+        profileDirty = !savedProfile;
+        updateActionButtons();
     }
 
     function updateRowControls(row) {
@@ -383,15 +403,19 @@
         );
         const payload = await parseResponse(response);
         savedProfile = payload.structureProfile;
+        profileDirty = false;
         setMessage(
             "Structure profile saved. Review the roles and objective values before running a research calculation.",
             "success"
         );
-        runButton.disabled = false;
+        updateActionButtons();
     }
 
     async function runPlan() {
         if (!sessionId || !savedProfile || busy) return;
+        if (profileDirty) {
+            throw new Error("Save the modified structure profile before running the patient plan.");
+        }
 
         const config = collectPlanConfig();
         busy = true;
@@ -405,6 +429,7 @@
                 "GNU Octave and matRad are calculating this imported case. This can take several minutes; keep the backend terminal open.",
                 "loading"
             );
+            startExecutionProgressPolling();
 
             const response = await fetch(
                 API + "/sessions/" + encodeURIComponent(sessionId) + "/plan",
@@ -436,9 +461,10 @@
             console.error("Patient photon planning failed:", error);
             setMessage(error.message, "error");
         } finally {
+            stopExecutionProgressPolling();
             busy = false;
             saveButton.disabled = false;
-            runButton.disabled = !savedProfile;
+            updateActionButtons();
             runButton.textContent = "Run patient photon research plan";
         }
     }
@@ -463,6 +489,14 @@
                 );
             }
 
+            if (payload.planStatus === "running") {
+                setMessage(
+                    "A patient-case calculation is still running in the backend. Progress will be restored below.",
+                    "loading"
+                );
+                startExecutionProgressPolling(true);
+            }
+
             if (payload.planResults &&
                 typeof window.medicalMathUseTreatmentResults === "function") {
                 window.medicalMathUseTreatmentResults(payload.planResults);
@@ -482,10 +516,97 @@
     }
 
     function activateSession(detail) {
+        stopExecutionProgressPolling();
         sessionId = detail.sessionId;
         summary = detail.summary;
         savedProfile = null;
+        profileDirty = true;
+        resultBox.hidden = true;
+        resultBox.textContent = "";
         renderProfile();
+    }
+
+    function clearPatientPlanningSession() {
+        stopExecutionProgressPolling();
+        sessionId = null;
+        summary = null;
+        savedProfile = null;
+        profileDirty = true;
+        panel.hidden = true;
+        tableHost.replaceChildren();
+        resultBox.hidden = true;
+        resultBox.textContent = "";
+        updateActionButtons();
+    }
+
+    function startExecutionProgressPolling(recoverExisting = false) {
+        stopExecutionProgressPolling();
+        let elapsedWithoutActive = 0;
+
+        executionPollTimer = window.setInterval(async () => {
+            if (executionPollBusy) return;
+            executionPollBusy = true;
+            try {
+                const progressResponse = await fetch("http://localhost:5000/api/matrad/progress");
+                const progress = await parseResponse(progressResponse);
+                const execution = progress.execution || {};
+
+                if (execution.active) {
+                    elapsedWithoutActive = 0;
+                    const seconds = Math.round(Number(execution.elapsedMs || 0) / 1000);
+                    setMessage(
+                        "matRad " + execution.stage + ": " + execution.message +
+                        " · " + seconds + " s elapsed",
+                        "loading"
+                    );
+                    return;
+                }
+
+                elapsedWithoutActive += 1;
+                if (recoverExisting && elapsedWithoutActive < 2) return;
+
+                const detailResponse = await fetch(
+                    API + "/sessions/" + encodeURIComponent(sessionId)
+                );
+                const detail = await parseResponse(detailResponse);
+
+                if (detail.planStatus === "completed" && detail.planResults) {
+                    if (typeof window.medicalMathUseTreatmentResults === "function") {
+                        window.medicalMathUseTreatmentResults(detail.planResults);
+                    }
+                    resultBox.textContent = JSON.stringify({
+                        plan: detail.planResults.plan,
+                        dose: detail.planResults.dose,
+                        provenance: detail.planResults.provenance
+                    }, null, 2);
+                    resultBox.hidden = false;
+                    setMessage(
+                        "Patient-case photon research calculation completed. Review the DVH and dose metrics. These results are not clinically validated.",
+                        "success"
+                    );
+                    stopExecutionProgressPolling();
+                } else if (["failed", "interrupted"].includes(detail.planStatus)) {
+                    setMessage(
+                        detail.lastPlan?.error || "The patient-case calculation did not complete. Review the backend terminal before retrying.",
+                        "error"
+                    );
+                    stopExecutionProgressPolling();
+                }
+            } catch (error) {
+                if (recoverExisting) {
+                    console.warn("Could not restore patient-plan progress.", error);
+                }
+            } finally {
+                executionPollBusy = false;
+            }
+        }, 2000);
+    }
+
+    function stopExecutionProgressPolling() {
+        if (executionPollTimer !== null) {
+            window.clearInterval(executionPollTimer);
+            executionPollTimer = null;
+        }
     }
 
     saveButton.addEventListener("click", async () => {
@@ -512,6 +633,8 @@
     document.addEventListener("medicalmath:dicom-import-complete", event => {
         if (event.detail) activateSession(event.detail);
     });
+
+    document.addEventListener("medicalmath:dicom-session-deleted", clearPatientPlanningSession);
 
     restoreSession();
 })();

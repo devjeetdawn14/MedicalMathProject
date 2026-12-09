@@ -95,6 +95,8 @@ for structureIndex = 1:size(cst, 1)
     item.type = char(cst{structureIndex, 3});
     item.voxelCount = double(voxelCount);
     item.volumeMl = double(voxelCount * voxelVolumeMl);
+    item.alphaX = double(cst{structureIndex, 5}.alphaX);
+    item.betaX = double(cst{structureIndex, 5}.betaX);
     structures(end + 1) = item;
 end
 

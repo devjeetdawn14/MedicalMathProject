@@ -241,3 +241,36 @@ The imaging workspace can send the already validated browser-loaded CT series an
 This milestone is **import and inspection only**. It does not run dose calculation, inverse planning, MLC sequencing, or DAO with the imported patient dataset. matRad's DICOM importer initially infers TARGET/OAR roles from ROI names; these assignments must be reviewed and explicitly confirmed before patient-specific planning is implemented. The tested TG-119 planning workflow remains separate and unchanged.
 
 The DICOM import workflow has not yet been validated on the local Windows installation. Run the Node syntax checks and perform an import using a de-identified research dataset before treating it as validated.
+
+## Patient-case photon research planning (experimental)
+
+After importing a CT series and its matching RTSTRUCT through the native importer, the CT workspace exposes a separate patient-case planning setup. This path is distinct from the tested TG-119 demonstration workflow.
+
+### Structure profile
+
+- Every imported ROI must be explicitly assigned as TARGET, OAR, or ANATOMY.
+- A TARGET name must identify a GTV, CTV, PTV, target, tumour/tumor, or boost contour. This is a conservative guard against treating normal anatomy as a tumour target.
+- AlphaX and betaX tissue parameters are retained in the native matRad CST for later biological-model research. The current photon physical-dose calculation does not use them to compute an effect/RBE result.
+- Target objective: squared deviation.
+- OAR objectives: squared overdosing, mean dose, or EUD; a structure can also have no objective.
+- Optional constraints: minimum dose for TARGET, maximum dose or maximum mean dose for OAR.
+- Objective and constraint doses in the browser are entered in Gy per fraction. The Octave workflow converts those values to course-dose parameters because matRad applies its own fraction scaling internally.
+
+### Photon plan configuration
+
+- Mode: photons only.
+- Machine: Generic only.
+- Quantity: physical dose only.
+- Optimizer: IPOPT only.
+- Beam geometry: gantry and couch angles, with matching list lengths.
+- Beamlet width, isotropic dose-grid resolution, number of fractions, MLC sequencing, IPOPT maximum iterations and convergence tolerance are configurable.
+- DAO is disabled in this first patient-case workflow.
+
+### Outputs and limitations
+
+- The workflow saves native patient-case plan data in patient_plan.mat and DVH/quality-indicator results in patient_plan_results.json.
+- Completed patient-case results can be displayed in Treatment Analysis and are restored from the local DICOM research session after a browser refresh.
+- This is an experimental research workflow and has not yet completed a local end-to-end planning run against a target-containing CT/RTSTRUCT dataset.
+- The LCTSC dataset previously imported in this project contains Lung L, Lung R, Esophagus, SpinalCord and Heart. It has no explicit tumour/PTV contour, so the application must not run a patient-case plan from that dataset.
+- Only use a dataset containing a real target contour and manually reviewed OAR structures. Do not relabel normal organs as a target to bypass the guard.
+- Patient-case planning is not clinically validated and must not be used for diagnosis, prescription, treatment decisions, or dose delivery. TG-119 remains an independent synthetic benchmark workflow.

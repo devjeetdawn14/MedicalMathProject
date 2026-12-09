@@ -332,7 +332,6 @@ async function saveStructureProfile(sessionId, submitted) {
     const normalized = [];
     let targetCount = 0;
     let oarCount = 0;
-    let activeOarObjectiveCount = 0;
 
     for (const entry of source) {
         const name = String(entry && entry.name || "").trim();
@@ -410,7 +409,6 @@ async function saveStructureProfile(sessionId, submitted) {
         if (role === "TARGET") targetCount += 1;
         if (role === "OAR") {
             oarCount += 1;
-            if (objectiveType !== "none") activeOarObjectiveCount += 1;
         }
 
         normalized.push({
@@ -432,15 +430,6 @@ async function saveStructureProfile(sessionId, submitted) {
         error.statusCode = 400;
         throw error;
     }
-    const activeOarConstraintCount = normalized.filter(item =>
-        item.role === "OAR" && item.constraintType !== "none"
-    ).length;
-    if (activeOarObjectiveCount < 1 && activeOarConstraintCount < 1) {
-        const error = new Error("Add at least one explicit OAR dose objective or dose constraint before saving the planning profile.");
-        error.statusCode = 400;
-        throw error;
-    }
-
     state.structureProfile = {
         structures: normalized,
         savedAt: new Date().toISOString(),
@@ -486,6 +475,16 @@ async function runPatientPlan(sessionId, planConfig, runPatientDicomPlan) {
         const error = new Error(
             "No manually assigned TARGET structure has a target-like ROI name (GTV/CTV/PTV/target/tumour/boost). Patient planning remains blocked; do not relabel normal anatomy as a target."
         );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const hasOarObjectiveOrConstraint = state.structureProfile.structures.some(item =>
+        item.role === "OAR" &&
+        (item.objectiveType !== "none" || item.constraintType !== "none")
+    );
+    if (!hasOarObjectiveOrConstraint) {
+        const error = new Error("Configure at least one OAR dose objective or dose constraint before running the patient plan.");
         error.statusCode = 400;
         throw error;
     }

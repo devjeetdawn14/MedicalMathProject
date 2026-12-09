@@ -47,3 +47,11 @@
 #deleteMatRadDicomSession[hidden] {
     display: none;
 }
+
+
+.ct-import-privacy-note {
+    margin: 8px 0 0;
+    color: #94a3b8;
+    font-size: 0.72rem;
+    line-height: 1.45;
+}

@@ -80,13 +80,18 @@ for profileIndex = 1:numel(profile)
             cst{structureIndex, 3} = 'TARGET';
             cst{structureIndex, 5}.Priority = 1;
 
-            if ~strcmp(objectiveType, 'squaredDeviation')
-                error('Target "%s" must use a squared-deviation prescription objective.', structureName);
+            switch objectiveType
+                case 'squaredDeviation'
+                    targetObjective = DoseObjectives.matRad_SquaredDeviation( ...
+                        double(item.penalty), ...
+                        double(item.doseGyPerFraction) * fractionCount);
+                case 'squaredUnderdosing'
+                    targetObjective = DoseObjectives.matRad_SquaredUnderdosing( ...
+                        double(item.penalty), ...
+                        double(item.doseGyPerFraction) * fractionCount);
+                otherwise
+                    error('Target "%s" must use squared deviation or squared underdosing.', structureName);
             end
-
-            targetObjective = DoseObjectives.matRad_SquaredDeviation( ...
-                double(item.penalty), ...
-                double(item.doseGyPerFraction) * fractionCount);
             cst{structureIndex, 6} = {struct(targetObjective)};
 
         case 'OAR'

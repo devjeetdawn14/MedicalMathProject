@@ -285,74 +285,76 @@ function runMatRad(config = {}) {
 }
 
 
-async function runDicomImportProcess(sessionDirectory) {
-    const importSource = path.join(WORKFLOW_ROOT, "import_patient_dicom.m");
-    const importRuntime = path.join(RUNTIME_SCRIPTS_ROOT, "import_patient_dicom.m");
-    const configPath = path.join(sessionDirectory, "dicom_import_config.json");
-    const outputJsonPath = path.join(sessionDirectory, "import_summary.json");
-    const outputMatPath = path.join(sessionDirectory, "patient_data.mat");
-    const inputDirectory = path.join(sessionDirectory, "input");
+function runDicomImportProcess(sessionDirectory) {
+    return new Promise((resolve, reject) => {
+        const importSource = path.join(WORKFLOW_ROOT, "import_patient_dicom.m");
+        const importRuntime = path.join(RUNTIME_SCRIPTS_ROOT, "import_patient_dicom.m");
+        const configPath = path.join(sessionDirectory, "dicom_import_config.json");
+        const outputJsonPath = path.join(sessionDirectory, "import_summary.json");
+        const outputMatPath = path.join(sessionDirectory, "patient_data.mat");
+        const inputDirectory = path.join(sessionDirectory, "input");
 
-    const startedAt = new Date();
-    const startedClock = Date.now();
+        const startedAt = new Date();
+        const startedClock = Date.now();
 
-    executionStatus = {
-        active: true,
-        stage: "preparing",
-        message: "Preparing native matRad DICOM import.",
-        startedAt: startedAt.toISOString(),
-        updatedAt: startedAt.toISOString(),
-        endedAt: null,
-        durationMs: 0,
-        lastError: null
-    };
-
-    let child = null;
-    let timer = null;
-    let stdout = "";
-    let stderr = "";
-    let progressBuffer = "";
-    let settled = false;
-
-    function appendLog(current, incoming) {
-        const next = current + incoming;
-        return next.length > MAX_LOG_BYTES ? next.slice(-MAX_LOG_BYTES) : next;
-    }
-
-    function parseProgressLine(line) {
-        const match = line.trim().match(/^MEDICALMATH_STAGE\|([a-z0-9_-]+)\|(.+)$/i);
-        if (match) updateExecutionStage(match[1], match[2]);
-    }
-
-    function consumeProgress(data) {
-        progressBuffer += data;
-        const lines = progressBuffer.split(/\r?\n/);
-        progressBuffer = lines.pop() || "";
-        lines.forEach(parseProgressLine);
-    }
-
-    function finish(error, result) {
-        if (settled) return;
-        settled = true;
-        if (timer) clearTimeout(timer);
-
-        const endedAt = new Date();
         executionStatus = {
-            ...executionStatus,
-            active: false,
-            stage: error ? "failed" : "completed",
-            message: error ? "matRad DICOM import failed." : "matRad DICOM import completed successfully.",
-            updatedAt: endedAt.toISOString(),
-            endedAt: endedAt.toISOString(),
-            durationMs: Math.max(0, Date.now() - startedClock),
-            lastError: error ? String(error.message || error) : null
+            active: true,
+            stage: "preparing",
+            message: "Preparing native matRad DICOM import.",
+            startedAt: startedAt.toISOString(),
+            updatedAt: startedAt.toISOString(),
+            endedAt: null,
+            durationMs: 0,
+            lastError: null
         };
 
-        if (error) reject(error);
-        else resolve(result);
-    }
+        let child = null;
+        let timer = null;
+        let stdout = "";
+        let stderr = "";
+        let progressBuffer = "";
+        let settled = false;
 
-    return new Promise((resolve, reject) => {
+        function appendLog(current, incoming) {
+            const next = current + incoming;
+            return next.length > MAX_LOG_BYTES ? next.slice(-MAX_LOG_BYTES) : next;
+        }
+
+        function parseProgressLine(line) {
+            const match = line.trim().match(/^MEDICALMATH_STAGE\|([a-z0-9_-]+)\|(.+)$/i);
+            if (match) updateExecutionStage(match[1], match[2]);
+        }
+
+        function consumeProgress(data) {
+            progressBuffer += data;
+            const lines = progressBuffer.split(/\r?\n/);
+            progressBuffer = lines.pop() || "";
+            lines.forEach(parseProgressLine);
+        }
+
+        function finish(error, result) {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+
+            const endedAt = new Date();
+            executionStatus = {
+                ...executionStatus,
+                active: false,
+                stage: error ? "failed" : "completed",
+                message: error
+                    ? "matRad DICOM import failed."
+                    : "matRad DICOM import completed successfully.",
+                updatedAt: endedAt.toISOString(),
+                endedAt: endedAt.toISOString(),
+                durationMs: Math.max(0, Date.now() - startedClock),
+                lastError: error ? String(error.message || error) : null
+            };
+
+            if (error) reject(error);
+            else resolve(result);
+        }
+
         (async () => {
             try {
                 await fs.access(OCTAVE_PATH);
@@ -391,7 +393,10 @@ async function runDicomImportProcess(sessionDirectory) {
                     }
                 );
 
-                updateExecutionStage("starting", "GNU Octave started for native DICOM import.");
+                updateExecutionStage(
+                    "starting",
+                    "GNU Octave started for native DICOM import."
+                );
 
                 timer = setTimeout(() => {
                     if (child && !settled) {
@@ -422,7 +427,7 @@ async function runDicomImportProcess(sessionDirectory) {
 
                     if (code !== 0) {
                         return finish(new Error(
-                            \`Octave exited with code \${code}.\\n\${stderr}\\n\${stdout}\`
+                            "Octave exited with code " + code + ".\n" + stderr + "\n" + stdout
                         ));
                     }
 
@@ -433,7 +438,7 @@ async function runDicomImportProcess(sessionDirectory) {
                         finish(null, { summary, logs: stdout });
                     } catch (error) {
                         finish(new Error(
-                            \`Could not read valid DICOM import output: \${error.message}\`
+                            "Could not read valid DICOM import output: " + error.message
                         ));
                     }
                 });

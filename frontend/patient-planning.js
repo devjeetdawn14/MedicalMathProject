@@ -33,7 +33,7 @@
 
     function updateActionButtons() {
         saveButton.disabled = busy || !sessionId;
-        runButton.disabled = busy || !savedProfile || profileDirty;
+        runButton.disabled = busy || !savedProfile || !hasNamedTargetProfile(savedProfile) || profileDirty;
     }
 
     function markProfileDirty() {
@@ -61,6 +61,12 @@
 
     function isLikelyTargetName(name) {
         return /(^|[^a-z])(ptv|ctv|gtv|target|tumou?r|boost)([^a-z]|$)/i.test(String(name || ""));
+    }
+
+    function hasNamedTargetProfile(profile) {
+        return Boolean(profile?.structures?.some(item =>
+            item.role === "TARGET" && isLikelyTargetName(item.name)
+        ));
     }
 
     function getSavedStructure(name) {
@@ -384,15 +390,6 @@
         if (!sessionId) return;
         const structures = collectProfile();
 
-        const likelyTargetNames = structures.filter(
-            item => item.role === "TARGET" && isLikelyTargetName(item.name)
-        );
-        if (!likelyTargetNames.length) {
-            throw new Error(
-                "No selected TARGET name resembles GTV, CTV, PTV, tumour, target or boost. This dataset has no identified target contour; do not use a normal organ as a substitute."
-            );
-        }
-
         const response = await fetch(
             API + "/sessions/" + encodeURIComponent(sessionId) + "/structure-profile",
             {
@@ -404,15 +401,25 @@
         const payload = await parseResponse(response);
         savedProfile = payload.structureProfile;
         profileDirty = false;
-        setMessage(
-            "Structure profile saved. Review the roles and objective values before running a research calculation.",
-            "success"
-        );
+        if (hasNamedTargetProfile(savedProfile)) {
+            setMessage(
+                "Structure profile saved. Review the objective and constraint values before running a research calculation.",
+                "success"
+            );
+        } else {
+            setMessage(
+                "Structure profile saved for anatomy/OAR review. No target-like ROI is present, so patient optimization remains disabled.",
+                "warning"
+            );
+        }
         updateActionButtons();
     }
 
     async function runPlan() {
         if (!sessionId || !savedProfile || busy) return;
+        if (!hasNamedTargetProfile(savedProfile)) {
+            throw new Error("Patient planning is disabled because this dataset has no identified GTV/CTV/PTV/target/tumour contour.");
+        }
         if (profileDirty) {
             throw new Error("Save the modified structure profile before running the patient plan.");
         }

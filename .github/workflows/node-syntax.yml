@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - milestone/dicom-import-to-matrad
+      - milestone/patient-photon-planning
 
 permissions:
   contents: read

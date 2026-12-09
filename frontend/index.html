@@ -17,21 +17,70 @@
     <meta name="author" content="Devjeet Kumar Dawn">
     <meta name="copyright" content="Copyright 2026 Devjeet Kumar Dawn">
 
-    <title>Medical Math | Treatment Planning</title>
+    <title>Medical Math | Research Workstation</title>
     <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="app-shell.css?v=1">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
 
 <body>
+    <div class="app-shell">
 
-    <header>
-        <h2>Medical Math</h2>
-        <span>Research & Treatment Planning Platform</span>
-    </header>
+        <aside class="app-sidebar" aria-label="Primary navigation">
+            <a class="app-brand" href="#dashboard" aria-label="Medical Math overview">
+                <span class="app-brand-symbol">MM</span>
+                <span class="app-brand-copy">
+                    <strong>MEDICAL MATH</strong>
+                    <small>Research workstation</small>
+                </span>
+            </a>
 
-    <main>
+            <div class="app-nav-label">WORKSPACE</div>
 
-        <section class="hero">
+            <nav class="app-nav">
+                <a class="app-nav-link" href="#dashboard">
+                    <span class="app-nav-number">01</span>
+                    <span>Overview</span>
+                </a>
+                <a class="app-nav-link" href="#ct-viewer">
+                    <span class="app-nav-number">02</span>
+                    <span>CT Imaging</span>
+                </a>
+                <a class="app-nav-link" href="#mpr-workspace">
+                    <span class="app-nav-number">03</span>
+                    <span>Multiplanar Reconstruction</span>
+                </a>
+            </nav>
+
+            <div class="app-sidebar-bottom">
+                <div class="app-environment">
+                    <span class="app-environment-indicator"></span>
+                    <span>
+                        <strong>Research environment</strong>
+                        <small>GNU Octave + matRad</small>
+                    </span>
+                </div>
+                <div class="app-sidebar-caption">
+                    Educational and research prototype
+                </div>
+            </div>
+        </aside>
+
+        <div class="app-main">
+            <header class="app-topbar">
+                <div class="app-topbar-context">
+                    <span>MEDICAL MATH</span>
+                    <span class="app-topbar-divider">/</span>
+                    <strong>Research workspace</strong>
+                </div>
+                <div class="app-topbar-note">
+                    <span class="app-topbar-dot"></span>
+                    Educational / research use
+                </div>
+            </header>
+<main>
+
+        <section class="hero" id="dashboard">
             <h1>Medical Mathematics & Radiotherapy</h1>
             <p>
                 An educational platform for radiotherapy
@@ -39,7 +88,14 @@
             </p>
         </section>
 
-                <section class="dashboard">
+                        <div class="section-heading">
+            <div>
+                <span class="section-kicker">SYSTEM STATUS</span>
+                <h2>Platform overview</h2>
+            </div>
+            <p>Current application components and integration status.</p>
+        </div>
+<section class="dashboard" id="platform-overview">
 
             <div class="card">
                 <h3>Backend Connection</h3>
@@ -364,6 +420,9 @@
         </div>
 
     </footer>
+
+        </div>
+    </div>
 
     <script src="script.js"></script>
     <script src="matrad-reference.js"></script>

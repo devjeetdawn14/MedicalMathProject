@@ -44,13 +44,17 @@ Do not interpret the current application as a patient-specific, clinically commi
 MedicalMathProject/
 ├── backend/
 │   ├── routes/
-│   │   └── matrad.js
+│   │   ├── matrad.js
+│   │   └── dicom.js
 │   ├── services/
 │   │   ├── octave.js
+│   │   ├── dicom-sessions.js
 │   │   └── workspace-store.js
 │   ├── workflows/
 │   │   ├── matRad_batch.m
-│   │   └── export_results.m
+│   │   ├── export_results.m
+│   │   ├── import_patient_dicom.m
+│   │   └── plan_patient_dicom.m
 │   ├── package.json
 │   └── server.js
 ├── docs/
@@ -63,6 +67,10 @@ MedicalMathProject/
 │   ├── matrad-reference.js
 │   ├── dose-import.js
 │   ├── dose-import.css
+│   ├── dicom-import.css
+│   ├── patient-planning.js
+│   ├── patient-cases.js
+│   ├── patient-planning.css
 │   ├── treatment-analysis.js
 │   ├── treatment-analysis.css
 │   ├── app-shell.css
@@ -223,7 +231,9 @@ The imaging workspace can send the already validated browser-loaded CT series an
 
 ### API routes
 
+- GET /api/matrad/dicom/sessions — list saved local research cases (de-identified labels and summary metadata).
 - POST /api/matrad/dicom/sessions — create a local import session.
+- PATCH /api/matrad/dicom/sessions/:id/label — rename a saved case with a de-identified research label.
 - PUT /api/matrad/dicom/sessions/:id/files/ct/:index — stream one CT DICOM file (application/dicom).
 - PUT /api/matrad/dicom/sessions/:id/files/rtstruct/0 — stream the RTSTRUCT.
 - POST /api/matrad/dicom/sessions/:id/import — run matRad's native DICOM importer.

@@ -924,6 +924,17 @@ busy: false,
         setChartLoading(false);
     };
 
+    document.addEventListener("medicalmath:dicom-session-deleted", () => {
+        if (state.resultsSource === "patient") {
+            state.resultsSource = "patient-deleted";
+            el.refreshButton.disabled = true;
+            setStatus(
+                "The source DICOM research session was deleted. The displayed plan is only an in-page result snapshot; refresh is disabled because its saved source data no longer exists.",
+                "warning"
+            );
+        }
+    });
+
     async function loadResults() {
         const patientSessionId = window.medicalMathMatRadDicomSessionId || "";
         const loadingPatientPlan = state.resultsSource === "patient" && patientSessionId;

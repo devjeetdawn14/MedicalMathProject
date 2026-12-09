@@ -91,7 +91,7 @@ async function installWorkflowScripts() {
 }
 
 function runOctaveProcess(config = {}) {
-    return new Promise(resolveReject => {
+    return new Promise((resolve, reject) => {
         const startedAt = new Date();
         const startedClock = Date.now();
 
@@ -160,9 +160,9 @@ function runOctaveProcess(config = {}) {
             };
 
             if (error) {
-                resolveReject.reject(error);
+                reject(error);
             } else {
-                resolveReject.resolve(result);
+                resolve(result);
             }
         }
 
@@ -216,7 +216,7 @@ function runOctaveProcess(config = {}) {
                 child.stdout.on("data", data => {
                     const chunk = data.toString();
                     stdout = appendLog(stdout, chunk);
-                    consumeProgress(chunk);
+                    if (!settled) consumeProgress(chunk);
                 });
 
                 child.stderr.on("data", data => {

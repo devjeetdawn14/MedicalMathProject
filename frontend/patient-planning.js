@@ -287,6 +287,8 @@
             numOfFractions: Number($("patientPlanFractions").value),
             beamletWidthMm: Number($("patientPlanBeamlet").value),
             doseGridResolutionMm: Number($("patientPlanGrid").value),
+            maxIterations: Number($("patientPlanMaxIterations").value),
+            convergenceTolerance: Number($("patientPlanTolerance").value),
             gantryAngles,
             couchAngles,
             runSequencing: $("patientPlanSequencing").checked
@@ -303,6 +305,15 @@
             if (!Number.isFinite(config[key]) || config[key] < 1 || config[key] > 20) {
                 throw new Error(label + " must be between 1 and 20 mm.");
             }
+        }
+        if (!Number.isInteger(config.maxIterations) ||
+            config.maxIterations < 1 || config.maxIterations > 5000) {
+            throw new Error("Maximum IPOPT iterations must be an integer from 1 to 5000.");
+        }
+        if (!Number.isFinite(config.convergenceTolerance) ||
+            config.convergenceTolerance < 1e-12 ||
+            config.convergenceTolerance > 1e-2) {
+            throw new Error("IPOPT convergence tolerance must be between 1e-12 and 1e-2.");
         }
         return config;
     }

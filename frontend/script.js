@@ -2419,6 +2419,9 @@ $("rtstructFile").addEventListener(
                 "Native matRad import complete: " +
                 result.ct.sliceCount + " CT slices and " +
                 result.structureCount + " structures. Planning remains disabled pending review.";
+            document.dispatchEvent(new CustomEvent("medicalmath:dicom-import-complete", {
+                detail: { sessionId, summary: result }
+            }));
         } catch (error) {
             console.error("Native matRad DICOM import failed:", error);
             status.textContent = error.message +

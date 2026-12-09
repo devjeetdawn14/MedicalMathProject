@@ -63,6 +63,7 @@ async function createSession() {
 
     const state = {
         id,
+        label: "Research case " + id.slice(0, 8),
         createdAt: new Date().toISOString(),
         status: "uploading",
         files: { ct: [], rtstruct: [] },
@@ -71,7 +72,7 @@ async function createSession() {
     };
 
     await writeSession(directory, state);
-    return { id, createdAt: state.createdAt };
+    return { id, label: state.label, createdAt: state.createdAt };
 }
 
 async function storeDicomFile(sessionId, kind, index, request) {
@@ -256,6 +257,63 @@ async function importSession(sessionId, runPatientDicomImport) {
     }
 }
 
+async function listSessions() {
+    await fs.mkdir(DATA_ROOT, { recursive: true });
+    const entries = await fs.readdir(DATA_ROOT, { withFileTypes: true });
+    const sessions = [];
+
+    for (const entry of entries) {
+        if (!entry.isDirectory() || !SESSION_PATTERN.test(entry.name)) continue;
+
+        try {
+            const { state } = await readSession(entry.name);
+            if (state.status !== "imported" || !state.summary) continue;
+
+            sessions.push({
+                id: state.id,
+                label: state.label || "Research case " + state.id.slice(0, 8),
+                status: state.status,
+                createdAt: state.createdAt,
+                importedAt: state.importedAt,
+                ctSliceCount: state.summary.ct?.sliceCount || 0,
+                ctDimensions: state.summary.ct?.dimensionsYXZ || [],
+                structureCount: state.summary.structureCount || 0,
+                planStatus: state.planStatus || "not_run",
+                hasStructureProfile: Boolean(state.structureProfile),
+                lastPlanAt: state.lastPlan?.completedAt || null
+            });
+        } catch (error) {
+            // Ignore malformed or partially deleted local session folders.
+            continue;
+        }
+    }
+
+    return sessions.sort((a, b) =>
+        String(b.importedAt || b.createdAt).localeCompare(String(a.importedAt || a.createdAt))
+    );
+}
+
+async function renameSession(sessionId, requestedLabel) {
+    const label = String(requestedLabel || "").trim();
+    if (!label || label.length > 80 || /[\u0000-\u001f\u007f]/.test(label)) {
+        const error = new Error("Use a de-identified research label between 1 and 80 characters.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const { directory, state } = await readSession(sessionId);
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("Only an imported research case can be renamed.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    state.label = label;
+    state.labelUpdatedAt = new Date().toISOString();
+    await writeSession(directory, state);
+    return { id: state.id, label: state.label, labelUpdatedAt: state.labelUpdatedAt };
+}
+
 async function getSessionDetails(sessionId) {
     const { directory, state } = await readSession(sessionId);
     if (state.status !== "imported" || !state.summary) {
@@ -286,6 +344,7 @@ async function getSessionDetails(sessionId) {
     }
 
     return {
+        label: state.label || "Research case " + state.id.slice(0, 8),
         summary: state.summary,
         structureProfile: state.structureProfile || null,
         lastPlan: state.lastPlan || null,
@@ -544,6 +603,8 @@ async function deleteSession(sessionId) {
 
 module.exports = {
     createSession,
+    listSessions,
+    renameSession,
     storeDicomFile,
     importSession,
     getSessionSummary,

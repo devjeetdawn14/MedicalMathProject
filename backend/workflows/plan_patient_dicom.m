@@ -247,6 +247,10 @@ exportData.plan.beamletWidthMm = double(pln.propStf.bixelWidth);
 exportData.plan.doseGridResolutionMm = gridResolution;
 exportData.plan.runSequencing = logical(config.runSequencing);
 exportData.plan.runDAO = false;
+exportData.plan.maxIterations = double(config.maxIterations);
+exportData.plan.convergenceTolerance = double(config.convergenceTolerance);
+exportData.plan.objectiveAndConstraintProfile = profile;
+exportData.plan.doseInputConvention = 'All UI objective and constraint doses are entered in Gy per fraction; these values are converted to course Gy before matRad applies its internal fraction scaling.';
 
 exportData.dose = struct();
 exportData.dose.unit = 'Gy';

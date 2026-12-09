@@ -230,10 +230,10 @@ The imaging workspace can send the already validated browser-loaded CT series an
 ### Data handling and limits
 
 - The upload is for the local educational/research workstation. Do not expose this unauthenticated development API to the public internet or use it as a clinical service.
-- Uploads accept one CT series and exactly one RTSTRUCT per session, with at least two CT slices. Files are limited to 64 MiB each and 2,000 CT slices.
+- Uploads accept one CT series and exactly one RTSTRUCT per session, with at least two CT slices. Files are limited to 64 MiB each, 2,000 CT slices, and 1 GiB total per session.
 - The server generates file names and does not accept client-controlled paths.
-- On successful import, raw DICOM upload files are deleted. The imported CT/structure MAT file and non-identifying summary remain under backend/data/dicom-imports/ until **Delete saved import** is used. This directory is ignored by Git.
-- The workflow strips DICOM metadata fields from the retained matRad CT object before saving it. The source DICOM is still processed locally by Octave during import.
+- On successful import, raw DICOM upload files are deleted. The imported CT/structure MAT file and summary remain under backend/data/dicom-imports/ until **Delete saved import** is used. This directory is ignored by Git. The summary retains ROI names; do not use identifying text as an ROI name.
+- The workflow removes the full DICOM metadata struct and PatientName/PatientID fields from the retained matRad CT object before saving it. Structure names are preserved and may themselves contain user-entered identifying text. The source DICOM is still processed locally by Octave during import.
 - The import result includes CT dimensions, spacing, origin, structure names, initial matRad target/OAR classification, voxel counts, and approximate volumes.
 
 ### Important planning boundary

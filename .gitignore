@@ -29,3 +29,6 @@ frontend/backup-*/
 frontend/medical-math-ct-viewer.html
 frontend/script-volume-attempt.js
 frontend/script-working-backup.js
+
+# Local Medical Math research workspace data
+backend/data/workspace/

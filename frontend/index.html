@@ -19,7 +19,9 @@
 
     <title>Medical Math | Research Workstation</title>
     <link rel="stylesheet" href="style.css?v=2">
-    <link rel="stylesheet" href="app-shell.css?v=1">
+    <link rel="stylesheet" href="app-shell.css?v=2">
+    <link rel="stylesheet" href="treatment-analysis.css?v=2">
+    <link rel="stylesheet" href="dose-import.css?v=1">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
 
@@ -37,20 +39,82 @@
 
             <div class="app-nav-label">WORKSPACE</div>
 
-            <nav class="app-nav">
-                <a class="app-nav-link" href="#dashboard">
-                    <span class="app-nav-number">01</span>
-                    <span>Overview</span>
-                </a>
-                <a class="app-nav-link" href="#ct-viewer">
-                    <span class="app-nav-number">02</span>
-                    <span>CT Imaging</span>
-                </a>
-                <a class="app-nav-link" href="#mpr-workspace">
-                    <span class="app-nav-number">03</span>
-                    <span>Multiplanar Reconstruction</span>
-                </a>
-            </nav>
+            <nav class="app-nav" aria-label="Primary navigation">
+    <div class="app-nav-label">NAVIGATION</div>
+
+    <a class="app-nav-link" href="#dashboard">
+        <span class="app-nav-number">01</span>
+        <span>Overview</span>
+    </a>
+
+    <details class="app-nav-group" open>
+        <summary class="app-nav-group-title">
+            <span>WORKSPACE</span>
+        </summary>
+        <div class="app-nav-group-links">
+            <a class="app-nav-link" href="#taWorkspacePanel">
+                <span class="app-nav-number">02</span>
+                <span>Research Sessions & History</span>
+            </a>
+        </div>
+    </details>
+
+    <details class="app-nav-group">
+        <summary class="app-nav-group-title">
+            <span>IMAGING & STRUCTURES</span>
+        </summary>
+        <div class="app-nav-group-links">
+            <a class="app-nav-link" href="#ct-viewer">
+                <span class="app-nav-number">03</span>
+                <span>CT & Structure Management</span>
+            </a>
+            <a class="app-nav-link" href="#mpr-workspace">
+                <span class="app-nav-number">04</span>
+                <span>Multiplanar Reconstruction</span>
+            </a>
+            <a class="app-nav-link" href="#dose-workspace">
+                <span class="app-nav-number">05</span>
+                <span>RT Dose & Visualization</span>
+            </a>
+        </div>
+    </details>
+
+    <details class="app-nav-group">
+        <summary class="app-nav-group-title">
+            <span>TREATMENT PLANNING</span>
+        </summary>
+        <div class="app-nav-group-links">
+            <a class="app-nav-link" href="#taPlanningConfig">
+                <span class="app-nav-number">06</span>
+                <span>Planning Configuration</span>
+            </a>
+            <a class="app-nav-link" href="#taRunButton">
+                <span class="app-nav-number">07</span>
+                <span>Run Calculation</span>
+            </a>
+        </div>
+    </details>
+
+    <details class="app-nav-group">
+        <summary class="app-nav-group-title">
+            <span>DOSE ANALYSIS</span>
+        </summary>
+        <div class="app-nav-group-links">
+            <a class="app-nav-link" href="#taDVHAnalysis">
+                <span class="app-nav-number">08</span>
+                <span>DVH & Dose Statistics</span>
+            </a>
+            <a class="app-nav-link" href="#taCustomDVHEvaluation">
+                <span class="app-nav-number">09</span>
+                <span>Custom Dose–Volume Evaluation</span>
+            </a>
+            <a class="app-nav-link" href="#taPlanComparison">
+                <span class="app-nav-number">10</span>
+                <span>Plan Comparison & Reports</span>
+            </a>
+        </div>
+    </details>
+</nav>
 
             <div class="app-sidebar-bottom">
                 <div class="app-environment">
@@ -71,7 +135,7 @@
                 <div class="app-topbar-context">
                     <span>MEDICAL MATH</span>
                     <span class="app-topbar-divider">/</span>
-                    <strong>Research workspace</strong>
+                    <strong id="appCurrentSection">Overview</strong>
                 </div>
                 <div class="app-topbar-note">
                     <span class="app-topbar-dot"></span>
@@ -80,51 +144,224 @@
             </header>
 <main>
 
-        <section class="hero" id="dashboard">
-            <h1>Medical Mathematics & Radiotherapy</h1>
-            <p>
-                An educational platform for radiotherapy
-                treatment planning and dose analysis.
-            </p>
-        </section>
+        <section class="hero dashboard-hero" id="dashboard">
+    <div class="dashboard-hero-content">
+        <span class="dashboard-eyebrow">MEDICAL MATH · RESEARCH PLATFORM</span>
+        <h1>Radiotherapy research, in one workspace.</h1>
+        <p>
+            A unified educational environment for medical imaging,
+            treatment planning, dose visualization and quantitative
+            radiotherapy analysis.
+        </p>
 
-                        <div class="section-heading">
-            <div>
-                <span class="section-kicker">SYSTEM STATUS</span>
-                <h2>Platform overview</h2>
-            </div>
-            <p>Current application components and integration status.</p>
+        <div class="dashboard-hero-actions">
+            <a href="#ct-viewer" class="dashboard-primary-link">
+                Open imaging workspace
+            </a>
+            <a href="#treatment-analysis" class="dashboard-secondary-link">
+                Treatment analysis
+            </a>
         </div>
-<section class="dashboard" id="platform-overview">
+    </div>
 
-            <div class="card">
-                <h3>Backend Connection</h3>
-                <p id="connectionStatus">Checking connection...</p>
+    <div class="dashboard-hero-aside">
+        <span class="dashboard-hero-aside-label">COMPUTATIONAL ENVIRONMENT</span>
+        <strong>GNU Octave + matRad</strong>
+        <span>Photon planning · TG-119 demonstration workflow</span>
+        <span class="dashboard-research-tag">Educational / research use only</span>
+    </div>
+</section>
 
-                <button id="connectButton">
-                    Test Connection
-                </button>
-            </div>
+<div class="section-heading dashboard-section-heading">
+    <div>
+        <span class="section-kicker">SYSTEM STATUS</span>
+        <h2>Research environment</h2>
+    </div>
+    <p>Application modules and available workflows.</p>
+</div>
 
-            <div class="card">
-                <h3>Computational Engine</h3>
-                <p>GNU Octave + matRad</p>
-                <span class="status status-success">Backend integrated</span>
-                <p class="status-detail">
-                    TG-119 workflow tested &#183; IPOPT optimization verified
-                </p>
-            </div>
+<section class="dashboard dashboard-overview" id="platform-overview">
 
-            <div class="card">
-                <h3>Treatment Analysis</h3>
-                <p>Dose distribution and DVH analysis</p>
-                <span class="status status-progress">In development</span>
-                <p class="status-detail">
-                    Dose maps &#183; Structure DVHs &#183; Plan evaluation
-                </p>
-            </div>
+    <div class="card dashboard-status-card">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">SYSTEM 01</span>
+            <span class="dashboard-card-indicator"></span>
+        </div>
+        <h3>Backend connection</h3>
+        <p id="connectionStatus">Connection not checked yet.</p>
+        <button id="connectButton" type="button">
+            Test connection
+        </button>
+        <p class="status-detail">
+            Check communication with the local Medical Math API.
+        </p>
+    </div>
 
-        </section>
+    <a class="card dashboard-module-card" href="#ct-viewer">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">IMAGING 01</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>CT imaging & structures</h3>
+        <p>
+            Import CT DICOM series, inspect image slices and load
+            RTSTRUCT contours for structure visualization.
+        </p>
+        <span class="dashboard-module-footer">Open CT workspace</span>
+    </a>
+
+    <a class="card dashboard-module-card" href="#mpr-workspace">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">IMAGING 02</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>Multiplanar reconstruction</h3>
+        <p>
+            Review axial, coronal and sagittal views with synchronized
+            patient-space coordinates.
+        </p>
+        <span class="dashboard-module-footer">Open MPR workspace</span>
+    </a>
+
+    <a class="card dashboard-module-card" href="#dose-workspace">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">DOSIMETRY 01</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>RT dose visualization</h3>
+        <p>
+            Import RTDOSE, inspect geometry, display dose overlays,
+            isodose contours and dose profiles.
+        </p>
+        <span class="dashboard-module-footer">Open dose workspace</span>
+    </a>
+
+    <div class="card dashboard-engine-card">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">COMPUTATION 01</span>
+            <span class="dashboard-engine-indicator">CONFIGURED</span>
+        </div>
+        <h3>Computational engine</h3>
+        <p>GNU Octave 8.4.0 + matRad 3.2.3</p>
+        <p class="status-detail">
+            Photon planning configuration with IPOPT optimization
+            and the TG-119 demonstration dataset.
+        </p>
+    </div>
+
+    <a class="card dashboard-module-card" href="#taPlanningConfig">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">PLANNING 01</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>Treatment planning</h3>
+        <p>
+            Configure fractions, beam geometry, beamlet width,
+            dose-grid resolution, sequencing and optional objectives.
+        </p>
+        <span class="dashboard-module-footer">Open planning configuration</span>
+    </a>
+
+    <a class="card dashboard-module-card" href="#taWorkspacePanel">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">WORKSPACE 01</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>Research sessions</h3>
+        <p>
+            Organize research cases, save planning presets,
+            view execution history and inspect saved calculation logs.
+        </p>
+        <span class="dashboard-module-footer">Open research workspace</span>
+    </a>
+
+    <a class="card dashboard-module-card" href="#taDVHAnalysis">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">ANALYSIS 01</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>DVH & dose statistics</h3>
+        <p>
+            Review cumulative dose-volume histograms, structure
+            statistics and available plan quality indicators.
+        </p>
+        <span class="dashboard-module-footer">Open dose analysis</span>
+    </a>
+
+    <a class="card dashboard-module-card" href="#taCustomDVHEvaluation">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">ANALYSIS 02</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>Custom dose-volume evaluation</h3>
+        <p>
+            Assign structure roles, calculate custom Dₓ and Vₓ
+            values, and export the results as CSV.
+        </p>
+        <span class="dashboard-module-footer">Open custom evaluation</span>
+    </a>
+
+    <a class="card dashboard-module-card" href="#taPlanComparison">
+        <div class="dashboard-card-topline">
+            <span class="dashboard-card-index">ANALYSIS 03</span>
+            <span class="dashboard-card-arrow">↗</span>
+        </div>
+        <h3>Plan comparison & reports</h3>
+        <p>
+            Compare saved calculations, inspect metric differences,
+            overlay DVHs and print research reports.
+        </p>
+        <span class="dashboard-module-footer">Open comparison workspace</span>
+    </a>
+
+</section>
+
+<section class="dashboard-workflow" aria-labelledby="dashboardWorkflowTitle">
+    <div class="dashboard-workflow-heading">
+        <span class="section-kicker">RECOMMENDED WORKFLOW</span>
+        <h2 id="dashboardWorkflowTitle">From imaging to analysis</h2>
+        <p>Navigate through the available research modules in sequence.</p>
+    </div>
+
+    <div class="dashboard-workflow-steps">
+        <a href="#ct-viewer" class="dashboard-workflow-step">
+            <span>01</span>
+            <strong>Load imaging</strong>
+            <small>CT DICOM and RTSTRUCT</small>
+        </a>
+        <a href="#mpr-workspace" class="dashboard-workflow-step">
+            <span>02</span>
+            <strong>Inspect anatomy</strong>
+            <small>Multiplanar reconstruction</small>
+        </a>
+        <a href="#dose-workspace" class="dashboard-workflow-step">
+            <span>03</span>
+            <strong>Inspect dose</strong>
+            <small>RTDOSE and isodose views</small>
+        </a>
+        <a href="#taPlanningConfig" class="dashboard-workflow-step">
+            <span>04</span>
+            <strong>Configure planning</strong>
+            <small>matRad photon workflow</small>
+        </a>
+        <a href="#taDVHAnalysis" class="dashboard-workflow-step">
+            <span>05</span>
+            <strong>Evaluate results</strong>
+            <small>DVH and plan comparison</small>
+        </a>
+    </div>
+</section>
+
+<section class="dashboard-notice" aria-label="Research use notice">
+    <strong>Research prototype notice</strong>
+    <p>
+        Medical Math is an educational and research platform.
+        Its calculations and visualizations are not clinically validated
+        and must not be used for diagnosis or treatment decisions.
+        The TG-119 demonstration calculation is separate from
+        browser-loaded LCTSC imaging and RTSTRUCT studies.
+    </p>
+</section>
 
 
         <!-- CT Viewer: styled to match the Medical Math dashboard -->
@@ -249,6 +486,233 @@
         </section>
 
         
+        <!-- RT Dose Import Workspace -->
+        <section class="dose-section" id="dose-workspace">
+
+            <div class="dose-heading">
+                <div>
+                    <span class="section-kicker">DICOM DOSE DATA</span>
+                    <h2>RT Dose Import</h2>
+                    <p>Import and inspect a DICOM Radiotherapy Dose object.</p>
+                </div>
+                <span class="dose-badge">Local browser processing</span>
+            </div>
+
+            <div class="dose-import-panel">
+
+                <div class="dose-import-toolbar">
+                    <div>
+                        <h3>Load RTDOSE file</h3>
+                        <p>Select one DICOM RT Dose file. The file is processed locally in your browser.</p>
+                    </div>
+
+                    <div class="dose-file-control">
+                        <input
+                            type="file"
+                            id="doseFileInput"
+                            accept=".dcm,.dicom,application/dicom"
+                            hidden
+                        >
+                        <label for="doseFileInput" class="dose-file-label">
+                            Select RTDOSE file
+                        </label>
+                    </div>
+                </div>
+
+                <div class="dose-status" id="doseStatus" role="status" aria-live="polite">
+                    No RT Dose file loaded.
+                </div>
+
+                <div class="dose-result" id="doseResult" hidden>
+
+                    <div class="dose-result-heading">
+                        <div>
+                            <span class="dose-summary-label">IMPORTED DOSE OBJECT</span>
+                            <h3 id="doseFileName">--</h3>
+                        </div>
+                        <button type="button" id="doseRecheckButton" class="dose-secondary-button">
+                            Check CT geometry
+                        </button>
+                    </div>
+
+                    <div class="dose-stat-grid">
+                        <div class="dose-stat">
+                            <span>Dose units</span>
+                            <strong id="doseUnits">--</strong>
+                        </div>
+                        <div class="dose-stat">
+                            <span>Dose type</span>
+                            <strong id="doseType">--</strong>
+                        </div>
+                        <div class="dose-stat">
+                            <span>Summation</span>
+                            <strong id="doseSummation">--</strong>
+                        </div>
+                        <div class="dose-stat">
+                            <span>Grid dimensions</span>
+                            <strong id="doseDimensions">--</strong>
+                        </div>
+                        <div class="dose-stat">
+                            <span>Minimum dose</span>
+                            <strong id="doseMinimum">--</strong>
+                        </div>
+                        <div class="dose-stat">
+                            <span>Maximum dose</span>
+                            <strong id="doseMaximum">--</strong>
+                        </div>
+                        <div class="dose-stat">
+                            <span>Mean dose</span>
+                            <strong id="doseMean">--</strong>
+                        </div>
+                        <div class="dose-stat">
+                            <span>Grid scaling</span>
+                            <strong id="doseScaling">--</strong>
+                        </div>
+                    </div>
+
+                    <div class="dose-geometry">
+                        <h3>Spatial geometry validation</h3>
+                        <p id="doseGeometryStatus">
+                            Load a CT volume to compare geometry.
+                        </p>
+                        <ul id="doseGeometryDetails"></ul>
+                    </div>
+
+                                        <div class="dose-overlay-controls" id="doseOverlayControls" hidden>
+                        <div class="dose-overlay-heading">
+                            <div>
+                                <h3>Axial CT dose overlay</h3>
+                                <p id="doseOverlayMessage">Overlay is available after CT geometry validation.</p>
+                            </div>
+                        </div>
+
+                        <div class="dose-overlay-grid">
+                            <label class="dose-overlay-toggle">
+                                <input type="checkbox" id="doseOverlayToggle" disabled>
+                                <span>Display dose heatmap on CT and MPR</span>
+                            </label>
+
+                            <div class="dose-overlay-control">
+                                <label for="doseOverlayOpacity">
+                                    Overlay opacity
+                                    <output id="doseOverlayOpacityValue">45%</output>
+                                </label>
+                                <input type="range" id="doseOverlayOpacity"
+                                    min="10" max="90" value="45" disabled>
+                            </div>
+
+                            <div class="dose-overlay-control">
+                                <label for="doseOverlayThreshold">
+                                    Minimum displayed dose
+                                    <output id="doseOverlayThresholdValue">--</output>
+                                </label>
+                                <input type="range" id="doseOverlayThreshold"
+                                    min="0" max="1" step="0.01" value="0" disabled>
+                            </div>
+
+                            <div class="dose-overlay-control">
+                                <label for="doseOverlayColorMap">Colour map</label>
+                                <select id="doseOverlayColorMap" disabled>
+                                    <option value="spectrum">Spectrum</option>
+                                    <option value="hot">Heat</option>
+                                </select>
+                            </div>
+                        </div>
+
+                                                <div class="dose-isodose-panel">
+                            <div class="dose-isodose-heading">
+                                <label class="dose-isodose-toggle">
+                                    <input type="checkbox" id="doseIsodoseToggle" disabled>
+                                    <span>Display isodose contours on CT and MPR</span>
+                                </label>
+                                <span class="dose-isodose-caption">Independent of the heatmap</span>
+                            </div>
+
+                            <label class="dose-isodose-label" for="doseIsodoseLevels">
+                                Dose levels (<span id="doseIsodoseUnits">Gy</span>)
+                            </label>
+
+                            <input
+                                type="text"
+                                id="doseIsodoseLevels"
+                                placeholder="10, 20, 30, 40, 50"
+                                autocomplete="off"
+                                spellcheck="false"
+                                disabled
+                            >
+
+                            <p id="doseIsodoseMessage">
+                                Contours become available after geometry validation.
+                            </p>
+                        </div>
+
+                        <div class="dose-profile-panel" id="doseProfilePanel" hidden>
+                            <div class="dose-profile-heading">
+                                <div>
+                                    <h3>Dose profile and inspection</h3>
+                                    <p>Profiles update with the selected MPR crosshair.</p>
+                                </div>
+                            </div>
+
+                            <div class="dose-cursor-inspection">
+                                <div>
+                                    <span>Selected crosshair dose</span>
+                                    <strong id="doseCursorValue">--</strong>
+                                </div>
+                                <div>
+                                    <span>Selected voxel</span>
+                                    <strong id="doseCursorVoxel">--</strong>
+                                </div>
+                            </div>
+
+                            <div class="dose-profile-grid">
+                                <article class="dose-profile-card">
+                                    <h4>Lateral dose profile (X)</h4>
+                                    <canvas id="doseLateralProfileCanvas"
+                                        width="600" height="210"></canvas>
+                                    <p id="doseLateralProfileSummary">--</p>
+                                </article>
+
+                                <article class="dose-profile-card">
+                                    <h4>Longitudinal dose profile (Z)</h4>
+                                    <canvas id="doseLongitudinalProfileCanvas"
+                                        width="600" height="210"></canvas>
+                                    <p id="doseLongitudinalProfileSummary">--</p>
+                                </article>
+                            </div>
+
+                            <div class="dose-isodose-label-panel">
+                                <strong>Isodose level labels</strong>
+                                <div id="doseIsodoseLegend" class="dose-isodose-level-legend">
+                                    <span>Configure dose levels above.</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dose-overlay-legend">
+                            <span>Low</span>
+                            <div class="dose-overlay-gradient" id="doseOverlayGradient"></div>
+                            <span>High</span>
+                            <span id="doseOverlayLegendUnit">Gy</span>
+                        </div>
+
+                        <p class="dose-overlay-footnote">
+                            The overlay displays the imported dose grid on the matching axial CT slice.
+                            It is a visualisation of the loaded DICOM dose values, not a clinical evaluation.
+                        </p>
+                    </div>
+                    <div class="dose-note">
+                        <strong>Interpretation limitation</strong>
+                        <p>
+                            Dose overlays are enabled only after matching dimensions, spacing,
+                            orientation, origin, frame offsets and Frame of Reference UID.
+                            Isodose contour generation is a separate validation step.
+                            Relative dose values are never represented as Gy.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </section>
         <!-- Multiplanar Reconstruction Workspace -->
         <section class="mpr-section" id="mpr-workspace">
 
@@ -375,6 +839,566 @@
         </section>
 
 
+            <!-- Treatment Analysis -->
+        <section class="ta-section" id="treatment-analysis">
+
+            <div class="ta-heading">
+                <div>
+                    <span class="section-kicker">DOSE EVALUATION</span>
+                    <h2>Treatment Analysis</h2>
+                    <p>Review dose-volume histograms and plan quality indicators exported by matRad.</p>
+                </div>
+                <span class="ta-data-badge" id="taDataStatus">Checking results...</span>
+            </div>
+
+            <div class="ta-plan-summary">
+                <div class="ta-plan-main">
+                    <span class="ta-summary-label">CURRENT DEMONSTRATION PLAN</span>
+                    <strong id="taPlanName">No results loaded</strong>
+                    <span id="taPlanDataset">Dataset information unavailable</span>
+                </div>
+                <div class="ta-plan-fact">
+                    <span>Fractions</span>
+                    <strong id="taFractionCount">--</strong>
+                </div>
+                <div class="ta-plan-fact">
+                    <span>Radiation</span>
+                    <strong id="taRadiationMode">--</strong>
+                </div>
+                <div class="ta-plan-fact">
+                    <span>Optimizer</span>
+                    <strong id="taOptimizer">--</strong>
+                </div>
+            </div>
+
+            <section class="ta-config-panel" id="taPlanningConfig">
+                <div class="ta-config-heading">
+                    <div>
+                        <span class="ta-summary-label">PHOTON PLAN CONFIGURATION</span>
+                        <h3>Planning parameters</h3>
+                        <p>Settings are sent to the installed matRad 3.2.3 engine through GNU Octave.</p>
+                    </div>
+                    <span class="ta-config-default">TG-119 demonstration dataset</span>
+                </div>
+
+                <div class="ta-config-grid">
+                    <label>
+                        <span>Number of fractions</span>
+                        <input id="taConfigFractions" type="number"
+                            min="1" max="100" step="1" value="30">
+                    </label>
+
+                    <label>
+                        <span>Beamlet width (mm)</span>
+                        <input id="taConfigBeamlet" type="number"
+                            min="1" max="20" step="0.5" value="5">
+                    </label>
+
+                    <label>
+                        <span>Isotropic dose-grid resolution (mm)</span>
+                        <input id="taConfigGrid" type="number"
+                            min="1" max="20" step="0.5" value="5">
+                    </label>
+
+                    <label>
+                        <span>Optimizer</span>
+                        <select id="taConfigOptimizer">
+                            <option value="IPOPT">IPOPT</option>
+                        </select>
+                    </label>
+
+                    <label class="ta-config-wide">
+                        <span>Gantry angles (degrees, comma-separated)</span>
+                        <input id="taConfigGantry" type="text"
+                            value="0, 72, 144, 216, 288">
+                    </label>
+
+                    <label class="ta-config-wide">
+                        <span>Couch angles (degrees, comma-separated)</span>
+                        <input id="taConfigCouch" type="text"
+                            value="0, 0, 0, 0, 0">
+                    </label>
+                </div>
+
+                <div class="ta-config-switches">
+                    <label>
+                        <input type="checkbox" id="taConfigSequencing" checked>
+                        <span>Enable MLC sequencing</span>
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="taConfigDAO">
+                        <span>Enable Direct Aperture Optimization (DAO)</span>
+                    </label>
+                </div>
+
+                <div class="ta-objective-config">
+                    <div class="ta-objective-heading">
+                        <h4>Optional TG-119 optimization objectives</h4>
+                        <p>Disabled by default. Enabling either objective replaces the existing objective list for this calculation.</p>
+                    </div>
+
+                    <div class="ta-objective-grid">
+                        <div class="ta-objective-card">
+                            <label class="ta-objective-enable">
+                                <input type="checkbox" id="taTargetObjectiveEnabled">
+                                <span>Enable target objective</span>
+                            </label>
+
+                            <label>
+                                <span>Target structure</span>
+                                <select id="taTargetStructure">
+                                    <option value="OuterTarget">OuterTarget (TARGET)</option>
+                                </select>
+                            </label>
+
+                            <label>
+                                <span>Reference dose (Gy per fraction)</span>
+                                <input id="taTargetDose" type="number"
+                                    min="0.01" max="1000" step="0.01" value="1.67" disabled>
+                            </label>
+
+                            <label>
+                                <span>Penalty</span>
+                                <input id="taTargetPenalty" type="number"
+                                    min="0.001" max="100000" step="1" value="800" disabled>
+                            </label>
+
+                            <small>matRad: DoseObjectives.matRad_SquaredDeviation</small>
+                        </div>
+
+                        <div class="ta-objective-card">
+                            <label class="ta-objective-enable">
+                                <input type="checkbox" id="taOarObjectiveEnabled">
+                                <span>Enable OAR objective</span>
+                            </label>
+
+                            <label>
+                                <span>OAR structure</span>
+                                <select id="taOarStructure">
+                                    <option value="Core">Core (OAR)</option>
+                                    <option value="BODY">BODY (OAR)</option>
+                                </select>
+                            </label>
+
+                            <label>
+                                <span>Maximum dose (Gy per fraction)</span>
+                                <input id="taOarDose" type="number"
+                                    min="0.01" max="1000" step="0.01" value="1" disabled>
+                            </label>
+
+                            <label>
+                                <span>Penalty</span>
+                                <input id="taOarPenalty" type="number"
+                                    min="0.001" max="100000" step="1" value="400" disabled>
+                            </label>
+
+                            <small>matRad: DoseObjectives.matRad_SquaredOverdosing</small>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="ta-config-note">
+                    Radiation mode: photons Â· Machine: Generic Â· Optimization quantity: physical dose.
+                    The available structure objectives are specific to the TG-119 example. They are not
+                    automatically applied to browser-loaded LCTSC structures.
+                </p>
+            </section>
+            <section class="ta-workspace-panel" id="taWorkspacePanel">
+                <div class="ta-workspace-heading">
+                    <div>
+                        <span class="ta-summary-label">RESEARCH WORKSPACE</span>
+                        <h3>Sessions, presets and calculation history</h3>
+                        <p>Organize research runs and revisit saved results.</p>
+                    </div>
+                    <span class="ta-workspace-local">Local workspace</span>
+                </div>
+
+                <div class="ta-workspace-row">
+                    <label class="ta-workspace-field">
+                        <span>Active research session</span>
+                        <select id="taSessionSelect"></select>
+                    </label>
+                    <label class="ta-workspace-field ta-workspace-grow">
+                        <span>New session alias</span>
+                        <input id="taNewSessionName" type="text"
+                            maxlength="50" placeholder="e.g. TG-119 comparison study">
+                    </label>
+                    <button type="button" class="ta-button-secondary"
+                        id="taCreateSessionButton">Create session</button>
+                </div>
+
+                <div class="ta-workspace-row">
+                    <label class="ta-workspace-field ta-workspace-grow">
+                        <span>Saved planning presets</span>
+                        <select id="taPresetSelect">
+                            <option value="">No preset selected</option>
+                        </select>
+                    </label>
+                    <label class="ta-workspace-field ta-workspace-grow">
+                        <span>Preset name</span>
+                        <input id="taPresetName" type="text"
+                            maxlength="50" placeholder="e.g. Five-field photon plan">
+                    </label>
+                    <div class="ta-workspace-actions">
+                        <button type="button" class="ta-button-secondary"
+                            id="taSavePresetButton">Save current</button>
+                        <button type="button" class="ta-button-secondary"
+                            id="taLoadPresetButton">Load</button>
+                        <button type="button" class="ta-button-danger"
+                            id="taDeletePresetButton">Delete</button>
+                    </div>
+                </div>
+
+                <div class="ta-workspace-run-name">
+                    <label class="ta-workspace-field">
+                        <span>Calculation label (optional)</span>
+                        <input id="taRunLabel" type="text" maxlength="70"
+                            placeholder="e.g. Baseline 5-beam plan">
+                    </label>
+                </div>
+
+                <div class="ta-history-heading">
+                    <div>
+                        <h4>Recent calculations</h4>
+                        <p>History is filtered by the active research session.</p>
+                    </div>
+                    <button type="button" class="ta-button-secondary"
+                        id="taHistoryRefreshButton">Refresh history</button>
+                </div>
+
+                <div class="ta-run-history" id="taRunHistory"
+                    aria-live="polite">
+                    <p class="ta-history-empty">Loading calculation history...</p>
+                </div>
+
+                <section class="ta-compare-panel" id="taPlanComparison">
+                    <div class="ta-history-heading">
+                        <div>
+                            <h4>Saved plan comparison</h4>
+                            <p>Compare two completed calculations from the active research session.</p>
+                        </div>
+                        <span class="ta-workspace-local">Research comparison</span>
+                    </div>
+
+                    <div class="ta-compare-controls">
+                        <label class="ta-workspace-field">
+                            <span>Plan A — reference</span>
+                            <select id="taComparePlanA">
+                                <option value="">No completed runs</option>
+                            </select>
+                        </label>
+
+                        <label class="ta-workspace-field">
+                            <span>Plan B — comparison</span>
+                            <select id="taComparePlanB">
+                                <option value="">No completed runs</option>
+                            </select>
+                        </label>
+
+                        <label class="ta-workspace-field">
+                            <span>Dose scale</span>
+                            <select id="taCompareDoseScale">
+                                <option value="total">Total course (Gy)</option>
+                                <option value="fraction">Per fraction (Gy)</option>
+                            </select>
+                        </label>
+
+                        <div class="ta-compare-buttons">
+                            <button type="button" class="ta-button-primary"
+                                id="taCompareButton">Compare plans</button>
+                            <button type="button" class="ta-button-secondary"
+                                id="taPrintComparisonButton" disabled>Print / Save PDF</button>
+                        </div>
+                    </div>
+
+                    <div id="taComparisonResults" hidden>
+                        <div class="ta-compare-structure-control">
+                            <label class="ta-workspace-field">
+                                <span>Structure for DVH overlay</span>
+                                <select id="taCompareStructure"></select>
+                            </label>
+                            <span class="ta-history-meta">
+                                Only structures present in both saved plans can be compared.
+                            </span>
+                        </div>
+
+                        <div id="taComparisonReport" class="ta-comparison-report">
+                            <div class="ta-report-header">
+                                <span class="ta-summary-label">MEDICAL MATH · RESEARCH ANALYSIS</span>
+                                <h3>Radiotherapy Plan Comparison Report</h3>
+                                <p id="taCompareReportDate"></p>
+                            </div>
+
+                            <div id="taComparePlanSummary"></div>
+
+                            <div class="ta-compare-chart-block">
+                                <h4>Comparative dose-volume histogram</h4>
+                                <p id="taCompareChartCaption"></p>
+                                <canvas id="taCompareDvhCanvas"
+                                    aria-label="Dose-volume histogram comparison"></canvas>
+                                <div id="taCompareChartLegend" class="ta-compare-legend"></div>
+                            </div>
+
+                            <div class="ta-compare-table-block">
+                                <h4>Structure dose metrics</h4>
+                                <p>Difference is calculated as Plan B minus Plan A.</p>
+                                <div class="ta-compare-table-scroll" id="taCompareMetrics"></div>
+                            </div>
+
+                            <div class="ta-compare-table-block" id="taCompareQualityBlock">
+                                <h4>Available quality indicators</h4>
+                                <div class="ta-compare-table-scroll" id="taCompareQuality"></div>
+                            </div>
+
+                            <div class="ta-report-disclaimer">
+                                <strong>Interpretation and limitations</strong>
+                                <p>
+                                    This report presents numerical differences between saved research
+                                    calculations. It does not determine clinical suitability, rank plans
+                                    by clinical quality, or establish a safe or effective treatment.
+                                    The Medical Math platform is an educational and research prototype
+                                    and is not clinically validated. Do not use these results for
+                                    diagnosis or treatment decisions.
+                                </p>
+                                <p>
+                                    Compare only results produced using compatible datasets, structure
+                                    definitions, dose conventions and calculation settings. The TG-119
+                                    demonstration calculation and browser-loaded LCTSC imaging workflow
+                                    are separate workflows.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <div class="ta-run-logs" id="taRunLogsPanel" hidden>
+                    <div class="ta-history-heading">
+                        <h4 id="taRunLogsTitle">Execution log</h4>
+                        <button type="button" class="ta-button-secondary"
+                            id="taCloseLogsButton">Close log</button>
+                    </div>
+                    <pre id="taRunLogsOutput"></pre>
+                </div>
+            </section>
+            <div class="ta-toolbar">
+                <div class="ta-dose-switch" role="group" aria-label="Dose display scale">
+                    <span class="ta-toolbar-label">DOSE SCALE</span>
+                    <button type="button" class="ta-mode-button" data-dose-mode="per_fraction" aria-pressed="false">
+                        Per fraction
+                    </button>
+                    <button type="button" class="ta-mode-button is-active" data-dose-mode="total_course" aria-pressed="true">
+                        Total course
+                    </button>
+                </div>
+
+                <div class="ta-toolbar-actions">
+                    <button type="button" class="ta-button-secondary" id="taRefreshButton">
+                        Refresh results
+                    </button>
+                    <button type="button" class="ta-button-primary" id="taRunButton">
+                        Run matRad calculation
+                    </button>
+                </div>
+            </div>
+
+            <div class="ta-status-line" id="taStatus" role="status" aria-live="polite">
+                Loading previously exported matRad results...
+            </div>
+
+            <div class="ta-analysis-grid">
+
+                <aside class="ta-structure-panel">
+                    <div class="ta-panel-heading">
+                        <div>
+                            <h3>Structures</h3>
+                            <p id="taStructureCount">No structures loaded</p>
+                        </div>
+                    </div>
+
+                    <div class="ta-selection-actions">
+                        <button type="button" id="taSelectAll">All</button>
+                        <button type="button" id="taClearAll">None</button>
+                    </div>
+
+                    <div class="ta-structure-list" id="taStructureList">
+                        <p class="ta-muted-text">Waiting for results...</p>
+                    </div>
+
+                    <div class="ta-panel-note">
+                        Select structures to display their cumulative DVH curves and metrics.
+                    </div>
+                </aside>
+
+                <div class="ta-results-column">
+
+                    <section class="ta-chart-panel" id="taDVHAnalysis">
+                        <div class="ta-panel-heading ta-chart-heading">
+                            <div>
+                                <h3>Cumulative dose-volume histogram</h3>
+                                <p>Structure volume remaining above each dose level.</p>
+                            </div>
+                            <span class="ta-unit-label" id="taChartUnit">Total course Â· Gy</span>
+                        </div>
+
+                        <div class="ta-chart-container">
+                <div class="ta-chart-loading" id="taChartLoading"
+                     hidden role="status" aria-live="polite" aria-busy="true">
+                    <div class="ta-chart-loading-content">
+                        <span class="ta-chart-spinner" aria-hidden="true"></span>
+                        <strong id="taChartLoadingTitle">Loading dose-volume graph</strong>
+                        <span id="taChartLoadingText">
+                            Preparing the latest matRad results...
+                        </span>
+                        <div class="ta-execution-monitor">
+                            <strong id="taExecutionStage">
+                                Submitting calculation to GNU Octave...
+                            </strong>
+                            <span id="taExecutionElapsed">
+                                Stage: preparing · Elapsed: 00:00
+                            </span>
+                        </div>
+
+                        <details class="ta-execution-diagnostics"
+                            id="taExecutionDiagnostics" hidden>
+                            <summary>Execution diagnostics</summary>
+                            <pre id="taExecutionDiagnosticText"></pre>
+                        </details>
+                    </div>
+                </div>
+                            <canvas id="taDvhCanvas" width="1100" height="480"
+                                role="img" aria-label="Cumulative dose-volume histogram">
+                            </canvas>
+                            <div class="ta-chart-empty" id="taChartEmpty">
+                                <strong>No DVH curves to display</strong>
+                                <span>Load results and select at least one structure.</span>
+                            </div>
+                        </div>
+
+                        <div class="ta-chart-legend" id="taChartLegend"></div>
+                        <div class="ta-axis-caption">
+                            <span>Dose (Gy)</span>
+                            <span>Volume (%)</span>
+                        </div>
+                    </section>
+
+                    <section class="ta-metrics-panel">
+                        <div class="ta-panel-heading">
+                            <div>
+                                <h3>Dose statistics</h3>
+                                <p>Values for the selected structures and dose scale.</p>
+                            </div>
+                        </div>
+
+                        <div class="ta-table-wrap">
+                            <table class="ta-metrics-table">
+                                <thead>
+                                    <tr>
+                                        <th>Structure</th>
+                                        <th>Mean</th>
+                                        <th>Min</th>
+                                        <th>Max</th>
+                                        <th>D2</th>
+                                        <th>D5</th>
+                                        <th>D95</th>
+                                        <th>D98</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="taMetricsBody">
+                                    <tr>
+                                        <td colspan="8">Waiting for results...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="ta-table-footnote">
+                            Mean, minimum, maximum and Dx values are displayed in Gy.
+                            D2, D5, D95 and D98 represent dose received by at least the corresponding percentage of the structure volume.
+                        </p>
+                    </section>
+                    <section class="ta-custom-dvh-panel" id="taCustomDVHEvaluation">
+                        <div class="ta-panel-heading">
+                            <div>
+                                <h3>Custom Dose–Volume Evaluation</h3>
+                                <p>Assign structure roles and calculate user-defined DVH values.</p>
+                            </div>
+                            <span class="ta-workspace-local">Custom analysis</span>
+                        </div>
+
+                        <div class="ta-role-section">
+                            <h4>Structure classification</h4>
+                            <p>Assign roles manually. No structure is automatically classified.</p>
+                            <div id="taStructureRoles">
+                                <p class="ta-custom-empty">
+                                    Load a saved calculation or run matRad to list structures.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="ta-custom-input-grid">
+                            <label class="ta-workspace-field">
+                                <span>Dose received by at least this volume (%)</span>
+                                <input type="number" id="taCustomDPercent"
+                                    min="0" max="100" step="0.1" value="95">
+                                <small>Used to calculate D<sub>x</sub>.</small>
+                            </label>
+
+                            <label class="ta-workspace-field">
+                                <span>Volume receiving at least this dose</span>
+                                <input type="number" id="taCustomVDose"
+                                    min="0" max="10000" step="0.1" value="50">
+                                <small id="taCustomDoseUnit">Dose threshold in Gy (total course).</small>
+                            </label>
+                        </div>
+
+                        <div class="ta-custom-actions">
+                            <button type="button" class="ta-button-primary"
+                                id="taCalculateCustomButton" disabled>
+                                Calculate custom metrics
+                            </button>
+                            <button type="button" class="ta-button-secondary"
+                                id="taExportCustomCSVButton" disabled>
+                                Export CSV
+                            </button>
+                        </div>
+
+                        <div id="taCustomMetricsResults">
+                            <p class="ta-custom-empty">
+                                Load a saved DVH result to calculate custom metrics.
+                            </p>
+                        </div>
+
+                        <div class="ta-custom-note">
+                            <strong>Calculation definitions</strong>
+                            <p>
+                                D<sub>x</sub> is the interpolated dose received by at least x% of
+                                the structure volume. V<sub>x</sub> is the interpolated percentage
+                                of the structure volume receiving at least the user-entered dose.
+                            </p>
+                            <p>
+                                Calculations use the currently selected per-fraction or total-course
+                                dose scale and the exported cumulative DVH arrays. Values are
+                                descriptive research measurements, not clinical constraints or
+                                treatment recommendations.
+                            </p>
+                        </div>
+                    </section>
+
+                </div>
+            </div>
+
+            <div class="ta-provenance">
+                <strong>Data provenance and interpretation</strong>
+                <p id="taProvenance">
+                    Results are loaded from the latest exported matRad computation.
+                    The demonstration dataset and plan are identified separately from browser-loaded CT/RTSTRUCT studies.
+                </p>
+                <p>
+                    Educational and research prototype only. Total-course values are displayed by scaling the exported per-fraction values by the plan fraction count. These results are not clinically validated and must not be used for diagnosis or treatment decisions.
+                </p>
+            </div>
+
+        </section>
+
     </main>
 
     <!-- Developer and Ownership Footer -->
@@ -426,6 +1450,11 @@
 
     <script src="script.js"></script>
     <script src="matrad-reference.js"></script>
+    <script src="treatment-analysis.js?v=2"></script>
+    <script src="dose-import.js?v=1"></script>
 
 </body>
 </html>
+
+
+

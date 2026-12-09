@@ -26,12 +26,48 @@ const JSON_OUTPUT = path.join(
     "matRad_results.json"
 );
 
+const CONFIG_OUTPUT = path.join(
+    MATRAD_ROOT,
+    "userdata",
+    "scripts",
+    "planning_config.json"
+);
+
 const EXECUTION_TIMEOUT = 15 * 60 * 1000;
 
 // Serialize computations to prevent output-file collisions.
 let executionQueue = Promise.resolve();
 
-function runOctaveProcess() {
+let executionStatus = {
+    active: false,
+    stage: "idle",
+    message: "No calculation is running.",
+    startedAt: null,
+    updatedAt: null,
+    endedAt: null,
+    durationMs: 0,
+    lastError: null
+};
+
+function updateExecutionStage(stage, message) {
+    executionStatus = {
+        ...executionStatus,
+        active: true,
+        stage,
+        message,
+        updatedAt: new Date().toISOString()
+    };
+}
+
+function getExecutionStatus() {
+    const elapsedMs = executionStatus.active && executionStatus.startedAt
+        ? Math.max(0, Date.now() - Date.parse(executionStatus.startedAt))
+        : executionStatus.durationMs;
+
+    return { ...executionStatus, elapsedMs };
+}
+
+function runOctaveProcess(config = {}) {
     return new Promise(async (resolve, reject) => {
         try {
             await fs.access(OCTAVE_PATH);
@@ -44,6 +80,13 @@ function runOctaveProcess() {
 
             // Remove any previous JSON so stale results cannot be returned.
             await fs.rm(JSON_OUTPUT, { force: true });
+
+            // The request is validated by the API before reaching this service.
+            await fs.writeFile(
+                CONFIG_OUTPUT,
+                JSON.stringify(config, null, 2),
+                "utf8"
+            );
 
             const matRadPath = MATRAD_ROOT.replace(/\\/g, "/");
 
@@ -66,6 +109,7 @@ function runOctaveProcess() {
 
             let stdout = "";
             let stderr = "";
+            let progressBuffer = "";
             let settled = false;
 
             const timer = setTimeout(() => {
@@ -132,8 +176,14 @@ function runOctaveProcess() {
     });
 }
 
-function runMatRad() {
-    const currentExecution = executionQueue.then(runOctaveProcess);
+async function getMatRadResults() {
+    const json = await fs.readFile(JSON_OUTPUT, "utf8");
+    return JSON.parse(json);
+}
+function runMatRad(config = {}) {
+    const currentExecution = executionQueue.then(
+        () => runOctaveProcess(config)
+    );
 
     // Keep the queue usable even if one computation fails.
     executionQueue = currentExecution.catch(() => {});
@@ -142,5 +192,7 @@ function runMatRad() {
 }
 
 module.exports = {
-    runMatRad
+    runMatRad,
+    getMatRadResults,
+    getExecutionStatus
 };

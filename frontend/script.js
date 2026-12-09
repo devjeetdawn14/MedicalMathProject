@@ -854,6 +854,8 @@ function buildCTVolume(images) {
 
         seriesUid,
 
+        frameOfReferenceUid: first.frameOfReferenceUid,
+
         units: "HU",
 
         voxelCount,
@@ -1353,6 +1355,14 @@ drawMPRCrosshair(
     mprCoronalIndex + 0.5,
     crosshairZ
 );
+// Render aligned RTDOSE heatmaps and isodose contours in all MPR planes.
+window.medicalMathDoseImporter?.renderMPR({
+    axialIndex: axialZ,
+    coronalIndex: mprCoronalIndex,
+    sagittalIndex: mprSagittalIndex,
+    depth,
+    reconstructedHeight
+});
 
 
     /* UPDATE MPR LABELS */
@@ -1770,6 +1780,7 @@ function drawRTStructAxialContours(slice) {
 
         // Refresh all three MPR views.
         renderMPR();
+        window.medicalMathDoseImporter?.onCTRender(index, slice, canvas);
 
     }
 
@@ -1831,6 +1842,7 @@ function drawRTStructAxialContours(slice) {
                 /* Expose volume for browser inspection */
 
                 window.medicalMathCTVolume = ctVolume;
+                window.medicalMathDoseImporter?.onCTVolumeLoaded(ctVolume);
                 window.medicalMathReference?.onCTVolumeLoaded(ctVolume);
 
                 console.log("Medical Math 3D CT Volume:", ctVolume);
@@ -2548,4 +2560,64 @@ $("rtstructFile").addEventListener(
         }
     );
 
+})();
+
+/* =========================================
+   MEDICAL MATH SIDEBAR NAVIGATION
+========================================= */
+
+(() => {
+    "use strict";
+
+    const links = Array.from(
+        document.querySelectorAll(".app-nav-link")
+    );
+
+    const currentLabel = document.getElementById("appCurrentSection");
+
+    if (!links.length) return;
+
+    function syncMedicalMathNavigation() {
+        const hash = window.location.hash || "#dashboard";
+
+        links.forEach(link => {
+            const active = link.getAttribute("href") === hash;
+
+            link.classList.toggle("is-active", active);
+
+            if (active) {
+                link.setAttribute("aria-current", "page");
+
+                const group = link.closest(".app-nav-group");
+                if (group) group.open = true;
+
+                if (currentLabel) {
+                    const label = link.querySelector("span:last-child");
+                    currentLabel.textContent = label
+                        ? label.textContent.trim()
+                        : "Research workspace";
+                }
+            } else {
+                link.removeAttribute("aria-current");
+            }
+        });
+
+        if (hash === "#dashboard" && currentLabel) {
+            currentLabel.textContent = "Overview";
+        }
+    }
+
+    links.forEach(link => {
+        link.addEventListener("click", () => {
+            const group = link.closest(".app-nav-group");
+            if (group) group.open = true;
+        });
+    });
+
+    window.addEventListener(
+        "hashchange",
+        syncMedicalMathNavigation
+    );
+
+    syncMedicalMathNavigation();
 })();

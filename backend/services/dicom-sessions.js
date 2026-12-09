@@ -267,7 +267,8 @@ async function getSessionDetails(sessionId) {
     return {
         summary: state.summary,
         structureProfile: state.structureProfile || null,
-        lastPlan: state.lastPlan || null
+        lastPlan: state.lastPlan || null,
+        planStatus: state.planStatus || "not_run"
     };
 }
 
@@ -398,6 +399,68 @@ async function saveStructureProfile(sessionId, submitted) {
     return state.structureProfile;
 }
 
+async function runPatientPlan(sessionId, planConfig, runPatientDicomPlan) {
+    const { directory, state } = await readSession(sessionId);
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("Import the CT and RTSTRUCT before running a patient-case plan.");
+        error.statusCode = 409;
+        throw error;
+    }
+    if (!state.structureProfile || !Array.isArray(state.structureProfile.structures)) {
+        const error = new Error("Save a reviewed target/OAR structure profile before running a plan.");
+        error.statusCode = 409;
+        throw error;
+    }
+    if (activeImports.has(sessionId)) {
+        const error = new Error("Another matRad operation is already active for this case.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const targetCount = state.structureProfile.structures.filter(item => item.role === "TARGET").length;
+    const oarCount = state.structureProfile.structures.filter(item => item.role === "OAR").length;
+    if (targetCount < 1 || oarCount < 1) {
+        const error = new Error("The saved structure profile needs at least one TARGET and one OAR.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    activeImports.add(sessionId);
+    state.planStatus = "running";
+    await writeSession(directory, state);
+
+    try {
+        const result = await runPatientDicomPlan(
+            directory,
+            state.structureProfile,
+            planConfig
+        );
+
+        state.planStatus = "completed";
+        state.lastPlan = {
+            completedAt: new Date().toISOString(),
+            dataset: "Imported CT + RTSTRUCT",
+            planName: result.results && result.results.plan
+                ? result.results.plan.name
+                : "Patient-case photon research plan",
+            resultsFile: "patient_plan_results.json",
+            matFile: "patient_plan.mat"
+        };
+        await writeSession(directory, state);
+        return result;
+    } catch (error) {
+        state.planStatus = "failed";
+        state.lastPlan = {
+            completedAt: new Date().toISOString(),
+            error: String(error.message || error).slice(0, 1000)
+        };
+        await writeSession(directory, state);
+        throw error;
+    } finally {
+        activeImports.delete(sessionId);
+    }
+}
+
 async function deleteSession(sessionId) {
     const { directory } = await readSession(sessionId);
     if (activeImports.has(sessionId)) {
@@ -415,5 +478,6 @@ module.exports = {
     getSessionSummary,
     getSessionDetails,
     saveStructureProfile,
+    runPatientPlan,
     deleteSession
 };

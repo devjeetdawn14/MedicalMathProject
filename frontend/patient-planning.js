@@ -575,11 +575,43 @@
         stopExecutionProgressPolling();
         sessionId = detail.sessionId;
         summary = detail.summary;
-        savedProfile = null;
-        profileDirty = true;
+        savedProfile = detail.structureProfile || null;
+        profileDirty = !savedProfile;
         resultBox.hidden = true;
         resultBox.textContent = "";
         renderProfile();
+
+        if (detail.planResults) {
+            if (typeof window.medicalMathUseTreatmentResults === "function") {
+                window.medicalMathUseTreatmentResults(detail.planResults);
+            }
+            resultBox.textContent = JSON.stringify({
+                plan: detail.planResults.plan,
+                dose: detail.planResults.dose,
+                provenance: detail.planResults.provenance
+            }, null, 2);
+            resultBox.hidden = false;
+        } else if (detail.lastPlan) {
+            resultBox.textContent = JSON.stringify(detail.lastPlan, null, 2);
+            resultBox.hidden = false;
+        }
+
+        if (savedProfile) {
+            setMessage(
+                "Saved structure profile loaded for this research case. Review it before editing or running another calculation.",
+                "success"
+            );
+        } else {
+            setMessage(
+                "This saved case has no structure profile yet. Review and assign every imported structure before planning.",
+                "warning"
+            );
+        }
+
+        if (detail.planStatus === "running") {
+            startExecutionProgressPolling(true);
+        }
+        updateActionButtons();
     }
 
     function clearPatientPlanningSession() {
@@ -691,6 +723,10 @@
     });
 
     document.addEventListener("medicalmath:dicom-import-complete", event => {
+        if (event.detail) activateSession(event.detail);
+    });
+
+    document.addEventListener("medicalmath:dicom-session-selected", event => {
         if (event.detail) activateSession(event.detail);
     });
 

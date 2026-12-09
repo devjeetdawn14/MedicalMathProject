@@ -167,7 +167,12 @@
             );
             const payload = await parseResponse(response);
 
-            await refreshList(selected.id);
+            sessions = sessions.map(item =>
+                item.id === selected.id
+                    ? {...item, label: payload.session.label}
+                    : item
+            );
+            renderSessions(selected.id);
             status.textContent =
                 "Saved the de-identified case label: " + payload.session.label;
         } catch (error) {

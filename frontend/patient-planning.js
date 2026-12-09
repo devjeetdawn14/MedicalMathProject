@@ -429,15 +429,20 @@
         const payload = await parseResponse(response);
         savedProfile = payload.structureProfile;
         profileDirty = false;
-        if (hasNamedTargetProfile(savedProfile)) {
-            setMessage(
-                "Structure profile saved. Review the objective and constraint values before running a research calculation.",
-                "success"
-            );
-        } else {
+        if (!hasNamedTargetProfile(savedProfile)) {
             setMessage(
                 "Structure profile saved for anatomy/OAR review. No target-like ROI is present, so patient optimization remains disabled.",
                 "warning"
+            );
+        } else if (!hasOarObjectiveOrConstraint(savedProfile)) {
+            setMessage(
+                "Structure profile saved. Add at least one OAR objective or dose constraint before running the research calculation.",
+                "warning"
+            );
+        } else {
+            setMessage(
+                "Structure profile saved. Review the objective and constraint values before running a research calculation.",
+                "success"
             );
         }
         updateActionButtons();

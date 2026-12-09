@@ -427,11 +427,6 @@ async function saveStructureProfile(sessionId, submitted) {
         });
     }
 
-    if (targetCount < 1) {
-        const error = new Error("At least one manually reviewed TARGET structure is required.");
-        error.statusCode = 400;
-        throw error;
-    }
     if (oarCount < 1) {
         const error = new Error("At least one structure must be classified as OAR.");
         error.statusCode = 400;
@@ -442,18 +437,6 @@ async function saveStructureProfile(sessionId, submitted) {
     ).length;
     if (activeOarObjectiveCount < 1 && activeOarConstraintCount < 1) {
         const error = new Error("Add at least one explicit OAR dose objective or dose constraint before saving the planning profile.");
-        error.statusCode = 400;
-        throw error;
-    }
-
-    const namedTargetCount = normalized.filter(item =>
-        item.role === "TARGET" &&
-        /(^|[^a-z])(ptv|ctv|gtv|target|tumou?r|boost)([^a-z]|$)/i.test(item.name)
-    ).length;
-    if (namedTargetCount < 1) {
-        const error = new Error(
-            "No selected TARGET ROI name identifies a GTV, CTV, PTV, target, tumour or boost. This dataset has no identified target contour. Do not use normal anatomy as a substitute."
-        );
         error.statusCode = 400;
         throw error;
     }
@@ -491,6 +474,18 @@ async function runPatientPlan(sessionId, planConfig, runPatientDicomPlan) {
     const oarCount = state.structureProfile.structures.filter(item => item.role === "OAR").length;
     if (targetCount < 1 || oarCount < 1) {
         const error = new Error("The saved structure profile needs at least one TARGET and one OAR.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const hasNamedTarget = state.structureProfile.structures.some(item =>
+        item.role === "TARGET" &&
+        /(^|[^a-z])(ptv|ctv|gtv|target|tumou?r|boost)([^a-z]|$)/i.test(item.name)
+    );
+    if (!hasNamedTarget) {
+        const error = new Error(
+            "No manually assigned TARGET structure has a target-like ROI name (GTV/CTV/PTV/target/tumour/boost). Patient planning remains blocked; do not relabel normal anatomy as a target."
+        );
         error.statusCode = 400;
         throw error;
     }

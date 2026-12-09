@@ -403,7 +403,16 @@
                 );
             }
 
-            if (payload.lastPlan) {
+            if (payload.planResults &&
+                typeof window.medicalMathUseTreatmentResults === "function") {
+                window.medicalMathUseTreatmentResults(payload.planResults);
+                resultBox.textContent = JSON.stringify({
+                    plan: payload.planResults.plan,
+                    dose: payload.planResults.dose,
+                    provenance: payload.planResults.provenance
+                }, null, 2);
+                resultBox.hidden = false;
+            } else if (payload.lastPlan) {
                 resultBox.textContent = JSON.stringify(payload.lastPlan, null, 2);
                 resultBox.hidden = false;
             }

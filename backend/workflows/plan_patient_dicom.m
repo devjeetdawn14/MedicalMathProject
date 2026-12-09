@@ -25,6 +25,7 @@ if isempty(cst) || size(cst, 2) < 6
 end
 
 profile = config.structures;
+fractionCount = double(config.numOfFractions);
 if isempty(profile)
     error('No target and organ-at-risk roles were submitted.');
 end
@@ -84,7 +85,8 @@ for profileIndex = 1:numel(profile)
             end
 
             targetObjective = DoseObjectives.matRad_SquaredDeviation( ...
-                double(item.penalty), double(item.doseGyPerFraction));
+                double(item.penalty), ...
+                double(item.doseGyPerFraction) * fractionCount);
             cst{structureIndex, 6} = {struct(targetObjective)};
 
         case 'OAR'
@@ -97,15 +99,18 @@ for profileIndex = 1:numel(profile)
                     cst{structureIndex, 6} = {};
                 case 'squaredOverdosing'
                     oarObjective = DoseObjectives.matRad_SquaredOverdosing( ...
-                        double(item.penalty), double(item.doseGyPerFraction));
+                        double(item.penalty), ...
+                        double(item.doseGyPerFraction) * fractionCount);
                     cst{structureIndex, 6} = {struct(oarObjective)};
                 case 'meanDose'
                     oarObjective = DoseObjectives.matRad_MeanDose( ...
-                        double(item.penalty), double(item.doseGyPerFraction), 'Quadratic');
+                        double(item.penalty), ...
+                        double(item.doseGyPerFraction) * fractionCount, 'Quadratic');
                     cst{structureIndex, 6} = {struct(oarObjective)};
                 case 'eud'
                     oarObjective = DoseObjectives.matRad_EUD( ...
-                        double(item.penalty), double(item.doseGyPerFraction), ...
+                        double(item.penalty), ...
+                        double(item.doseGyPerFraction) * fractionCount, ...
                         double(item.eudExponent));
                     cst{structureIndex, 6} = {struct(oarObjective)};
                 otherwise
@@ -124,8 +129,12 @@ for profileIndex = 1:numel(profile)
     % Apply an explicit hard dose constraint where the user configured one.
     % Dose parameters are fraction-scaled by matRad during optimization.
     constraintDose = [];
-    if isfield(item, 'constraintDoseGyPerFraction')
-        constraintDose = double(item.constraintDoseGyPerFraction);
+    if isfield(item, 'constraintDoseGyPerFraction') && ...
+            ~isempty(item.constraintDoseGyPerFraction)
+        % matRad internally divides dose parameters by the fraction count.
+        % Convert the UI's Gy-per-fraction entry to course Gy before creating
+        % objectives/constraints so the optimizer sees the intended value.
+        constraintDose = double(item.constraintDoseGyPerFraction) * fractionCount;
     end
 
     switch constraintType

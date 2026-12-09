@@ -25,6 +25,8 @@ router.use((req, res, next) => {
 
 const {
     createSession,
+    listSessions,
+    renameSession,
     storeDicomFile,
     importSession,
     getSessionSummary,
@@ -49,6 +51,17 @@ function sendError(res, error) {
         message: error.message || "DICOM import request failed."
     });
 }
+
+router.get("/sessions", async (req, res) => {
+    try {
+        res.json({
+            status: "success",
+            sessions: await listSessions()
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
 
 router.post("/sessions", async (req, res) => {
     try {
@@ -103,6 +116,22 @@ router.post("/sessions/:id/import", async (req, res) => {
             status: "success",
             message: "CT and RTSTRUCT were imported by matRad.",
             summary
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.patch("/sessions/:id/label", async (req, res) => {
+    try {
+        const result = await renameSession(
+            req.params.id,
+            req.body && req.body.label
+        );
+        res.json({
+            status: "success",
+            message: "Research case label updated.",
+            session: result
         });
     } catch (error) {
         sendError(res, error);

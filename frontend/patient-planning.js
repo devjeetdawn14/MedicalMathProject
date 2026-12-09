@@ -33,7 +33,10 @@
 
     function updateActionButtons() {
         saveButton.disabled = busy || !sessionId;
-        runButton.disabled = busy || !savedProfile || !hasNamedTargetProfile(savedProfile) || profileDirty;
+        runButton.disabled = busy || !savedProfile ||
+            !hasNamedTargetProfile(savedProfile) ||
+            !hasOarObjectiveOrConstraint(savedProfile) ||
+            profileDirty;
     }
 
     function markProfileDirty(resetConfirmation = true) {
@@ -69,6 +72,13 @@
     function hasNamedTargetProfile(profile) {
         return Boolean(profile?.structures?.some(item =>
             item.role === "TARGET" && isLikelyTargetName(item.name)
+        ));
+    }
+
+    function hasOarObjectiveOrConstraint(profile) {
+        return Boolean(profile?.structures?.some(item =>
+            item.role === "OAR" &&
+            (item.objectiveType !== "none" || item.constraintType !== "none")
         ));
     }
 
@@ -437,6 +447,9 @@
         if (!sessionId || !savedProfile || busy) return;
         if (!hasNamedTargetProfile(savedProfile)) {
             throw new Error("Patient planning is disabled because this dataset has no identified GTV/CTV/PTV/target/tumour contour.");
+        }
+        if (!hasOarObjectiveOrConstraint(savedProfile)) {
+            throw new Error("Configure at least one OAR dose objective or dose constraint before running the patient plan.");
         }
         if (profileDirty) {
             throw new Error("Save the modified structure profile before running the patient plan.");

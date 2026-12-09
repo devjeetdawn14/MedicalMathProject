@@ -1,117 +1,194 @@
 # Medical Math
 
-**A web-based medical computing and research platform integrating GNU Octave and matRad.**
+**A web-based medical computing and radiotherapy research platform integrating GNU Octave and matRad.**
 
-Medical Math is an educational and research-oriented project designed to explore computational methods used in medical physics and radiotherapy treatment planning.
+Medical Math is an educational and research-oriented prototype for exploring medical imaging, photon treatment-planning workflows, dose visualization and quantitative radiotherapy analysis.
 
-The platform aims to connect a web-based interface with computational tools to perform calculations, optimization and treatment-plan analysis.
+> **Project status:** Under development  
+> **Project type:** Educational / research prototype  
+> **Project ID:** MM-DEVJEET-2026
 
-> **Project status:** Under Development  
-> **Project type:** Research & Educational Prototype
+## Current application modules
 
-## Objectives
+- **CT imaging:** Browser-side DICOM CT folder import, slice navigation, window/level, zoom and patient-space geometry.
+- **RT Structure Sets:** RTSTRUCT parsing, contour overlays, ROI visibility controls and structure inspection.
+- **Multiplanar reconstruction:** Axial, coronal and sagittal CT review, synchronized crosshairs and LPS coordinate readout.
+- **RT Dose visualization:** Browser-side RTDOSE import, geometry checks, dose overlays, isodose contours and dose profiles.
+- **Photon planning configuration:** TG-119 demonstration workflow with configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, IPOPT, sequencing and optional objective overrides.
+- **Treatment analysis:** DVH display, dose statistics, quality indicators where exported, custom Dₓ/Vₓ evaluation, session history, saved presets, run logs and saved-plan comparison.
+- **Research workspace:** Local sessions, planning presets and calculation history stored by the backend.
 
-- Integrate matRad computational capabilities into a web-based platform.
-- Execute computational workflows through GNU Octave.
-- Develop a user-friendly interface for interacting with medical computing tools.
-- Explore dose calculation, treatment-plan optimization and analysis.
-- Present computational results in an accessible format.
+The current calculation engine is configured for photon planning using the Generic machine, IPOPT and physical dose in GNU Octave with matRad. The calculation runner currently uses matRad's TG-119 demonstration dataset.
 
-## Technology Stack
+## Important workflow boundary
 
-| Component | Technology |
+The browser CT/RTSTRUCT imaging workflow and the tested TG-119 matRad photon-planning workflow are currently separate workflows. Loading a CT or RTSTRUCT in the browser does **not** make that dataset the input to the TG-119 calculation. The RTDOSE visualization module is also a separate DICOM inspection workflow; the synthetic aligned RTDOSE sample used during testing is not a clinical plan result.
+
+Do not interpret the current application as a patient-specific, clinically commissioned treatment-planning system.
+
+## Technology stack
+
+| Layer | Technology |
 |---|---|
 | Frontend | HTML, CSS, JavaScript |
-| Backend | Node.js, Express.js |
-| Computational Engine | GNU Octave |
-| Medical Physics Framework | matRad |
+| DICOM parsing in browser | dicom-parser |
+| Backend | Node.js, Express |
+| Computational engine | GNU Octave 8.4.0 |
+| Radiotherapy framework | matRad 3.2.3 (Git submodule) |
 | Optimization | IPOPT |
-| Version Control | Git & GitHub |
+| Version control | Git and GitHub |
 
-## Project Architecture
+## Repository structure
 
 ```text
 MedicalMathProject/
-│
-├── frontend/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-│
 ├── backend/
 │   ├── routes/
 │   │   └── matrad.js
 │   ├── services/
-│   │   └── octave.js
-│   ├── server.js
-│   └── package.json
-│
-├── matRad/              # Git submodule
-│
-├── .gitignore
+│   │   ├── octave.js
+│   │   └── workspace-store.js
+│   ├── workflows/
+│   │   ├── matRad_batch.m
+│   │   └── export_results.m
+│   ├── package.json
+│   └── server.js
+├── docs/
+│   ├── architecture.md
+│   └── MedicalMath_matRad_Feature_Tracker.xlsx
+├── frontend/
+│   ├── index.html
+│   ├── style.css
+│   ├── script.js
+│   ├── matrad-reference.js
+│   ├── dose-import.js
+│   ├── dose-import.css
+│   ├── treatment-analysis.js
+│   ├── treatment-analysis.css
+│   ├── app-shell.css
+│   └── data/
+├── matRad/                  # pinned upstream Git submodule
 ├── .gitmodules
 └── README.md
 ```
 
-## Current Development
+## Requirements
 
-- [x] Initial project structure
-- [x] Basic frontend interface
-- [x] Express backend initialization
-- [x] GNU Octave integration setup
-- [x] matRad integration setup
-- [x] IPOPT optimization setup
-- [ ] Complete frontend-backend integration
-- [ ] Implement computational API workflows
-- [ ] Display computational results
-- [ ] Improve validation and error handling
-- [ ] Testing and documentation
+- Git with submodule support.
+- Node.js LTS and npm.
+- GNU Octave 8.4.0.
+- matRad 3.2.3, retrieved through the configured Git submodule.
+- An Octave environment with the matRad-required dependencies. The DICOM importer requires the Octave Forge DICOM package.
 
-## Installation
+The browser loads dicom-parser from a CDN, so the frontend needs network access to retrieve that library unless it is separately hosted locally.
 
-### 1. Clone the repository
+## Setup on Windows
 
-```bash
+### 1. Clone the project with its matRad submodule
+
+```powershell
 git clone --recurse-submodules https://github.com/devjeetdawn14/MedicalMathProject.git
-cd MedicalMathProject
+Set-Location MedicalMathProject
+```
+
+If the project was cloned without submodules:
+
+```powershell
+git submodule update --init --recursive
 ```
 
 ### 2. Install backend dependencies
 
-```bash
-cd backend
-npm install
+```powershell
+Set-Location .\backend
+npm ci
 ```
 
-### 3. Configure the computational environment
+### 3. Configure GNU Octave
 
-Install and configure GNU Octave and the required matRad dependencies.
+The default Octave executable path in the backend is:
 
-The computational environment must be configured separately on the local machine.
+```text
+C:\Program Files\GNU Octave\Octave-8.4.0\mingw64\bin\octave.exe
+```
+
+If Octave is installed elsewhere, set the environment variable before starting the backend:
+
+```powershell
+$env:OCTAVE_PATH = "C:\Path\To\Octave\bin\octave.exe"
+```
+
+Check that Octave starts from PowerShell and that the required matRad dependencies are installed before running a calculation.
 
 ### 4. Start the backend
 
-```bash
+Open a PowerShell terminal:
+
+```powershell
+Set-Location C:\MedicalMathProject\backend
 node server.js
 ```
 
-### 5. Run the frontend
+The API listens on `http://localhost:5000`.
 
-Open `frontend/index.html` using a local development server.
+### 5. Start the frontend
 
-## Important Notice
+Open a second PowerShell terminal:
 
-Medical Math is currently an educational and research prototype.
+```powershell
+Set-Location C:\MedicalMathProject\frontend
+npx -y http-server -p 8080
+```
 
-It is not a certified medical device and must not be used for clinical diagnosis, treatment decisions or actual patient treatment.
+Open `http://localhost:8080` in your browser.
 
-All computational outputs require independent validation before any clinical interpretation.
+Keep the backend terminal open while using the planning calculation.
 
-## Third-Party Acknowledgements
+## Tracked matRad workflow scripts
 
-This project integrates [matRad](https://github.com/e0404/matRad), an open-source radiotherapy treatment planning research framework.
+matRad excludes its `userdata/` directory from version control. To keep the Medical Math-specific batch and exporter scripts reproducible, their source files are stored in:
 
-matRad remains subject to its own licensing and attribution requirements. Its original source code and licensing terms are maintained by its respective contributors.
+- `backend/workflows/matRad_batch.m`
+- `backend/workflows/export_results.m`
+
+Before each calculation, the backend copies these tracked files into:
+
+`matRad/userdata/scripts/`
+
+The planning configuration is written to the same runtime scripts directory. Numerical and JSON exports are written under `matRad/userdata/scripts/exports/`. These are runtime artifacts and are not source-controlled.
+
+## Main API routes
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/` | Backend health check |
+| GET | `/api/matrad/status` | Supported planning configuration |
+| GET | `/api/matrad/progress` | Current execution stage and elapsed time |
+| POST | `/api/matrad/run` | Execute the configured TG-119 matRad workflow |
+| GET | `/api/matrad/results` | Read the latest exported results |
+| GET / POST | `/api/matrad/workspace/sessions` | List or create research sessions |
+| GET / POST | `/api/matrad/workspace/presets` | List or save planning presets |
+| DELETE | `/api/matrad/workspace/presets/:id` | Delete a planning preset |
+| GET | `/api/matrad/workspace/history` | List calculation history |
+| GET | `/api/matrad/workspace/history/:id/results` | Load a saved result snapshot |
+| GET | `/api/matrad/workspace/history/:id/logs` | Read a saved execution log |
+
+Workspace records are stored locally under `backend/data/workspace/` and are excluded from Git.
+
+## Validation and limitations
+
+- The TG-119 demonstration calculation has been run in the configured local Octave/matRad environment.
+- CT/RTSTRUCT import and visualization have been tested on the imaging datasets documented in the project feature tracker.
+- RTDOSE visualization has been tested with a synthetic aligned RTDOSE sample.
+- These separate tests do not establish an end-to-end patient-specific calculation workflow.
+- Optional custom optimization objective configurations should be independently tested for each enabled combination.
+- Functionality depends on the local Octave installation, matRad version, installed dependencies and supported input data.
+
+Medical Math is **not a certified or clinically validated medical device**. It must not be used for diagnosis, clinical treatment planning, treatment decisions or actual patient treatment. All outputs require independent scientific and dosimetric validation before any clinical interpretation.
+
+## Third-party acknowledgements
+
+Medical Math integrates [matRad](https://github.com/e0404/matRad), an open-source radiotherapy research framework. matRad remains subject to its own license and attribution terms. Its source code and license are maintained by its respective contributors.
 
 ## Developer
 
@@ -125,4 +202,4 @@ matRad remains subject to its own licensing and attribution requirements. Its or
 ---
 
 Copyright © 2026 Devjeet Kumar Dawn.  
-Medical Math — Research & Educational Prototype.
+Medical Math — Educational and Research Prototype.

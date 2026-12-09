@@ -169,6 +169,13 @@ function validatePlan(input) {
         throw new Error("runDAO must be true or false.");
     }
 
+    const runSequencing = body.runSequencing ?? true;
+    const runDAO = body.runDAO ?? false;
+
+    if (runDAO && !runSequencing) {
+        throw new Error("Direct Aperture Optimization requires MLC sequencing to be enabled.");
+    }
+
     const objectives = body.objectives || {};
 
     return {
@@ -197,8 +204,8 @@ function validatePlan(input) {
         ),
         optimizer: "IPOPT",
         quantityOpt: "physicalDose",
-        runSequencing: body.runSequencing ?? true,
-        runDAO: body.runDAO ?? false,
+        runSequencing,
+        runDAO,
         objectives: {
             target: validateObjective(objectives.target, "target"),
             oar: validateObjective(objectives.oar, "oar")

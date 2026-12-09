@@ -1,0 +1,237 @@
+% Medical Math - matRad numerical result exporter
+% Author: Devjeet Kumar Dawn
+% Project ID: MM-DEVJEET-2026
+% Educational and research use only.
+%
+% The original result fields are retained for compatibility.
+% Additional fields distinguish per-fraction from total-course dose.
+
+if ~exist('resultGUI', 'var')
+    error('resultGUI not found. Run matRad_batch.m first.');
+end
+
+if ~exist('pln', 'var')
+    error('Plan configuration not found. Run matRad_batch.m first.');
+end
+
+if ~isfield(resultGUI, 'physicalDose') || ...
+        ~isfield(resultGUI, 'dvh') || ...
+        ~isfield(resultGUI, 'qi')
+    error('Required matRad result fields are missing.');
+end
+
+if ~isfield(pln, 'numOfFractions') || ...
+        ~isnumeric(pln.numOfFractions) || ...
+        ~isscalar(pln.numOfFractions) || ...
+        pln.numOfFractions < 1
+    error('A valid number of treatment fractions is required.');
+end
+
+fractionCount = double(pln.numOfFractions);
+
+% Extract numerical results.
+physicalDose = resultGUI.physicalDose;
+dvh = resultGUI.dvh;
+qi = resultGUI.qi;
+
+if isfield(resultGUI, 'MU')
+    MU = resultGUI.MU;
+else
+    MU = [];
+end
+
+if isfield(resultGUI, 'w')
+    w = resultGUI.w;
+else
+    w = [];
+end
+
+if isfield(resultGUI, 'wSequenced')
+    wSequenced = resultGUI.wSequenced;
+else
+    wSequenced = [];
+end
+
+scriptDir = fileparts(mfilename('fullpath'));
+outputDir = fullfile(scriptDir, 'exports');
+
+if ~exist(outputDir, 'dir')
+    mkdir(outputDir);
+end
+
+matPath = fullfile(outputDir, 'matRad_numeric_results.mat');
+
+save('-mat7-binary', matPath, ...
+    'physicalDose', 'dvh', 'qi', ...
+    'MU', 'w', 'wSequenced');
+
+% -------------------------------------------------------
+% JSON metadata
+% -------------------------------------------------------
+
+exportData = struct();
+
+exportData.project = 'matRad Educational Research';
+
+exportData.plan = struct();
+exportData.plan.name = 'TG-119 demonstration plan';
+exportData.plan.dataset = 'TG-119';
+exportData.plan.numOfFractions = fractionCount;
+
+if isfield(pln, 'radiationMode')
+    exportData.plan.radiationMode = char(pln.radiationMode);
+else
+    exportData.plan.radiationMode = 'unknown';
+end
+
+if isfield(pln, 'propOpt') && isfield(pln.propOpt, 'quantityOpt')
+    exportData.plan.quantity = char(pln.propOpt.quantityOpt);
+else
+    exportData.plan.quantity = 'physicalDose';
+end
+
+if isfield(pln, 'propOpt') && isfield(pln.propOpt, 'optimizer')
+    exportData.plan.optimizer = char(pln.propOpt.optimizer);
+else
+    exportData.plan.optimizer = 'unknown';
+end
+
+exportData.dose = struct();
+exportData.dose.unit = 'Gy';
+exportData.dose.convention = 'per_fraction';
+exportData.dose.fractionCount = fractionCount;
+exportData.dose.totalCourseMultiplier = fractionCount;
+
+exportData.provenance = struct();
+exportData.provenance.dataset = 'TG-119';
+exportData.provenance.datasetType = 'matRad demonstration dataset';
+exportData.provenance.patientSpecific = false;
+exportData.provenance.disclaimer = ...
+    'Educational and research results only. Not for clinical decisions.';
+
+% Dose-valued indicators calculated on the physicalDose cube.
+% -------------------------------------------------------
+% Executed planning configuration metadata
+% -------------------------------------------------------
+
+exportData.plan.machine = char(pln.machine);
+exportData.plan.gantryAngles = double(pln.propStf.gantryAngles);
+exportData.plan.couchAngles = double(pln.propStf.couchAngles);
+exportData.plan.beamletWidthMm = double(pln.propStf.bixelWidth);
+exportData.plan.doseGridResolutionMm = double(pln.propDoseCalc.doseGrid.resolution.x);
+exportData.plan.runSequencing = logical(pln.propSeq.runSequencing);
+exportData.plan.runDAO = logical(pln.propOpt.runDAO);
+
+exportData.plan.objectives = medicalMathConfig.objectives;
+exportData.plan.objectiveDoseConvention = ...
+    'Objective dose parameters are per-fraction Gy.';
+doseMetricNames = {
+    'mean', 'std', 'max', 'min', ...
+    'D_2', 'D_5', 'D_95', 'D_98'
+};
+
+exportData.structures = cell(1, numel(dvh));
+
+for i = 1:numel(dvh)
+
+    entry = struct();
+    entry.name = char(dvh(i).name);
+
+    entry.dvh = struct();
+
+    doseGridPerFraction = double(dvh(i).doseGrid(:)');
+    volumePoints = double(dvh(i).volumePoints(:)');
+
+    if numel(doseGridPerFraction) ~= numel(volumePoints)
+        error('DVH arrays have inconsistent lengths for structure %s.', ...
+            entry.name);
+    end
+
+    entry.dvh.doseGrid = doseGridPerFraction;
+    entry.dvh.doseGridPerFractionGy = doseGridPerFraction;
+    entry.dvh.doseGridTotalCourseGy = ...
+        doseGridPerFraction .* fractionCount;
+    entry.dvh.volumePoints = volumePoints;
+
+    % Retain all original quality indicators.
+    entry.metrics = struct();
+
+    metricNames = fieldnames(qi(i));
+
+    for j = 1:numel(metricNames)
+        fieldName = metricNames{j};
+
+        if strcmp(fieldName, 'name')
+            continue;
+        end
+
+        entry.metrics.(fieldName) = qi(i).(fieldName);
+    end
+
+    % Explicitly labelled dose metrics in Gy.
+    entry.metricsPerFractionGy = struct();
+    entry.metricsTotalCourseGy = struct();
+
+    for j = 1:numel(doseMetricNames)
+        fieldName = doseMetricNames{j};
+
+        if isfield(qi(i), fieldName)
+            metricValue = qi(i).(fieldName);
+
+            if isnumeric(metricValue) && isscalar(metricValue) && ...
+                    isfinite(metricValue)
+
+                entry.metricsPerFractionGy.(fieldName) = ...
+                    double(metricValue);
+
+                entry.metricsTotalCourseGy.(fieldName) = ...
+                    double(metricValue) .* fractionCount;
+            end
+        end
+    end
+
+    % Dimensionless indicators are kept separate from Gy metrics.
+    entry.qualityIndicators = struct();
+
+    dimensionlessNames = {'CI_1_67Gy', 'HI_1_67Gy'};
+
+    for j = 1:numel(dimensionlessNames)
+        fieldName = dimensionlessNames{j};
+
+        if isfield(qi(i), fieldName)
+            value = qi(i).(fieldName);
+
+            if isnumeric(value) && isscalar(value) && isfinite(value)
+                entry.qualityIndicators.(fieldName) = double(value);
+            end
+        end
+    end
+
+    if isfield(entry.qualityIndicators, 'CI_1_67Gy') || ...
+            isfield(entry.qualityIndicators, 'HI_1_67Gy')
+
+        entry.qualityIndicators.referenceDosePerFractionGy = 1.67;
+        entry.qualityIndicators.referenceDoseTotalCourseGy = ...
+            1.67 .* fractionCount;
+    end
+
+    exportData.structures{i} = entry;
+end
+
+jsonText = jsonencode(exportData);
+
+jsonPath = fullfile(outputDir, 'matRad_results.json');
+fid = fopen(jsonPath, 'w');
+
+if fid < 0
+    error('Could not create JSON output file.');
+end
+
+fprintf(fid, '%s', jsonText);
+fclose(fid);
+
+fprintf('\nMedical Math matRad export completed successfully.\n');
+fprintf('Fractions: %g\n', fractionCount);
+fprintf('Structures: %d\n', numel(dvh));
+fprintf('MAT file: %s\n', matPath);
+fprintf('JSON file: %s\n', jsonPath);

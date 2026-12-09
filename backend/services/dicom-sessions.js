@@ -1,0 +1,246 @@
+/*
+ * Medical Math local DICOM upload sessions.
+ * Educational/research use only. Raw DICOM files are removed after a
+ * successful import; the imported matRad dataset remains until deleted.
+ */
+
+const crypto = require("crypto");
+const fs = require("fs/promises");
+const path = require("path");
+const { Transform } = require("stream");
+const { pipeline } = require("stream/promises");
+const { createWriteStream } = require("fs");
+
+const DATA_ROOT = path.resolve(__dirname, "../data/dicom-imports");
+const SESSION_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_FILE_BYTES = 64 * 1024 * 1024;
+const MAX_CT_FILES = 2000;
+
+function assertSessionId(sessionId) {
+    if (typeof sessionId !== "string" || !SESSION_PATTERN.test(sessionId)) {
+        const error = new Error("Invalid DICOM import session identifier.");
+        error.statusCode = 400;
+        throw error;
+    }
+}
+
+function sessionDirectory(sessionId) {
+    assertSessionId(sessionId);
+    return path.join(DATA_ROOT, sessionId);
+}
+
+async function readSession(sessionId) {
+    const directory = sessionDirectory(sessionId);
+    try {
+        const text = await fs.readFile(path.join(directory, "session.json"), "utf8");
+        return { directory, state: JSON.parse(text) };
+    } catch (error) {
+        if (error.code === "ENOENT") {
+            const missing = new Error("DICOM import session was not found.");
+            missing.statusCode = 404;
+            throw missing;
+        }
+        throw error;
+    }
+}
+
+async function writeSession(directory, state) {
+    await fs.writeFile(
+        path.join(directory, "session.json"),
+        JSON.stringify(state, null, 2),
+        "utf8"
+    );
+}
+
+async function createSession() {
+    const id = crypto.randomUUID();
+    const directory = sessionDirectory(id);
+
+    await fs.mkdir(path.join(directory, "input", "ct"), { recursive: true });
+    await fs.mkdir(path.join(directory, "input", "rtstruct"), { recursive: true });
+
+    const state = {
+        id,
+        createdAt: new Date().toISOString(),
+        status: "uploading",
+        files: { ct: [], rtstruct: [] },
+        importedAt: null,
+        summary: null
+    };
+
+    await writeSession(directory, state);
+    return { id, createdAt: state.createdAt };
+}
+
+async function storeDicomFile(sessionId, kind, index, request) {
+    if (!["ct", "rtstruct"].includes(kind)) {
+        const error = new Error("File type must be ct or rtstruct.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (!Number.isInteger(index) || index < 0 ||
+        (kind === "ct" && index >= MAX_CT_FILES) ||
+        (kind === "rtstruct" && index !== 0)) {
+        const error = new Error("Invalid DICOM file index.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const { directory, state } = await readSession(sessionId);
+    if (state.status !== "uploading") {
+        const error = new Error("This DICOM session is no longer accepting uploads.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const existing = state.files[kind];
+    if (kind === "rtstruct" && existing.length >= 1) {
+        const error = new Error("Only one RTSTRUCT file is accepted per session.");
+        error.statusCode = 409;
+        throw error;
+    }
+    if (existing.some(file => file.index === index)) {
+        const error = new Error("This DICOM file index has already been uploaded.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const contentType = String(request.headers["content-type"] || "").toLowerCase();
+    if (!["application/dicom", "application/octet-stream"].includes(contentType)) {
+        const error = new Error("Upload must use application/dicom or application/octet-stream.");
+        error.statusCode = 415;
+        throw error;
+    }
+
+    const declaredLength = Number(request.headers["content-length"] || 0);
+    if (declaredLength > MAX_FILE_BYTES) {
+        const error = new Error("A DICOM file exceeds the 64 MiB upload limit.");
+        error.statusCode = 413;
+        throw error;
+    }
+
+    const subdirectory = kind === "ct" ? "ct" : "rtstruct";
+    const filename = kind === "ct"
+        ? "CT_" + String(index + 1).padStart(6, "0") + ".dcm"
+        : "RTSTRUCT_000001.dcm";
+    const destination = path.join(directory, "input", subdirectory, filename);
+
+    let bytesReceived = 0;
+    const limiter = new Transform({
+        transform(chunk, encoding, callback) {
+            bytesReceived += chunk.length;
+            if (bytesReceived > MAX_FILE_BYTES) {
+                const error = new Error("A DICOM file exceeds the 64 MiB upload limit.");
+                error.statusCode = 413;
+                callback(error);
+                return;
+            }
+            callback(null, chunk);
+        }
+    });
+
+    try {
+        await pipeline(
+            request,
+            limiter,
+            createWriteStream(destination, { flags: "wx" })
+        );
+        if (bytesReceived === 0) {
+            throw new Error("The uploaded DICOM file is empty.");
+        }
+    } catch (error) {
+        await fs.rm(destination, { force: true }).catch(() => {});
+        throw error;
+    }
+
+    state.files[kind].push({
+        index,
+        filename,
+        bytes: bytesReceived
+    });
+    state.files[kind].sort((a, b) => a.index - b.index);
+    await writeSession(directory, state);
+
+    return {
+        kind,
+        index,
+        bytes: bytesReceived,
+        uploadedFiles: state.files[kind].length
+    };
+}
+
+async function importSession(sessionId, runPatientDicomImport) {
+    const { directory, state } = await readSession(sessionId);
+
+    if (state.status === "imported" && state.summary) {
+        return state.summary;
+    }
+
+    if (state.status !== "uploading") {
+        const error = new Error("This DICOM session cannot be imported in its current state.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (state.files.ct.length < 2) {
+        const error = new Error("Upload at least two CT slices before importing.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (state.files.rtstruct.length !== 1) {
+        const error = new Error("Upload exactly one RTSTRUCT file before importing.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    state.status = "importing";
+    await writeSession(directory, state);
+
+    try {
+        const result = await runPatientDicomImport(directory);
+        const summary = result.summary;
+
+        state.status = "imported";
+        state.importedAt = new Date().toISOString();
+        state.summary = summary;
+        await writeSession(directory, state);
+
+        // Raw DICOM contains identifying header data. Remove it after success;
+        // keep only the imported CT/structure MAT data and non-identifying summary.
+        await fs.rm(path.join(directory, "input"), {
+            recursive: true,
+            force: true
+        });
+
+        return summary;
+    } catch (error) {
+        state.status = "uploading";
+        await writeSession(directory, state);
+        throw error;
+    }
+}
+
+async function getSessionSummary(sessionId) {
+    const { state } = await readSession(sessionId);
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("This DICOM session has not been imported successfully.");
+        error.statusCode = 409;
+        throw error;
+    }
+    return state.summary;
+}
+
+async function deleteSession(sessionId) {
+    const directory = sessionDirectory(sessionId);
+    await fs.rm(directory, { recursive: true, force: true });
+}
+
+module.exports = {
+    createSession,
+    storeDicomFile,
+    importSession,
+    getSessionSummary,
+    deleteSession
+};

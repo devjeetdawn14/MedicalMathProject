@@ -184,6 +184,7 @@
             const objective = createSelect([
                 {value:"none",label:"No objective"},
                 {value:"squaredDeviation",label:"Squared deviation (target)"},
+                {value:"squaredUnderdosing",label:"Squared underdosing (target)"},
                 {value:"squaredOverdosing",label:"Squared overdosing"},
                 {value:"meanDose",label:"Mean dose"},
                 {value:"eud",label:"EUD"}
@@ -283,22 +284,30 @@
         const constraint = row.querySelector('[data-field="constraintType"]');
         const constraintDose = row.querySelector('[data-field="constraintDoseGyPerFraction"]');
 
-        const squaredDeviationOption = [...objective.options].find(
-            option => option.value === "squaredDeviation"
-        );
+        const targetObjectiveValues = ["squaredDeviation", "squaredUnderdosing"];
+        const oarObjectiveValues = ["none", "squaredOverdosing", "meanDose", "eud"];
+
+        [...objective.options].forEach(option => {
+            option.disabled = role === "TARGET"
+                ? !targetObjectiveValues.includes(option.value)
+                : role === "OAR"
+                    ? !oarObjectiveValues.includes(option.value)
+                    : option.value !== "none";
+        });
 
         if (role === "TARGET") {
-            objective.value = "squaredDeviation";
-            objective.disabled = true;
-            if (squaredDeviationOption) squaredDeviationOption.disabled = false;
+            objective.disabled = false;
+            if (!targetObjectiveValues.includes(objective.value)) {
+                objective.value = "squaredDeviation";
+            }
         } else if (role === "ANATOMY") {
             objective.value = "none";
             objective.disabled = true;
-            if (squaredDeviationOption) squaredDeviationOption.disabled = true;
         } else {
             objective.disabled = false;
-            if (squaredDeviationOption) squaredDeviationOption.disabled = true;
-            if (objective.value === "squaredDeviation") objective.value = "squaredOverdosing";
+            if (!oarObjectiveValues.includes(objective.value)) {
+                objective.value = "none";
+            }
         }
 
         const requiresDose = objective.value !== "none";

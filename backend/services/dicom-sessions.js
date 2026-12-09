@@ -306,6 +306,12 @@ function boundedNumber(value, label, minimum, maximum) {
 
 async function saveStructureProfile(sessionId, submitted) {
     const { directory, state } = await readSession(sessionId);
+
+    if (!submitted || submitted.confirmedReview !== true) {
+        const error = new Error("Confirm that you have reviewed the imported CT/RTSTRUCT masks and structure-role assignments.");
+        error.statusCode = 400;
+        throw error;
+    }
     if (state.status !== "imported" || !state.summary) {
         const error = new Error("Import the CT and RTSTRUCT before assigning structure roles.");
         error.statusCode = 409;
@@ -433,6 +439,7 @@ async function saveStructureProfile(sessionId, submitted) {
     state.structureProfile = {
         structures: normalized,
         savedAt: new Date().toISOString(),
+        reviewedAt: new Date().toISOString(),
         targetCount,
         oarCount
     };

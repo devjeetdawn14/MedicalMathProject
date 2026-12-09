@@ -16,6 +16,7 @@ const SESSION_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const MAX_CT_FILES = 2000;
 const MAX_SESSION_BYTES = 1024 * 1024 * 1024;
+const activeImports = new Set();
 
 function assertSessionId(sessionId) {
     if (typeof sessionId !== "string" || !SESSION_PATTERN.test(sessionId)) {
@@ -194,6 +195,12 @@ async function importSession(sessionId, runPatientDicomImport) {
         return state.summary;
     }
 
+    // Recover a session left in "importing" after the backend process restarted.
+    if (state.status === "importing" && !activeImports.has(sessionId)) {
+        state.status = "uploading";
+        await writeSession(directory, state);
+    }
+
     if (state.status !== "uploading") {
         const error = new Error("This DICOM session cannot be imported in its current state.");
         error.statusCode = 409;
@@ -221,6 +228,7 @@ async function importSession(sessionId, runPatientDicomImport) {
 
     state.status = "importing";
     await writeSession(directory, state);
+    activeImports.add(sessionId);
 
     try {
         const result = await runPatientDicomImport(directory);
@@ -243,6 +251,8 @@ async function importSession(sessionId, runPatientDicomImport) {
         state.status = "uploading";
         await writeSession(directory, state);
         throw error;
+    } finally {
+        activeImports.delete(sessionId);
     }
 }
 
@@ -257,8 +267,8 @@ async function getSessionSummary(sessionId) {
 }
 
 async function deleteSession(sessionId) {
-    const { directory, state } = await readSession(sessionId);
-    if (state.status === "importing") {
+    const { directory } = await readSession(sessionId);
+    if (activeImports.has(sessionId)) {
         const error = new Error("Cannot delete a DICOM session while matRad is importing it.");
         error.statusCode = 409;
         throw error;

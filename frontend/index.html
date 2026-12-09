@@ -418,6 +418,58 @@
                             the saved CT and structures remain locally until deleted. Review ROI names for identifying text.
                         </p>
                         <pre id="matRadDicomSummary" hidden></pre>
+
+                        <section id="patientStructureProfile" class="patient-plan-panel" hidden>
+                            <div class="patient-plan-heading">
+                                <span class="section-kicker">PATIENT-CASE SETUP</span>
+                                <h3>Structure roles and tissue parameters</h3>
+                                <p>Assign roles explicitly. matRad's initial name-based classification is not accepted as user approval.</p>
+                            </div>
+                            <div id="patientStructureRoleTable"></div>
+                            <p class="patient-plan-warning" id="patientStructureWarning">
+                                A valid target contour (e.g. GTV, CTV or PTV) is required. Do not assign a normal organ as a target.
+                            </p>
+                            <div class="patient-plan-actions">
+                                <button id="savePatientStructureProfile" type="button" disabled>
+                                    Save structure roles
+                                </button>
+                            </div>
+                            <div class="patient-plan-divider"></div>
+                            <div class="patient-plan-heading">
+                                <h3>Photon research plan configuration</h3>
+                                <p>Enter the parameters approved for your research case. Dose inputs are in Gy per fraction. No clinical defaults or prescriptions are supplied.</p>
+                            </div>
+                            <div class="patient-plan-config-grid">
+                                <label>Fractions
+                                    <input id="patientPlanFractions" type="number" min="1" max="100" step="1" value="30">
+                                </label>
+                                <label>Beamlet width (mm)
+                                    <input id="patientPlanBeamlet" type="number" min="1" max="20" step="0.5" value="5">
+                                </label>
+                                <label>Dose-grid resolution (mm)
+                                    <input id="patientPlanGrid" type="number" min="1" max="20" step="0.5" value="5">
+                                </label>
+                                <label>Gantry angles (degrees)
+                                    <input id="patientPlanGantry" type="text" value="0, 72, 144, 216, 288">
+                                </label>
+                                <label>Couch angles (degrees)
+                                    <input id="patientPlanCouch" type="text" value="0, 0, 0, 0, 0">
+                                </label>
+                                <label class="patient-plan-checkbox">
+                                    <input id="patientPlanSequencing" type="checkbox" checked>
+                                    <span>Run MLC sequencing</span>
+                                </label>
+                            </div>
+                            <div class="patient-plan-actions">
+                                <button id="runPatientPlan" type="button" disabled>
+                                    Run patient photon research plan
+                                </button>
+                            </div>
+                            <p class="patient-plan-warning">
+                                Research software only. Patient-case planning is not clinically validated and must not be used for treatment decisions or dose delivery.
+                            </p>
+                            <pre id="patientPlanResult" hidden></pre>
+                        </section>
                     </div>
 
                     <div class="ct-viewer" id="viewer">
@@ -1472,6 +1524,7 @@
     <script src="matrad-reference.js"></script>
     <script src="treatment-analysis.js?v=2"></script>
     <script src="dose-import.js?v=1"></script>
+    <script src="patient-planning.js?v=1"></script>
 
 </body>
 </html>

@@ -13,6 +13,7 @@ const express = require("express");
 const cors = require("cors");
 
 const matradRoutes = require("./routes/matrad");
+const dicomRoutes = require("./routes/dicom");
 
 const app = express();
 const PORT = 5000;
@@ -29,6 +30,7 @@ app.get("/", (req, res) => {
 
 // Register matRad API routes
 app.use("/api/matrad", matradRoutes);
+app.use("/api/matrad/dicom", dicomRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);

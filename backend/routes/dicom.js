@@ -6,6 +6,23 @@
 const express = require("express");
 const router = express.Router();
 
+// This development endpoint is intended for the local Medical Math UI only.
+const ALLOWED_UI_ORIGINS = new Set([
+    "http://localhost:8080",
+    "http://127.0.0.1:8080"
+]);
+
+router.use((req, res, next) => {
+    const origin = req.get("Origin");
+    if (!origin || ALLOWED_UI_ORIGINS.has(origin)) {
+        return next();
+    }
+    return res.status(403).json({
+        status: "error",
+        message: "The local DICOM import API only accepts requests from the Medical Math workstation UI."
+    });
+});
+
 const {
     createSession,
     storeDicomFile,

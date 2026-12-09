@@ -122,3 +122,19 @@
     overflow-wrap: anywhere;
     font-size: 0.74rem;
 }
+
+
+.patient-plan-review-confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 12px 0;
+    color: #475569;
+    font-size: 0.76rem;
+    line-height: 1.5;
+}
+
+.patient-plan-review-confirm input {
+    flex: 0 0 auto;
+    margin-top: 3px;
+}

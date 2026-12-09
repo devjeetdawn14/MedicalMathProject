@@ -29,3 +29,4 @@ jobs:
           node --check backend/services/dicom-sessions.js
           node --check backend/services/octave.js
           node --check frontend/script.js
+          node --check frontend/patient-planning.js

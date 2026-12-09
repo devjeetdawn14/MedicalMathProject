@@ -122,7 +122,7 @@ function runOctaveProcess(config = {}) {
 
         function parseProgressLine(line) {
             const match = line.trim().match(
-                /^MEDICALMATH_STAGE\\|([a-z0-9_-]+)\\|(.+)$/i
+                /^MEDICALMATH_STAGE\|([a-z0-9_-]+)\|(.+)$/i
             );
 
             if (match) {
@@ -133,7 +133,7 @@ function runOctaveProcess(config = {}) {
         function consumeProgress(data) {
             progressBuffer += data;
 
-            const lines = progressBuffer.split(/\\r?\\n/);
+            const lines = progressBuffer.split(/\r?\n/);
             progressBuffer = lines.pop() || "";
 
             lines.forEach(parseProgressLine);
@@ -182,7 +182,7 @@ function runOctaveProcess(config = {}) {
                     "utf8"
                 );
 
-                const matRadPath = MATRAD_ROOT.replace(/\\\\/g, "/");
+                const matRadPath = MATRAD_ROOT.replace(/\\/g, "/");
 
                 const octaveCode = [
                     `cd('${matRadPath}')`,
@@ -238,7 +238,7 @@ function runOctaveProcess(config = {}) {
                     if (code !== 0) {
                         return finish(
                             new Error(
-                                `Octave exited with code ${code}.\\n${stderr}\\n${stdout}`
+                                `Octave exited with code ${code}.\n${stderr}\n${stdout}`
                             )
                         );
                     }

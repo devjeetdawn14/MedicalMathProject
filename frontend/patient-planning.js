@@ -216,14 +216,21 @@
         const penalty = row.querySelector('[data-field="penalty"]');
         const exponent = row.querySelector('[data-field="eudExponent"]');
 
+        const squaredDeviationOption = [...objective.options].find(
+            option => option.value === "squaredDeviation"
+        );
+
         if (role === "TARGET") {
             objective.value = "squaredDeviation";
             objective.disabled = true;
+            if (squaredDeviationOption) squaredDeviationOption.disabled = false;
         } else if (role === "ANATOMY") {
             objective.value = "none";
             objective.disabled = true;
+            if (squaredDeviationOption) squaredDeviationOption.disabled = true;
         } else {
             objective.disabled = false;
+            if (squaredDeviationOption) squaredDeviationOption.disabled = true;
             if (objective.value === "squaredDeviation") objective.value = "squaredOverdosing";
         }
 

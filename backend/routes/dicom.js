@@ -28,10 +28,16 @@ const {
     storeDicomFile,
     importSession,
     getSessionSummary,
+    getSessionDetails,
+    saveStructureProfile,
+    runPatientPlan,
     deleteSession
 } = require("../services/dicom-sessions");
 
-const { runPatientDicomImport } = require("../services/octave");
+const {
+    runPatientDicomImport,
+    runPatientDicomPlan
+} = require("../services/octave");
 
 function sendError(res, error) {
     const statusCode = Number.isInteger(error.statusCode)
@@ -105,10 +111,97 @@ router.post("/sessions/:id/import", async (req, res) => {
 
 router.get("/sessions/:id", async (req, res) => {
     try {
-        const summary = await getSessionSummary(req.params.id);
+        const details = await getSessionDetails(req.params.id);
         res.json({
             status: "success",
-            summary
+            ...details
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.put("/sessions/:id/structure-profile", async (req, res) => {
+    try {
+        const structureProfile = await saveStructureProfile(
+            req.params.id,
+            req.body
+        );
+        res.json({
+            status: "success",
+            message: "Structure roles and tissue parameters saved.",
+            structureProfile
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+function numberInRange(value, label, minimum, maximum, integer = false) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < minimum || number > maximum ||
+        (integer && !Number.isInteger(number))) {
+        const error = new Error(label + " must be " +
+            (integer ? "an integer" : "a number") +
+            " between " + minimum + " and " + maximum + ".");
+        error.statusCode = 400;
+        throw error;
+    }
+    return number;
+}
+
+function angleList(value, label) {
+    if (!Array.isArray(value) || value.length < 1 || value.length > 12) {
+        const error = new Error(label + " must contain between 1 and 12 angles.");
+        error.statusCode = 400;
+        throw error;
+    }
+    const values = value.map((entry, index) =>
+        numberInRange(entry, label + "[" + (index + 1) + "]", -360, 360)
+    );
+    return values;
+}
+
+router.post("/sessions/:id/plan", async (req, res) => {
+    try {
+        const body = req.body && typeof req.body === "object" ? req.body : {};
+        const gantryAngles = angleList(body.gantryAngles, "Gantry angles");
+        const couchAngles = angleList(body.couchAngles, "Couch angles");
+
+        if (gantryAngles.length !== couchAngles.length) {
+            const error = new Error("Gantry and couch angle arrays must have the same number of entries.");
+            error.statusCode = 400;
+            throw error;
+        }
+        if (new Set(gantryAngles).size !== gantryAngles.length) {
+            const error = new Error("Gantry angles cannot contain duplicates.");
+            error.statusCode = 400;
+            throw error;
+        }
+        if (body.runSequencing !== undefined && typeof body.runSequencing !== "boolean") {
+            const error = new Error("runSequencing must be true or false.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const config = {
+            numOfFractions: numberInRange(body.numOfFractions, "Number of fractions", 1, 100, true),
+            gantryAngles,
+            couchAngles,
+            beamletWidthMm: numberInRange(body.beamletWidthMm, "Beamlet width", 1, 20),
+            doseGridResolutionMm: numberInRange(body.doseGridResolutionMm, "Dose-grid resolution", 1, 20),
+            runSequencing: body.runSequencing !== false
+        };
+
+        const result = await runPatientPlan(
+            req.params.id,
+            config,
+            runPatientDicomPlan
+        );
+
+        res.json({
+            ...result,
+            message: "Imported CT/RTSTRUCT patient-case photon research planning completed."
         });
     } catch (error) {
         sendError(res, error);

@@ -310,6 +310,7 @@ async function saveStructureProfile(sessionId, submitted) {
     const normalized = [];
     let targetCount = 0;
     let oarCount = 0;
+    let activeOarObjectiveCount = 0;
 
     for (const entry of source) {
         const name = String(entry && entry.name || "").trim();
@@ -363,7 +364,10 @@ async function saveStructureProfile(sessionId, submitted) {
         }
 
         if (role === "TARGET") targetCount += 1;
-        if (role === "OAR") oarCount += 1;
+        if (role === "OAR") {
+            oarCount += 1;
+            if (objectiveType !== "none") activeOarObjectiveCount += 1;
+        }
 
         normalized.push({
             name,
@@ -384,6 +388,23 @@ async function saveStructureProfile(sessionId, submitted) {
     }
     if (oarCount < 1) {
         const error = new Error("At least one structure must be classified as OAR.");
+        error.statusCode = 400;
+        throw error;
+    }
+    if (activeOarObjectiveCount < 1) {
+        const error = new Error("Add at least one explicit OAR dose objective before saving the planning profile.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const namedTargetCount = normalized.filter(item =>
+        item.role === "TARGET" &&
+        /(^|[^a-z])(ptv|ctv|gtv|target|tumou?r|boost)([^a-z]|$)/i.test(item.name)
+    ).length;
+    if (namedTargetCount < 1) {
+        const error = new Error(
+            "No selected TARGET ROI name identifies a GTV, CTV, PTV, target, tumour or boost. This dataset has no identified target contour. Do not use normal anatomy as a substitute."
+        );
         error.statusCode = 400;
         throw error;
     }

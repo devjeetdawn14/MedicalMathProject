@@ -424,7 +424,7 @@
                             <div class="patient-plan-heading">
                                 <span class="section-kicker">PATIENT-CASE SETUP</span>
                                 <h3>Structure roles and tissue parameters</h3>
-                                <p>Assign roles explicitly. matRad's initial name-based classification is not accepted as user approval.</p>
+                                <p>Assign roles explicitly. matRad's initial name-based classification is not accepted as user approval. Alpha/beta values are importer placeholders until verified against a research protocol; this physical-dose workflow does not use them to calculate biological effect.</p>
                             </div>
                             <div id="patientStructureRoleTable"></div>
                             <p class="patient-plan-warning" id="patientStructureWarning">
@@ -442,19 +442,19 @@
                             </div>
                             <div class="patient-plan-config-grid">
                                 <label>Fractions
-                                    <input id="patientPlanFractions" type="number" min="1" max="100" step="1" value="30">
+                                    <input id="patientPlanFractions" type="number" min="1" max="100" step="1" placeholder="Enter protocol value">
                                 </label>
                                 <label>Beamlet width (mm)
-                                    <input id="patientPlanBeamlet" type="number" min="1" max="20" step="0.5" value="5">
+                                    <input id="patientPlanBeamlet" type="number" min="1" max="20" step="0.5" placeholder="Enter beamlet width">
                                 </label>
                                 <label>Dose-grid resolution (mm)
-                                    <input id="patientPlanGrid" type="number" min="1" max="20" step="0.5" value="5">
+                                    <input id="patientPlanGrid" type="number" min="1" max="20" step="0.5" placeholder="Enter dose grid">
                                 </label>
                                 <label>Gantry angles (degrees)
-                                    <input id="patientPlanGantry" type="text" value="0, 72, 144, 216, 288">
+                                    <input id="patientPlanGantry" type="text" placeholder="e.g. 0, 90, 180, 270" value="">
                                 </label>
                                 <label>Couch angles (degrees)
-                                    <input id="patientPlanCouch" type="text" value="0, 0, 0, 0, 0">
+                                    <input id="patientPlanCouch" type="text" placeholder="Enter one couch angle per gantry angle" value="">
                                 </label>
                                 <label>Maximum IPOPT iterations
                                     <input id="patientPlanMaxIterations" type="number" min="1" max="5000" step="1" value="500">

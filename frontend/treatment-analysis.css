@@ -1584,3 +1584,19 @@
         grid-template-columns: 1fr;
     }
 }
+
+
+.ta-dose-metric-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--muted-text, #66747e);
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+.ta-dose-metric-control select {
+    max-width: 160px;
+}
+#taBiologicalDoseNote {
+    margin: 0.35rem 0 0.75rem;
+}

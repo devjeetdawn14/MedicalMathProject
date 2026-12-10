@@ -128,6 +128,9 @@
     }
 
     function getDoseNormalization() {
+        if (elements.previewSource?.value !== "physical") {
+            return { valid: true, enabled: false, factor: 1 };
+        }
         if (!elements.normalizationEnabled?.checked) {
             return { valid: true, enabled: false, factor: 1 };
         }
@@ -135,20 +138,10 @@
         const targetName = String(elements.normalizationTarget?.value || "");
         const referenceDose = Number(elements.normalizationReference?.value);
         if (!targetName) {
-            return {
-                valid: false,
-                enabled: true,
-                factor: 1,
-                message: "Select a Target structure before applying display normalization."
-            };
+            return { valid: false, enabled: true, factor: 1, message: "Select a Target structure before applying display normalization." };
         }
         if (!Number.isFinite(referenceDose) || referenceDose <= 0) {
-            return {
-                valid: false,
-                enabled: true,
-                factor: 1,
-                message: "Enter a positive reference D95 in total-course Gy."
-            };
+            return { valid: false, enabled: true, factor: 1, message: "Enter a positive reference D95 in total-course Gy." };
         }
 
         const target = (currentResults?.structures || []).find(
@@ -156,32 +149,14 @@
         );
         const observedD95 = Number(target?.metricsTotalCourseGy?.D_95);
         if (!Number.isFinite(observedD95) || observedD95 <= 0) {
-            return {
-                valid: false,
-                enabled: true,
-                factor: 1,
-                message: "The selected Target has no positive, finite exported total-course D95."
-            };
+            return { valid: false, enabled: true, factor: 1, message: "The selected Target has no positive, finite exported total-course D95." };
         }
 
         const factor = referenceDose / observedD95;
         if (!Number.isFinite(factor) || factor <= 0) {
-            return {
-                valid: false,
-                enabled: true,
-                factor: 1,
-                message: "The requested normalization factor is not finite and positive."
-            };
+            return { valid: false, enabled: true, factor: 1, message: "The requested normalization factor is not finite and positive." };
         }
-
-        return {
-            valid: true,
-            enabled: true,
-            factor,
-            targetName,
-            observedD95,
-            referenceDose
-        };
+        return { valid: true, enabled: true, factor, targetName, observedD95, referenceDose };
     }
 
     function updateDoseNormalizationStatus() {
@@ -300,58 +275,38 @@
         if (!currentPreview || !volume) return;
         const normalization = getDoseNormalization();
         const normalizationFactor = normalization.valid ? normalization.factor : 1;
-        const multiplier = selectedDoseScale() * normalizationFactor;
+        const doseQuantity = currentPreview.isDoseQuantity !== false;
+        const multiplier = (doseQuantity ? selectedDoseScale() : 1) * normalizationFactor;
         const maximum = maximumPerFraction * multiplier;
         updateDoseNormalizationStatus();
-        const unitSuffix = elements.scale?.value === "per_fraction"
-            ? "Gy/fx"
-            : "Gy course";
 
-        drawHeatmap(
-            elements.axialCanvas,
-            xCount,
-            yCount,
-            (x, y) => doseValue(y, x, zIndex) * multiplier,
-            xIndex,
-            yIndex,
-            maximum
-        );
+        const unitSuffix = doseQuantity
+            ? (elements.scale?.value === "per_fraction"
+                ? currentPreview.unit + " / fraction"
+                : currentPreview.unit + " total course")
+            : currentPreview.unit;
 
-        drawHeatmap(
-            elements.coronalCanvas,
-            xCount,
-            zCount,
-            (x, z) => doseValue(yIndex, x, z) * multiplier,
-            xIndex,
-            zIndex,
-            maximum
-        );
+        drawHeatmap(elements.axialCanvas, xCount, yCount,
+            (x, y) => doseValue(y, x, zIndex) * multiplier, xIndex, yIndex, maximum);
+        drawHeatmap(elements.coronalCanvas, xCount, zCount,
+            (x, z) => doseValue(yIndex, x, z) * multiplier, xIndex, zIndex, maximum);
+        drawHeatmap(elements.sagittalCanvas, yCount, zCount,
+            (y, z) => doseValue(y, xIndex, z) * multiplier, yIndex, zIndex, maximum);
 
-        drawHeatmap(
-            elements.sagittalCanvas,
-            yCount,
-            zCount,
-            (y, z) => doseValue(y, xIndex, z) * multiplier,
-            yIndex,
-            zIndex,
-            maximum
-        );
+        elements.axialPosition.textContent = "Z " + formatNumber(axisValue("zMm", zIndex), 2) + " mm";
+        elements.coronalPosition.textContent = "Y " + formatNumber(axisValue("yMm", yIndex), 2) + " mm";
+        elements.sagittalPosition.textContent = "X " + formatNumber(axisValue("xMm", xIndex), 2) + " mm";
+        elements.maximum.textContent = formatNumber(maximum, 3) + " " + unitSuffix;
 
-        elements.axialPosition.textContent =
-            "Z " + formatNumber(axisValue("zMm", zIndex), 2) + " mm";
-        elements.coronalPosition.textContent =
-            "Y " + formatNumber(axisValue("yMm", yIndex), 2) + " mm";
-        elements.sagittalPosition.textContent =
-            "X " + formatNumber(axisValue("xMm", xIndex), 2) + " mm";
-
-        elements.maximum.textContent = formatNumber(maximum, 2) + " " + unitSuffix;
-        const sourceLabel = elements.previewSource?.value === "four_d"
+        const selectedSource = elements.previewSource?.value || "physical";
+        const sourceLabel = selectedSource === "four_d"
             ? " · synthetic 4D accumulated dose"
-            : " · optimized static dose";
+            : selectedSource.startsWith("biological:")
+                ? " · matRad biological quantity: " + (currentPreview.label || selectedSource.split(":")[1])
+                : " · optimized static physical dose";
         elements.gridInfo.textContent =
-            "Dose grid " + (currentPreview.gridDimensionsXYZ || []).join(" × ") +
-            " · preview " + xCount + " × " + yCount + " × " + zCount +
-            sourceLabel;
+            "Grid " + (currentPreview.gridDimensionsXYZ || []).join(" × ") +
+            " · preview " + xCount + " × " + yCount + " × " + zCount + sourceLabel;
     }
 
     function drawHeatmap(canvas, width, height, sample, crosshairX, crosshairY, maxDose) {
@@ -394,73 +349,101 @@
 
     function syncPreviewSource(results) {
         const select = elements.previewSource;
-        const option = select
-            ? Array.from(select.options).find(item => item.value === "four_d")
-            : null;
-        const available = results?.dosePreviewFourD?.available === true;
-        if (option) {
+        if (!select) return;
+
+        const fourDOption = Array.from(select.options).find(item => item.value === "four_d");
+        const fourDAvailable = results?.dosePreviewFourD?.available === true;
+        if (fourDOption) {
+            fourDOption.disabled = !fourDAvailable;
+            fourDOption.hidden = !fourDAvailable;
+        }
+
+        const previews = results?.dosePreviewBiological || {};
+        Array.from(select.options).filter(item => item.value.startsWith("biological:")).forEach(option => {
+            const key = option.value.slice("biological:".length);
+            const available = previews[key]?.available === true;
             option.disabled = !available;
             option.hidden = !available;
+        });
+
+        const selected = Array.from(select.options).find(item => item.value === select.value);
+        if (!selected || selected.disabled || selected.hidden) select.value = "physical";
+
+        if (elements.normalizationEnabled) {
+            elements.normalizationEnabled.disabled = select.value !== "physical";
+            if (select.value !== "physical") elements.normalizationEnabled.checked = false;
         }
-        if (!available && select?.value === "four_d") select.value = "physical";
+        if (elements.normalizationTarget) {
+            elements.normalizationTarget.disabled = select.value !== "physical" ||
+                !elements.normalizationEnabled?.checked;
+        }
+        if (elements.normalizationReference) {
+            elements.normalizationReference.disabled = select.value !== "physical" ||
+                !elements.normalizationEnabled?.checked;
+        }
 
         const info = $("planDoseFourDInfo");
         if (!info) return;
         const metadata = results?.fourD || {};
-        if (metadata.completed === true && available) {
+        if (select.value.startsWith("biological:")) {
+            const key = select.value.slice("biological:".length);
+            const preview = previews[key];
+            info.textContent = "Biological visualization: " +
+                (preview?.label || key) + " · " + (preview?.unit || "model units") +
+                ". Model: " + (results?.biologicalAnalysis?.model || "matRad") +
+                ". Research output only; inspect model and base-data provenance.";
+        } else if (select.value === "four_d" && metadata.completed === true) {
             const amplitude = Array.isArray(metadata.amplitudeMmXYZ)
                 ? metadata.amplitudeMmXYZ.map(value => Number(value).toFixed(1)).join(", ")
                 : "not recorded";
-            info.textContent =
-                "Synthetic 4D research result: " + Number(metadata.phaseCount || 0) +
-                " phases · period " + Number(metadata.motionPeriodSeconds || 0).toFixed(2) +
+            info.textContent = "Synthetic 4D research result: " +
+                Number(metadata.phaseCount || 0) + " phases · period " +
+                Number(metadata.motionPeriodSeconds || 0).toFixed(2) +
                 " s · amplitude X/Y/Z " + amplitude + " mm. " +
                 (metadata.optimizationModel || "") + " " +
-                (metadata.accumulationDomain || "") + " " +
-                (metadata.note || "");
-        } else if (metadata.available === true && metadata.completed !== true) {
-            info.textContent = "Synthetic 4D calculation was requested but did not complete. Check the run log.";
+                (metadata.accumulationDomain || "") + " " + (metadata.note || "");
         } else {
-            info.textContent =
-                "No completed synthetic 4D dose accumulation is available in this result. Standard static physical dose remains separate.";
+            info.textContent = "Static calculated physical-dose preview.";
         }
     }
 
     function configurePreview(results) {
-        const preview = elements.previewSource?.value === "four_d"
-            ? results?.dosePreviewFourD
-            : results?.dosePreview;
+        const selectedSource = elements.previewSource?.value || "physical";
+        let preview = results?.dosePreview;
+        if (selectedSource === "four_d") {
+            preview = results?.dosePreviewFourD;
+        } else if (selectedSource.startsWith("biological:")) {
+            const key = selectedSource.slice("biological:".length);
+            preview = results?.dosePreviewBiological?.[key];
+        }
+
         if (!preview || preview.available !== true ||
             !Array.isArray(preview.physicalDoseGyPerFraction) ||
             !Array.isArray(preview.sampledDimensionsXYZ) ||
             preview.sampledDimensionsXYZ.length !== 3) {
-            const reason = preview?.reason ||
-                "This result does not contain a dose-grid preview. Run a new calculation with the updated exporter.";
-            showEmpty(reason);
+            showEmpty(preview?.reason ||
+                "This result does not contain the selected volume preview. Run a new calculation with the updated exporter.");
             return false;
         }
 
         const dimensions = preview.sampledDimensionsXYZ.map(Number);
         const [nextX, nextY, nextZ] = dimensions;
         const candidateVolume = preview.physicalDoseGyPerFraction;
-
         if (!Number.isInteger(nextX) || !Number.isInteger(nextY) ||
             !Number.isInteger(nextZ) || nextX < 2 || nextY < 2 || nextZ < 2 ||
             candidateVolume.length !== nextY) {
-            showEmpty("The exported dose-grid preview has an unexpected shape and cannot be displayed.");
+            showEmpty("The exported volume preview has an unexpected shape and cannot be displayed.");
             return false;
         }
 
         for (let y = 0; y < nextY; y++) {
-            if (!Array.isArray(candidateVolume[y]) ||
-                candidateVolume[y].length !== nextX) {
-                showEmpty("The exported dose-grid preview is incomplete.");
+            if (!Array.isArray(candidateVolume[y]) || candidateVolume[y].length !== nextX) {
+                showEmpty("The exported volume preview is incomplete.");
                 return false;
             }
             for (let x = 0; x < nextX; x++) {
-                if (!Array.isArray(candidateVolume[y][x]) ||
-                    candidateVolume[y][x].length !== nextZ) {
-                    showEmpty("The exported dose-grid preview is incomplete.");
+                if (!Array.isArray(candidateVolume[y][x]) || candidateVolume[y][x].length !== nextZ) {
+                    showEmpty("The exported volume preview is incomplete.");
                     return false;
                 }
             }
@@ -472,7 +455,8 @@
         yCount = nextY;
         zCount = nextZ;
         fractionCount = Math.max(1, Number(preview.fractionCount || results.plan?.numOfFractions || 1));
-        maximumPerFraction = Math.max(0, Number(preview.maxGyPerFraction || 0));
+        if (preview.isDoseQuantity === false) fractionCount = 1;
+        maximumPerFraction = Math.max(0, Number(preview.maxGyPerFraction ?? preview.maximum ?? 0));
 
         if (!maximumPerFraction) {
             let maximum = 0;
@@ -486,6 +470,10 @@
             maximumPerFraction = maximum;
         }
 
+        if (elements.scale) {
+            elements.scale.disabled = preview.isDoseQuantity === false;
+            if (preview.isDoseQuantity === false) elements.scale.value = "per_fraction";
+        }
         xIndex = Math.floor((xCount - 1) / 2);
         yIndex = Math.floor((yCount - 1) / 2);
         zIndex = Math.floor((zCount - 1) / 2);
@@ -499,7 +487,6 @@
         elements.axialSlice.disabled = false;
         elements.coronalSlice.disabled = false;
         elements.sagittalSlice.disabled = false;
-
         elements.empty.hidden = true;
         elements.views.hidden = false;
         elements.legend.hidden = false;

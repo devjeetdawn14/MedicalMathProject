@@ -23,7 +23,7 @@ if (connectButton && connectionStatus) {
         connectionStatus.style.color = "#94a3b8";
 
         try {
-            const response = await fetch("http://localhost:5000");
+            const response = await fetch("/api/health");
 
             if (!response.ok) {
                 throw new Error("Backend request failed");
@@ -2336,7 +2336,7 @@ $("rtstructFile").addEventListener(
 
         try {
             status.textContent = "Creating a local DICOM import session...";
-            const createdResponse = await fetch("http://localhost:5000/api/matrad/dicom/sessions", {
+            const createdResponse = await fetch("/api/matrad/dicom/sessions", {
                 method: "POST"
             });
             const created = await readApiResponse(createdResponse);
@@ -2356,7 +2356,7 @@ $("rtstructFile").addEventListener(
                     "Uploading CT slice " + (fileIndex + 1) + " of " + ctFilesForMatRad.length + "...";
 
                 const uploadResponse = await fetch(
-                    "http://localhost:5000/api/matrad/dicom/sessions/" +
+                    "/api/matrad/dicom/sessions/" +
                     encodeURIComponent(sessionId) + "/files/ct/" + fileIndex,
                     {
                         method: "PUT",
@@ -2369,7 +2369,7 @@ $("rtstructFile").addEventListener(
 
             status.textContent = "Uploading matching RTSTRUCT...";
             const rtstructResponse = await fetch(
-                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                "/api/matrad/dicom/sessions/" +
                 encodeURIComponent(sessionId) + "/files/rtstruct/0",
                 {
                     method: "PUT",
@@ -2384,7 +2384,7 @@ $("rtstructFile").addEventListener(
             importButton.textContent = "Importing with matRad";
             progressTimer = window.setInterval(async () => {
                 try {
-                    const progressResponse = await fetch("http://localhost:5000/api/matrad/progress");
+                    const progressResponse = await fetch("/api/matrad/progress");
                     if (!progressResponse.ok) return;
                     const progressPayload = await progressResponse.json();
                     const execution = progressPayload.execution;
@@ -2398,7 +2398,7 @@ $("rtstructFile").addEventListener(
                 }
             }, 2000);
             const importResponse = await fetch(
-                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                "/api/matrad/dicom/sessions/" +
                 encodeURIComponent(sessionId) + "/import",
                 { method: "POST" }
             );
@@ -2445,7 +2445,7 @@ $("rtstructFile").addEventListener(
         status.textContent = "Deleting the saved local matRad import...";
         try {
             const response = await fetch(
-                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                "/api/matrad/dicom/sessions/" +
                 encodeURIComponent(sessionId),
                 { method: "DELETE" }
             );
@@ -2482,7 +2482,7 @@ $("rtstructFile").addEventListener(
             status.textContent = "A saved local matRad import exists. Retrieve its summary or delete it before importing another dataset.";
 
             fetch(
-                "http://localhost:5000/api/matrad/dicom/sessions/" +
+                "/api/matrad/dicom/sessions/" +
                 encodeURIComponent(savedSessionId)
             ).then(async response => {
                 const payload = await readApiResponse(response);

@@ -1789,8 +1789,14 @@
                     <label class="plan-dose-scale-control" for="planDosePreviewSource">
                         Dose source
                         <select id="planDosePreviewSource">
-                            <option value="physical">Optimized static dose</option>
-                            <option value="four_d" disabled>4D accumulated dose</option>
+                            <option value="physical">Optimized static physical dose</option>
+                            <option value="four_d" disabled>4D accumulated physical dose</option>
+                            <option value="biological:effect" hidden disabled>Biological effect</option>
+                            <option value="biological:RBExDose" hidden disabled>RBE-weighted dose</option>
+                            <option value="biological:RBE" hidden disabled>RBE distribution</option>
+                            <option value="biological:alpha" hidden disabled>Alpha distribution</option>
+                            <option value="biological:beta" hidden disabled>Beta distribution</option>
+                            <option value="biological:BED" hidden disabled>BED distribution</option>
                         </select>
                     </label>
                 </div>

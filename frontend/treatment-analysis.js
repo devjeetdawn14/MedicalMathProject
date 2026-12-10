@@ -1013,6 +1013,9 @@ busy: false,
             maxIterations: readNumber(
                 "taConfigMaxIterations", "Maximum optimizer iterations", 1, 10000, true
             ),
+            convergenceTolerance: readNumber(
+                "taConfigTolerance", "IPOPT convergence tolerance", 1e-12, 1e-2
+            ),
             objectiveDefinitions: window.medicalMathPlanningObjectives
                 ? window.medicalMathPlanningObjectives.getDefinitions()
                 : [],
@@ -2084,6 +2087,7 @@ busy: false,
         $("taConfigBeamlet").value = config.beamletWidthMm ?? 5;
         $("taConfigGrid").value = config.doseGridResolutionMm ?? 5;
         $("taConfigMaxIterations").value = config.maxIterations ?? 500;
+        $("taConfigTolerance").value = config.convergenceTolerance ?? 1e-10;
         $("taConfigOptimizer").value = config.optimizer || "IPOPT";
         $("taConfigGantry").value = (config.gantryAngles || [0, 72, 144, 216, 288]).join(", ");
         $("taConfigCouch").value = (config.couchAngles || [0, 0, 0, 0, 0]).join(", ");

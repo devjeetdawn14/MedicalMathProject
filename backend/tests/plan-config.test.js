@@ -173,15 +173,33 @@ test("a valid imported-patient photon plan is accepted", () => {
     assert.equal(plan.sequencingLevel, 5);
 });
 
-test("imported-patient planning rejects non-photon configurations", () => {
+test("imported-patient planning accepts Generic physical-dose photon, proton and carbon modes", () => {
     const args = makePatientInputs();
+    const photon = validatePatientPlanConfig(args.config, args.roleReview, args.structures);
+    assert.equal(photon.radiationMode, "photons");
+    assert.equal(photon.runSequencing, true);
+
+    for (const radiationMode of ["protons", "carbon"]) {
+        const plan = validatePatientPlanConfig(
+            { ...args.config, radiationMode },
+            args.roleReview,
+            args.structures
+        );
+        assert.equal(plan.radiationMode, radiationMode);
+        assert.equal(plan.machine, "Generic");
+        assert.equal(plan.quantityOpt, "physicalDose");
+        assert.equal(plan.runSequencing, false);
+        assert.equal(plan.runDAO, false);
+        assert.equal(plan.longitudinalSpotSpacingMm, 5);
+    }
+
     assert.throws(
         () => validatePatientPlanConfig(
-            { ...args.config, radiationMode: "carbon" },
+            { ...args.config, radiationMode: "helium" },
             args.roleReview,
             args.structures
         ),
-        /photons only/
+        /photons, protons or carbon/
     );
     assert.throws(
         () => validatePatientPlanConfig(
@@ -189,7 +207,7 @@ test("imported-patient planning rejects non-photon configurations", () => {
             args.roleReview,
             args.structures
         ),
-        /Generic photon machine only/
+        /Generic matRad base data only/
     );
     assert.throws(
         () => validatePatientPlanConfig(
@@ -198,6 +216,55 @@ test("imported-patient planning rejects non-photon configurations", () => {
             args.structures
         ),
         /Only IPOPT/
+    );
+});
+
+test("particle IMPT rejects MLC sequencing, DAO and invalid longitudinal spot spacing", () => {
+    const args = makePatientInputs({ radiationMode: "protons" });
+    assert.equal(
+        validatePatientPlanConfig(args.config, args.roleReview, args.structures)
+            .longitudinalSpotSpacingMm,
+        5
+    );
+    assert.equal(
+        validatePatientPlanConfig(
+            { ...args.config, longitudinalSpotSpacingMm: 1 },
+            args.roleReview,
+            args.structures
+        ).longitudinalSpotSpacingMm,
+        1
+    );
+    assert.equal(
+        validatePatientPlanConfig(
+            { ...args.config, longitudinalSpotSpacingMm: 20 },
+            args.roleReview,
+            args.structures
+        ).longitudinalSpotSpacingMm,
+        20
+    );
+    assert.throws(
+        () => validatePatientPlanConfig(
+            { ...args.config, runSequencing: true },
+            args.roleReview,
+            args.structures
+        ),
+        /does not support photon MLC sequencing or DAO/
+    );
+    assert.throws(
+        () => validatePatientPlanConfig(
+            { ...args.config, runDAO: true },
+            args.roleReview,
+            args.structures
+        ),
+        /does not support photon MLC sequencing or DAO/
+    );
+    assert.throws(
+        () => validatePatientPlanConfig(
+            { ...args.config, longitudinalSpotSpacingMm: 0.5 },
+            args.roleReview,
+            args.structures
+        ),
+        /Longitudinal particle spot spacing/
     );
 });
 

@@ -4,7 +4,8 @@
 **Audit date:** 11 December 2026
 
 ## What can be deployed today
-## Zero-cost remote access from the existing laptop (personal/testing use)
+
+### Zero-cost remote access from the existing laptop (personal/testing use)
 
 The least expensive way to make the complete existing workstation accessible from another device is to keep the compute and storage on the HP laptop and publish only the local frontend through a protected Cloudflare Quick Tunnel.
 

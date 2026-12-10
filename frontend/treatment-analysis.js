@@ -166,7 +166,7 @@ busy: false,
         if (!structure || !structure.dvh) return [];
 
         const metric = state.doseMetric || "physical";
-        const isPhotonPlan = String(state.results?.plan?.radiationMode || "photons").toLowerCase() === "photons";
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
         const perFraction = structure.dvh.doseGridPerFractionGy ||
             structure.dvh.doseGrid || [];
         const fractionCount = Number(state.results?.plan?.numOfFractions || 1);
@@ -203,7 +203,7 @@ busy: false,
 
     function getMetrics(structure) {
         const metric = state.doseMetric || "physical";
-        const isPhotonPlan = String(state.results?.plan?.radiationMode || "photons").toLowerCase() === "photons";
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
         if (metric === "bed" || metric === "eqd2") {
             if (!isPhotonPlan) return {};
             const source = structure.metricsPerFractionGy || {};
@@ -245,7 +245,7 @@ busy: false,
 
     function updateBiologicalDoseNote() {
         const mode = state.doseMetric || "physical";
-        const isPhotonPlan = String(state.results?.plan?.radiationMode || "photons").toLowerCase() === "photons";
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
         const available = isPhotonPlan ? structures().filter(item =>
             item.biologicalParameters?.available === true &&
             Number(item.biologicalParameters.alphaBetaRatioGy) > 0

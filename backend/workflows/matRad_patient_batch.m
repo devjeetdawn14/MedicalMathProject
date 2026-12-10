@@ -284,8 +284,12 @@ pln.propDoseCalc.doseGrid.resolution.y = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.z = gridResolution;
 
 pln.propOpt.quantityOpt = 'physicalDose';
-pln.propOpt.optimizer = 'IPOPT';
 pln.propOpt.maxIter = double(planConfig.maxIterations);
+pln.propOpt.optimizer = struct( ...
+    'name', 'IPOPT', ...
+    'options', struct( ...
+        'max_iter', double(planConfig.maxIterations), ...
+        'tol', double(planConfig.convergenceTolerance)));
 pln.propOpt.runDAO = logical(planConfig.runDAO);
 pln.propSeq.runSequencing = logical(planConfig.runSequencing);
 
@@ -318,7 +322,6 @@ if logical(planConfig.runDAO)
     fflush(stdout);
     resultGUI = matRad_directApertureOptimization( ...
         dij, cst, resultGUI.apertureInfo, resultGUI, pln);
-    matRad_visApertureInfo(resultGUI.apertureInfo);
 end
 
 fprintf('MEDICALMATH_STAGE|plan_analysis|Calculating DVHs and quality indicators.\n');

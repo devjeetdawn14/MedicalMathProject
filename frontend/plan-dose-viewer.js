@@ -18,7 +18,11 @@
         sagittalPosition: $("planDoseSagittalPosition"),
         maximum: $("planDoseMaximumLabel"),
         gridInfo: $("planDoseGridInfo"),
-        roleMetrics: $("taPlanRoleDoseMetricsBody")
+        roleMetrics: $("taPlanRoleDoseMetricsBody"),
+        normalizationEnabled: $("planDoseNormalizeEnabled"),
+        normalizationTarget: $("planDoseNormalizeTarget"),
+        normalizationReference: $("planDoseNormalizeReference"),
+        normalizationStatus: $("planDoseNormalizeStatus")
     };
 
     let currentResults = null;
@@ -82,6 +86,133 @@
         return roles;
     }
 
+    function updateNormalizationTargets(results, roleAssignments) {
+        const select = elements.normalizationTarget;
+        if (!select) return;
+
+        const previous = select.value;
+        const targets = (results?.structures || [])
+            .filter(structure =>
+                normalizeRole(roleAssignments?.[structure.name]) === "Target"
+            )
+            .map(structure => structure.name);
+
+        select.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = targets.length
+            ? "Select a Target structure"
+            : "No Target structure available";
+        select.appendChild(placeholder);
+
+        targets.forEach(name => {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            select.appendChild(option);
+        });
+
+        if (targets.includes(previous)) {
+            select.value = previous;
+        } else if (targets.length === 1) {
+            select.value = targets[0];
+        }
+
+        select.disabled = targets.length === 0 || !elements.normalizationEnabled?.checked;
+        if (elements.normalizationReference) {
+            elements.normalizationReference.disabled =
+                !elements.normalizationEnabled?.checked || targets.length === 0;
+        }
+        updateDoseNormalizationStatus();
+    }
+
+    function getDoseNormalization() {
+        if (!elements.normalizationEnabled?.checked) {
+            return { valid: true, enabled: false, factor: 1 };
+        }
+
+        const targetName = String(elements.normalizationTarget?.value || "");
+        const referenceDose = Number(elements.normalizationReference?.value);
+        if (!targetName) {
+            return {
+                valid: false,
+                enabled: true,
+                factor: 1,
+                message: "Select a Target structure before applying display normalization."
+            };
+        }
+        if (!Number.isFinite(referenceDose) || referenceDose <= 0) {
+            return {
+                valid: false,
+                enabled: true,
+                factor: 1,
+                message: "Enter a positive reference D95 in total-course Gy."
+            };
+        }
+
+        const target = (currentResults?.structures || []).find(
+            structure => structure.name === targetName
+        );
+        const observedD95 = Number(target?.metricsTotalCourseGy?.D_95);
+        if (!Number.isFinite(observedD95) || observedD95 <= 0) {
+            return {
+                valid: false,
+                enabled: true,
+                factor: 1,
+                message: "The selected Target has no positive, finite exported total-course D95."
+            };
+        }
+
+        const factor = referenceDose / observedD95;
+        if (!Number.isFinite(factor) || factor <= 0) {
+            return {
+                valid: false,
+                enabled: true,
+                factor: 1,
+                message: "The requested normalization factor is not finite and positive."
+            };
+        }
+
+        return {
+            valid: true,
+            enabled: true,
+            factor,
+            targetName,
+            observedD95,
+            referenceDose
+        };
+    }
+
+    function updateDoseNormalizationStatus() {
+        const status = elements.normalizationStatus;
+        if (!status) return;
+
+        const normalization = getDoseNormalization();
+        if (!normalization.enabled) {
+            status.textContent =
+                "Unscaled dose display. The original calculation and MAT/JSON exports are unchanged.";
+            status.classList.remove("is-warning", "is-active");
+            return;
+        }
+
+        if (!normalization.valid) {
+            status.textContent = normalization.message +
+                " The viewer remains on unscaled dose until the inputs are valid.";
+            status.classList.add("is-warning");
+            status.classList.remove("is-active");
+            return;
+        }
+
+        status.textContent =
+            "Display-only scaling: " + normalization.targetName +
+            " D95 " + formatNumber(normalization.observedD95, 3) +
+            " Gy → " + formatNumber(normalization.referenceDose, 3) +
+            " Gy; factor " + formatNumber(normalization.factor, 5) +
+            "×. Original dose data and optimization are unchanged.";
+        status.classList.remove("is-warning");
+        status.classList.add("is-active");
+    }
+
     function renderRoleDoseAnalysis(results, roleAssignments) {
         const body = elements.roleMetrics;
         if (!body) return;
@@ -91,6 +222,8 @@
             ? "metricsPerFractionGy"
             : "metricsTotalCourseGy";
 
+        const normalization = getDoseNormalization();
+        const normalizationFactor = normalization.valid ? normalization.factor : 1;
         const rows = (results?.structures || []).filter(structure =>
             ["Target", "OAR"].includes(normalizeRole(roleAssignments[structure.name]))
         );
@@ -123,9 +256,14 @@
 
             values.forEach((value, index) => {
                 const cell = document.createElement("td");
+                const displayedValue = index < 2
+                    ? value
+                    : (Number.isFinite(Number(value))
+                        ? Number(value) * normalizationFactor
+                        : value);
                 cell.textContent = index < 2
-                    ? String(value ?? "—")
-                    : formatNumber(value, 2);
+                    ? String(displayedValue ?? "—")
+                    : formatNumber(displayedValue, 2);
                 row.appendChild(cell);
             });
 
@@ -159,8 +297,11 @@
 
     function renderDoseViews() {
         if (!currentPreview || !volume) return;
-        const multiplier = selectedDoseScale();
+        const normalization = getDoseNormalization();
+        const normalizationFactor = normalization.valid ? normalization.factor : 1;
+        const multiplier = selectedDoseScale() * normalizationFactor;
         const maximum = maximumPerFraction * multiplier;
+        updateDoseNormalizationStatus();
         const unitSuffix = elements.scale?.value === "per_fraction"
             ? "Gy/fx"
             : "Gy course";
@@ -331,7 +472,9 @@
         currentRoles = detail.structureRoles || {};
         if (!currentResults) return;
 
-        renderRoleDoseAnalysis(currentResults, getReviewedRoles(currentResults));
+        const roleAssignments = getReviewedRoles(currentResults);
+        updateNormalizationTargets(currentResults, roleAssignments);
+        renderRoleDoseAnalysis(currentResults, roleAssignments);
         configurePreview(currentResults);
     }
 
@@ -351,6 +494,37 @@
     });
 
     elements.scale?.addEventListener("change", () => {
+        renderDoseViews();
+        if (currentResults) {
+            renderRoleDoseAnalysis(currentResults, getReviewedRoles(currentResults));
+        }
+    });
+
+    elements.normalizationEnabled?.addEventListener("change", () => {
+        const hasTargets = Boolean(elements.normalizationTarget?.options?.length > 1);
+        if (elements.normalizationTarget) {
+            elements.normalizationTarget.disabled = !elements.normalizationEnabled.checked || !hasTargets;
+        }
+        if (elements.normalizationReference) {
+            elements.normalizationReference.disabled = !elements.normalizationEnabled.checked || !hasTargets;
+        }
+        updateDoseNormalizationStatus();
+        renderDoseViews();
+        if (currentResults) {
+            renderRoleDoseAnalysis(currentResults, getReviewedRoles(currentResults));
+        }
+    });
+
+    elements.normalizationTarget?.addEventListener("change", () => {
+        updateDoseNormalizationStatus();
+        renderDoseViews();
+        if (currentResults) {
+            renderRoleDoseAnalysis(currentResults, getReviewedRoles(currentResults));
+        }
+    });
+
+    elements.normalizationReference?.addEventListener("input", () => {
+        updateDoseNormalizationStatus();
         renderDoseViews();
         if (currentResults) {
             renderRoleDoseAnalysis(currentResults, getReviewedRoles(currentResults));

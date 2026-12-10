@@ -1602,6 +1602,31 @@
                     </label>
                 </div>
 
+                <div class="plan-dose-normalization" id="planDoseNormalization">
+                    <label class="plan-dose-normalization-toggle" for="planDoseNormalizeEnabled">
+                        <input type="checkbox" id="planDoseNormalizeEnabled">
+                        <span>Normalize dose display to a Target D95 reference</span>
+                    </label>
+                    <div class="plan-dose-normalization-fields">
+                        <label for="planDoseNormalizeTarget">
+                            Target structure
+                            <select id="planDoseNormalizeTarget" disabled>
+                                <option value="">No Target structure available</option>
+                            </select>
+                        </label>
+                        <label for="planDoseNormalizeReference">
+                            Reference D95 (Gy, total course)
+                            <input id="planDoseNormalizeReference" type="number"
+                                min="0.001" max="100000" step="any"
+                                placeholder="Enter reference D95" disabled>
+                        </label>
+                    </div>
+                    <p id="planDoseNormalizeStatus" class="plan-dose-normalization-status"
+                        role="status" aria-live="polite">
+                        Unscaled dose display. The source calculation is unchanged.
+                    </p>
+                </div>
+
                 <p class="plan-dose-provenance">
                     This view uses the calculated matRad dose grid. It is distinct from the separately imported DICOM RTDOSE viewer.
                     The browser preview is downsampled for responsive display; full numerical results remain in the MAT export.

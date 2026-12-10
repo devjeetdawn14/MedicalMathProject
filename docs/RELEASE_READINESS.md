@@ -36,16 +36,18 @@ The following work is present on main:
 
 The Target D95 control changes the display reference only. It does not rescale the exported physical-dose calculation or alter the optimization result.
 
-## Proposed research-support batch (draft PR #21)
+## Proposed website research-support batch (draft PR #21)
 
-The feature branch adds a read-only matRad resource inventory, same-grid preview-dose arithmetic, an in-page Octave output panel with copy/download actions, local PowerShell launchers, and an experimental Electron desktop shell.
+The feature branch adds read-only matRad resource inspection, a restricted same-grid preview-dose sum, in-page Octave output copy/download, local browser launch scripts, and research-only extensions to the imported-CT workflow.
 
-- Resource inspection loads each available machine file and asks matRad which dose engines, steering generators and biological models pass its metadata availability checks. This is discovery only; it does not run a particle or biological calculation, commission machine data, or edit physical/biological base data.
-- Same-grid dose sum converts each selected non-patient-specific per-fraction preview to complete-course Gy and adds voxel values only when dataset, CT-grid dimensions and coordinate axes match. This is a limited visualization helper, not the matRad DVF-based 4D dose-accumulation workflow. It does not recalculate structure DVHs or metrics.
-- The Electron shell provides a desktop window and Windows NSIS packaging configuration. GNU Octave 8.4.x is a separately installed prerequisite; the installer does not bundle the Octave runtime. The packaged matRad source is copied to a writable per-user directory on first launch.
-- These additions have passed 44 Node tests and the GitHub Actions syntax/test workflows. Windows/Octave resource-inventory, launcher and Electron startup/installer acceptance remain pending.
+- Resource inspection loads available machine files and asks matRad which dose engines, steering generators and biological models pass its metadata checks. This is discovery only; it does not run particle plans, commission machine data or manage physical/biological base data.
+- Same-grid dose-preview sum adds compatible non-patient-specific previews only when dataset, CT-grid dimensions and coordinate axes match. It is an arithmetic display helper and does not perform phase-based DVF accumulation or recalculate DVHs.
+- Optional synthetic 4D imported-CT mode uses matRad's `matRad_addMovement`, pull deformation fields, `matRad_multScen` and `matRad_calc4dDose(...,'DDM')`. The present implementation uses a nominal photon fluence optimization and uniformly distributes optimized beamlet weights over synthetic motion phases. It is not robust-motion optimization, measured patient motion, a measured 4D CT workflow or clinical deformable-dose validation. Its preview is on the native CT grid and covers only the union of reviewed TARGET/OAR structure masks. Local Octave acceptance is pending.
+- Optional BED/EQD2 display transforms the physical-dose DVH using the reviewed per-structure AlphaX/BetaX values. Mean BED/EQD2 is derived by integrating the transformed cumulative DVH. It is an LQ research post-processing calculation, not variable RBE, RBE-weighted dose calculation or biological-effect optimization. It needs local comparison against a trusted reference before being marked verified.
+- The Electron shell remains optional development packaging. The product acceptance target is the browser website; Electron packaging is not required for website completion.
 
-This batch is in a draft pull request and is not yet merged into main.
+These additions are code-present on a draft PR and must not be marked runtime-verified until local Octave acceptance completes.
+
 
 ## Implemented but requiring local acceptance by scenario
 
@@ -64,17 +66,16 @@ The standard TG-119 workflow being confirmed does not automatically validate the
 
 ## Explicitly unavailable or out of scope in the current runtime
 
-The following catalogue capabilities must not be exposed as enabled planning options unless the required data, engine support and test evidence are added:
+The following catalogue capabilities remain disabled until their machine data, engine path, algorithms, tests and validation evidence exist:
 
-- Proton and carbon-ion radiotherapy planning, even where a source file or machine file is discoverable. Their end-to-end steering, dose-engine, optimization and exported-result paths are not enabled in the Medical Math API.
-- Editable/commissionable physical machine-base-data management. The draft branch contains read-only inventory only.
-- Particle spot generation/spacing, particle dose-influence matrices, particle pencil-beam calculation and particle fluence optimization.
-- Biological-effect, BED/RBE and alpha/beta distribution calculations or their optimization/visualization. The draft branch inventories biological-model metadata and per-machine quantity compatibility only; it does not enable these calculation paths or manage/validate biological base data.
-- Machine models other than Generic and optimizers other than IPOPT.
-- A MATLAB desktop GUI. The product uses its own browser interface and GNU Octave backend.
-- Clinical/full 4D dose accumulation, dose warping, image registration, or deformable dose mapping. The same-grid preview sum in the draft branch is not a substitute for these functions.
+- Proton and carbon-ion planning, including particle IMPT, particle dose-influence matrices, particle engines and particle fluence optimization.
+- Variable RBE, alpha/beta spatial distributions, RBE-weighted optimization and biological-effect optimization.
+- Robust motion optimization, measured 4D CT import and measured patient DVF registration. The optional synthetic 4D research calculation is not a replacement for these.
+- Editable/commissionable physical or biological machine-base-data management.
+- MATLAB desktop GUI; the main interface is a browser website using GNU Octave.
+- Clinical commissioning, treatment planning validation and actual treatment use.
 
-The feature inventory intentionally excludes features 57 and 58 as previously specified. Excluding those entries does not imply that other particle or biological features are supported.
+The feature inventory intentionally excludes features 57 and 58 as previously specified.
 
 ## Automated checks
 
@@ -104,6 +105,8 @@ These checks do not execute Octave, calculate dose, validate machine commissioni
 8. On the research-support branch, call GET /api/matrad/resources and inspect each machine's load status, dose engines, steering generators and compatible biological model metadata.
 9. Test the execution output panel's copy/download actions using a successful and a deliberately rejected calculation request.
 10. Test the PowerShell launcher with ports 5000/8080 free, then verify the stop script only stops the PIDs it started.
-11. Build and launch the Windows Electron package on a Windows x64 machine with GNU Octave 8.4.x installed; verify the writable matRad copy under Electron userData.
+11. With a de-identified imported CT + RTSTRUCT case that contains a real target contour, run the standard imported photon plan, then run the optional synthetic 4D mode separately and inspect its completion log plus native-CT-grid 4D preview. Record the output-grid dimensions and the covered ROI mask domain.
+12. Enter valid AlphaX/BetaX values for at least one TARGET and one OAR, rerun/import a result, compare the displayed BED/EQD2 values with an independent LQ reference calculation, and confirm structures without parameters are omitted.
+13. Verify the same browser workflow in the normal browser frontend. Electron packaging is optional and not part of website acceptance.
 
 Do not use this application for diagnosis, prescription, clinical treatment planning, treatment decisions or dose delivery. Use only de-identified research data. Independent scientific and dosimetric validation is required before any clinical interpretation.

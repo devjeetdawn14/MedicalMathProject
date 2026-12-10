@@ -1,7 +1,7 @@
 # Medical Math — Release Readiness
 
 **Project ID:** MM-DEVJEET-2026  
-**Product type:** Local educational and research prototype  
+**Product type:** Browser-based educational and research prototype (current runtime is local-first)  
 **Runtime:** GNU Octave 8.4.0, matRad 3.2.3, Node.js, browser frontend
 
 ## Release position
@@ -12,14 +12,13 @@ This is not a clinically commissioned or validated treatment-planning system. "I
 
 ## Supported application scope
 
-The current calculation API deliberately constrains planning to:
+The current calculation API supports two separate research calculation paths:
 
-- Radiation mode: photons.
-- Machine: Generic.
-- Optimizer: IPOPT.
-- Optimization quantity: physical dose.
-- Bundled datasets: TG-119, CORT Prostate, CORT Liver and CORT Head and Neck.
-- Photon workflow stages: steering generation, dose-influence calculation, fluence optimization, optional MLC sequencing, optional DAO, plan analysis and result export.
+- Bundled planning: photons / Generic / IPOPT / physicalDose for TG-119 and the bundled CORT datasets.
+- Imported CT + RTSTRUCT planning: photon IMRT with SVDPB, or Generic proton/carbon IMPT with HongPB; all use IPOPT and physical-dose optimization.
+- Particle IMPT uses lateral beamlet width plus longitudinal energy-layer spot spacing. Particle MLC sequencing and DAO are not applicable and are rejected.
+- RBE-weighted dose, LET reporting, variable-RBE models and biological-effect optimization remain disabled.
+- The imported-case workflow keeps explicit TARGET/OAR/IGNORE review, target-directed objectives and OAR objective/constraint safeguards.
 
 The browser application includes CT and RTSTRUCT import, CT multiplanar views, ROI review and overlays, a 3D CT volume view, a separate RTDOSE import/geometry inspection workflow, treatment analysis, DVH and D_x/V_x tools, saved research cases, calculation history, and 3D calculated-dose visualization.
 
@@ -42,6 +41,7 @@ The feature branch adds read-only matRad resource inspection, a restricted same-
 
 - Resource inspection loads available machine files and asks matRad which dose engines, steering generators and biological models pass its metadata checks. This is discovery only; it does not run particle plans, commission machine data or manage physical/biological base data.
 - Same-grid dose-preview sum adds compatible non-patient-specific previews only when dataset, CT-grid dimensions and coordinate axes match. It is an arithmetic display helper and does not perform phase-based DVF accumulation or recalculate DVHs.
+- Generic proton/carbon IMPT has been added for imported CT + RTSTRUCT cases using the pinned matRad 3.2.3 Generic machine files, HongPB analytical particle pencil-beam engine, IPOPT and physical-dose optimization only. Lateral spot spacing and longitudinal energy-layer spacing are configurable. Particle MLC sequencing and DAO are rejected. Generic base data are not commissioned machine data; each particle mode still needs local Octave end-to-end acceptance on a de-identified target-containing case.
 - Optional synthetic 4D imported-CT mode uses matRad's `matRad_addMovement`, pull deformation fields, `matRad_multScen` and `matRad_calc4dDose(...,'DDM')`. The present implementation uses a nominal photon fluence optimization and uniformly distributes optimized beamlet weights over synthetic motion phases. It is not robust-motion optimization, measured patient motion, a measured 4D CT workflow or clinical deformable-dose validation. Its preview is on the native CT grid and covers only the union of reviewed TARGET/OAR structure masks. Local Octave acceptance is pending.
 - Optional BED/EQD2 display transforms the physical-dose DVH using the reviewed per-structure AlphaX/BetaX values. Mean BED/EQD2 is derived by integrating the transformed cumulative DVH. It is an LQ research post-processing calculation, not variable RBE, RBE-weighted dose calculation or biological-effect optimization. It needs local comparison against a trusted reference before being marked verified.
 - The Electron shell remains optional development packaging. The product acceptance target is the browser website; Electron packaging is not required for website completion.
@@ -68,8 +68,8 @@ The standard TG-119 workflow being confirmed does not automatically validate the
 
 The following catalogue capabilities remain disabled until their machine data, engine path, algorithms, tests and validation evidence exist:
 
-- Proton and carbon-ion planning, including particle IMPT, particle dose-influence matrices, particle engines and particle fluence optimization.
-- Variable RBE, alpha/beta spatial distributions, RBE-weighted optimization and biological-effect optimization.
+- Proton/carbon Generic physical-dose IMPT code is present for imported CT + RTSTRUCT research cases, but full local acceptance on a target-containing dataset is pending. Other particle machines and commissioning are unsupported.
+- Variable RBE models, alpha/beta spatial distributions, LET reporting, RBE-weighted dose calculation/optimization and biological-effect optimization. BED/EQD2 are separate LQ post-processing only.
 - Robust motion optimization, measured 4D CT import and measured patient DVF registration. The optional synthetic 4D research calculation is not a replacement for these.
 - Editable/commissionable physical or biological machine-base-data management.
 - MATLAB desktop GUI; the main interface is a browser website using GNU Octave.

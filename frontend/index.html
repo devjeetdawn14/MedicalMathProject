@@ -19,7 +19,7 @@
 
     <title>Medical Math | Research Workstation</title>
     <link rel="stylesheet" href="style.css?v=2">
-    <link rel="stylesheet" href="app-shell.css?v=3">
+    <link rel="stylesheet" href="app-shell.css?v=4">
     <link rel="stylesheet" href="treatment-analysis.css?v=4">
     <link rel="stylesheet" href="research-tools.css?v=3">
     <link rel="stylesheet" href="plan-dose-viewer.css?v=1">
@@ -45,7 +45,6 @@
             </a>
 
             <nav class="app-nav" aria-label="Primary navigation">
-
     <a class="app-nav-link" href="#dashboard">
         <span class="app-nav-number">01</span>
         <span>Overview</span>
@@ -53,36 +52,24 @@
 
     <details class="app-nav-group" open>
         <summary class="app-nav-group-title">
-            <span>WORKSPACE</span>
-        </summary>
-        <div class="app-nav-group-links">
-            <a class="app-nav-link" href="#taWorkspacePanel">
-                <span class="app-nav-number">02</span>
-                <span>Research Sessions & History</span>
-            </a>
-            <a class="app-nav-link" href="#taResearchTools">
-                <span class="app-nav-number">03</span>
-                <span>Research Support Tools</span>
-            </a>
-        </div>
-    </details>
-
-    <details class="app-nav-group">
-        <summary class="app-nav-group-title">
             <span>IMAGING & STRUCTURES</span>
         </summary>
         <div class="app-nav-group-links">
             <a class="app-nav-link" href="#ct-viewer">
-                <span class="app-nav-number">03</span>
+                <span class="app-nav-number">02</span>
                 <span>CT & Structure Management</span>
+            </a>
+            <a class="app-nav-link" href="#dose-workspace">
+                <span class="app-nav-number">03</span>
+                <span>RT Dose & Visualization</span>
             </a>
             <a class="app-nav-link" href="#mpr-workspace">
                 <span class="app-nav-number">04</span>
                 <span>Multiplanar Reconstruction</span>
             </a>
-            <a class="app-nav-link" href="#dose-workspace">
+            <a class="app-nav-link" href="#ct-volume-3d">
                 <span class="app-nav-number">05</span>
-                <span>RT Dose & Visualization</span>
+                <span>3D CT Volume</span>
             </a>
         </div>
     </details>
@@ -96,8 +83,28 @@
                 <span class="app-nav-number">06</span>
                 <span>Planning Configuration</span>
             </a>
-            <a class="app-nav-link" href="#taRunButton">
+        </div>
+    </details>
+
+    <details class="app-nav-group">
+        <summary class="app-nav-group-title">
+            <span>WORKSPACE & EXECUTION</span>
+        </summary>
+        <div class="app-nav-group-links">
+            <a class="app-nav-link" href="#taWorkspacePanel">
                 <span class="app-nav-number">07</span>
+                <span>Research Sessions & History</span>
+            </a>
+            <a class="app-nav-link" href="#taPlanComparison">
+                <span class="app-nav-number">08</span>
+                <span>Plan Comparison & Reports</span>
+            </a>
+            <a class="app-nav-link" href="#taResearchTools">
+                <span class="app-nav-number">09</span>
+                <span>Research Support Tools</span>
+            </a>
+            <a class="app-nav-link" href="#taRunButton">
+                <span class="app-nav-number">10</span>
                 <span>Run Calculation</span>
             </a>
         </div>
@@ -109,16 +116,16 @@
         </summary>
         <div class="app-nav-group-links">
             <a class="app-nav-link" href="#taDVHAnalysis">
-                <span class="app-nav-number">08</span>
+                <span class="app-nav-number">11</span>
                 <span>DVH & Dose Statistics</span>
             </a>
             <a class="app-nav-link" href="#taCustomDVHEvaluation">
-                <span class="app-nav-number">09</span>
+                <span class="app-nav-number">12</span>
                 <span>Custom Dose–Volume Evaluation</span>
             </a>
-            <a class="app-nav-link" href="#taPlanComparison">
-                <span class="app-nav-number">10</span>
-                <span>Plan Comparison & Reports</span>
+            <a class="app-nav-link" href="#taPlanDoseVisualization">
+                <span class="app-nav-number">13</span>
+                <span>Calculated Dose Visualization</span>
             </a>
         </div>
     </details>
@@ -142,208 +149,93 @@
 
         <section class="hero dashboard-hero" id="dashboard">
     <div class="dashboard-hero-content">
-        <span class="dashboard-eyebrow">MEDICAL MATH · RESEARCH PLATFORM</span>
-        <h1>Radiotherapy research, in one workspace.</h1>
+        <span class="dashboard-eyebrow">MEDICAL MATH · RESEARCH WORKSTATION</span>
+        <h1>Your radiotherapy research workspace.</h1>
         <p>
-            A unified educational environment for medical imaging,
-            treatment planning, dose visualization and quantitative
-            radiotherapy analysis.
+            Import and inspect medical images, configure matRad research
+            calculations, and review dose distributions and analysis results
+            from one organized workspace.
         </p>
-
         <div class="dashboard-hero-actions">
             <a href="#ct-viewer" class="dashboard-primary-link">
                 Open imaging workspace
             </a>
-            <a href="#treatment-analysis" class="dashboard-secondary-link">
-                Treatment analysis
+            <a href="#taPlanningConfig" class="dashboard-secondary-link">
+                Open treatment planning
             </a>
         </div>
     </div>
 
     <div class="dashboard-hero-aside">
         <span class="dashboard-hero-aside-label">COMPUTATIONAL ENVIRONMENT</span>
-        <strong>GNU Octave + matRad</strong>
-        <span>Photon planning · TG-119 demonstration workflow</span>
+        <strong>GNU Octave 8.4.0</strong>
+        <span>matRad 3.2.3 · IPOPT optimization</span>
         <span class="dashboard-research-tag">Educational / research use only</span>
     </div>
 </section>
 
-<div class="section-heading dashboard-section-heading">
-    <div>
-        <span class="section-kicker">SYSTEM STATUS</span>
-        <h2>Research environment</h2>
+<section class="dashboard-status-strip" aria-label="Application status">
+    <div class="dashboard-status-panel dashboard-connection-panel">
+        <div class="dashboard-status-copy">
+            <span class="dashboard-status-kicker">LOCAL API</span>
+            <h2>Backend connection</h2>
+            <p id="connectionStatus">Connection not checked yet.</p>
+        </div>
+        <button id="connectButton" type="button">Test connection</button>
     </div>
-    <p>Application modules and available workflows.</p>
-</div>
-
-<section class="dashboard dashboard-overview" id="platform-overview">
-
-    <div class="card dashboard-status-card">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">SYSTEM 01</span>
-            <span class="dashboard-card-indicator"></span>
+    <div class="dashboard-status-panel dashboard-engine-panel">
+        <div class="dashboard-status-copy">
+            <span class="dashboard-status-kicker">COMPUTATION STACK</span>
+            <h2>Octave + matRad</h2>
+            <p>Generic research configuration · IPOPT optimizer · local execution</p>
         </div>
-        <h3>Backend connection</h3>
-        <p id="connectionStatus">Connection not checked yet.</p>
-        <button id="connectButton" type="button">
-            Test connection
-        </button>
-        <p class="status-detail">
-            Check communication with the local Medical Math API.
-        </p>
+        <span class="dashboard-engine-state">LOCAL</span>
     </div>
-
-    <a class="card dashboard-module-card" href="#ct-viewer">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">IMAGING 01</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>CT imaging & structures</h3>
-        <p>
-            Import CT DICOM series, inspect image slices and load
-            RTSTRUCT contours for structure visualization.
-        </p>
-        <span class="dashboard-module-footer">Open CT workspace</span>
-    </a>
-
-    <a class="card dashboard-module-card" href="#mpr-workspace">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">IMAGING 02</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>Multiplanar reconstruction</h3>
-        <p>
-            Review axial, coronal and sagittal views with synchronized
-            patient-space coordinates.
-        </p>
-        <span class="dashboard-module-footer">Open MPR workspace</span>
-    </a>
-
-    <a class="card dashboard-module-card" href="#dose-workspace">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">DOSIMETRY 01</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>RT dose visualization</h3>
-        <p>
-            Import RTDOSE, inspect geometry, display dose overlays,
-            isodose contours and dose profiles.
-        </p>
-        <span class="dashboard-module-footer">Open dose workspace</span>
-    </a>
-
-    <div class="card dashboard-engine-card">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">COMPUTATION 01</span>
-            <span class="dashboard-engine-indicator">CONFIGURED</span>
-        </div>
-        <h3>Computational engine</h3>
-        <p>GNU Octave 8.4.0 + matRad 3.2.3</p>
-        <p class="status-detail">
-            Photon planning configuration with IPOPT optimization
-            and the TG-119 demonstration dataset.
-        </p>
-    </div>
-
-    <a class="card dashboard-module-card" href="#taPlanningConfig">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">PLANNING 01</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>Treatment planning</h3>
-        <p>
-            Configure fractions, beam geometry, beamlet width,
-            dose-grid resolution, sequencing and optional objectives.
-        </p>
-        <span class="dashboard-module-footer">Open planning configuration</span>
-    </a>
-
-    <a class="card dashboard-module-card" href="#taWorkspacePanel">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">WORKSPACE 01</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>Research sessions</h3>
-        <p>
-            Organize research cases, save planning presets,
-            view execution history and inspect saved calculation logs.
-        </p>
-        <span class="dashboard-module-footer">Open research workspace</span>
-    </a>
-
-    <a class="card dashboard-module-card" href="#taDVHAnalysis">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">ANALYSIS 01</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>DVH & dose statistics</h3>
-        <p>
-            Review cumulative dose-volume histograms, structure
-            statistics and available plan quality indicators.
-        </p>
-        <span class="dashboard-module-footer">Open dose analysis</span>
-    </a>
-
-    <a class="card dashboard-module-card" href="#taCustomDVHEvaluation">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">ANALYSIS 02</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>Custom dose-volume evaluation</h3>
-        <p>
-            Assign structure roles, calculate custom Dₓ and Vₓ
-            values, and export the results as CSV.
-        </p>
-        <span class="dashboard-module-footer">Open custom evaluation</span>
-    </a>
-
-    <a class="card dashboard-module-card" href="#taPlanComparison">
-        <div class="dashboard-card-topline">
-            <span class="dashboard-card-index">ANALYSIS 03</span>
-            <span class="dashboard-card-arrow">↗</span>
-        </div>
-        <h3>Plan comparison & reports</h3>
-        <p>
-            Compare saved calculations, inspect metric differences,
-            overlay DVHs and print research reports.
-        </p>
-        <span class="dashboard-module-footer">Open comparison workspace</span>
-    </a>
-
 </section>
 
-<section class="dashboard-workflow" aria-labelledby="dashboardWorkflowTitle">
-    <div class="dashboard-workflow-heading">
-        <span class="section-kicker">RECOMMENDED WORKFLOW</span>
-        <h2 id="dashboardWorkflowTitle">From imaging to analysis</h2>
-        <p>Navigate through the available research modules in sequence.</p>
+<section class="dashboard-modules" aria-labelledby="dashboardModulesTitle">
+    <div class="dashboard-modules-heading">
+        <div>
+            <span class="section-kicker">WORKSPACE MODULES</span>
+            <h2 id="dashboardModulesTitle">Choose where to start</h2>
+        </div>
+        <p>Modules are listed in the same order as the application workflow.</p>
     </div>
 
-    <div class="dashboard-workflow-steps">
-        <a href="#ct-viewer" class="dashboard-workflow-step">
-            <span>01</span>
-            <strong>Load imaging</strong>
-            <small>CT DICOM and RTSTRUCT</small>
+    <div class="dashboard-module-grid">
+        <a class="dashboard-module-tile" href="#ct-viewer">
+            <span class="dashboard-tile-kicker">01 · IMAGING</span>
+            <h3>Imaging & structures</h3>
+            <p>Load CT and RTSTRUCT data, review structures, inspect multiplanar views and explore the 3D CT volume.</p>
+            <span class="dashboard-tile-action">Open imaging workspace <span aria-hidden="true">→</span></span>
         </a>
-        <a href="#mpr-workspace" class="dashboard-workflow-step">
-            <span>02</span>
-            <strong>Inspect anatomy</strong>
-            <small>Multiplanar reconstruction</small>
+
+        <a class="dashboard-module-tile" href="#dose-workspace">
+            <span class="dashboard-tile-kicker">02 · DOSE REVIEW</span>
+            <h3>RT Dose visualization</h3>
+            <p>Import RTDOSE, check geometry, inspect dose overlays, isodose contours and dose profiles.</p>
+            <span class="dashboard-tile-action">Open dose workspace <span aria-hidden="true">→</span></span>
         </a>
-        <a href="#dose-workspace" class="dashboard-workflow-step">
-            <span>03</span>
-            <strong>Inspect dose</strong>
-            <small>RTDOSE and isodose views</small>
+
+        <a class="dashboard-module-tile" href="#taPlanningConfig">
+            <span class="dashboard-tile-kicker">03 · PLANNING</span>
+            <h3>Treatment planning</h3>
+            <p>Configure the supported matRad workflow, structure objectives, constraints and calculation settings.</p>
+            <span class="dashboard-tile-action">Open planning configuration <span aria-hidden="true">→</span></span>
         </a>
-        <a href="#taPlanningConfig" class="dashboard-workflow-step">
-            <span>04</span>
-            <strong>Configure planning</strong>
-            <small>matRad photon workflow</small>
+
+        <a class="dashboard-module-tile" href="#taWorkspacePanel">
+            <span class="dashboard-tile-kicker">04 · WORKSPACE</span>
+            <h3>Research sessions & tools</h3>
+            <p>Manage research sessions, presets, calculation history, execution logs and research-support utilities.</p>
+            <span class="dashboard-tile-action">Open research workspace <span aria-hidden="true">→</span></span>
         </a>
-        <a href="#taDVHAnalysis" class="dashboard-workflow-step">
-            <span>05</span>
-            <strong>Evaluate results</strong>
-            <small>DVH and plan comparison</small>
+
+        <a class="dashboard-module-tile" href="#taDVHAnalysis">
+            <span class="dashboard-tile-kicker">05 · ANALYSIS</span>
+            <h3>Dose analysis & visualization</h3>
+            <p>Review DVHs, dose statistics, custom dose–volume metrics, plan comparisons and calculated dose views.</p>
+            <span class="dashboard-tile-action">Open dose analysis <span aria-hidden="true">→</span></span>
         </a>
     </div>
 </section>
@@ -351,14 +243,12 @@
 <section class="dashboard-notice" aria-label="Research use notice">
     <strong>Research prototype notice</strong>
     <p>
-        Medical Math is an educational and research platform.
-        Its calculations and visualizations are not clinically validated
-        and must not be used for diagnosis or treatment decisions.
-        The TG-119 demonstration calculation is separate from
-        browser-loaded LCTSC imaging and RTSTRUCT studies.
+        Medical Math is an educational and research platform. Its calculations
+        and visualizations are not clinically validated and must not be used
+        for diagnosis, prescription or treatment decisions. Use de-identified
+        research data only.
     </p>
 </section>
-
 
         <!-- CT Viewer: styled to match the Medical Math dashboard -->
         <section class="ct-section" id="ct-viewer">

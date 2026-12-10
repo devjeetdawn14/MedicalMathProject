@@ -1114,13 +1114,16 @@ footer {
 #dashboard,
 #platform-overview,
 #ct-viewer,
-#mpr-workspace,
 #dose-workspace,
+#mpr-workspace,
+#ct-volume-3d,
 #taPlanningConfig,
 #taWorkspacePanel,
+#taPlanComparison,
+#taResearchTools,
 #taDVHAnalysis,
 #taCustomDVHEvaluation,
-#taPlanComparison {
+#taPlanDoseVisualization {
     scroll-margin-top: 82px;
 }
 
@@ -1607,5 +1610,250 @@ footer {
 
     .app-sidebar-bottom {
         display: none;
+    }
+}
+
+/* ==============================================
+   CLEAN DASHBOARD AND PAGE-ORDER NAVIGATION
+   ============================================== */
+
+.dashboard-hero {
+    margin-bottom: 18px;
+    padding: 25px 27px;
+    gap: 24px;
+    border-radius: 10px;
+}
+
+.dashboard-hero h1 {
+    max-width: 620px;
+    font-size: clamp(25px, 2.7vw, 32px);
+}
+
+.dashboard-hero p {
+    max-width: 600px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.dashboard-hero-actions {
+    margin-top: 15px;
+}
+
+.dashboard-hero-aside {
+    min-height: 130px;
+    gap: 7px;
+    padding: 17px 18px;
+}
+
+.dashboard-hero-aside strong {
+    font-size: 16px;
+}
+
+.dashboard-status-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+    margin: 0 0 27px;
+}
+
+.dashboard-status-panel {
+    display: flex;
+    min-width: 0;
+    min-height: 105px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 15px 17px;
+    border: 1px solid #dfe6eb;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.dashboard-status-copy {
+    min-width: 0;
+}
+
+.dashboard-status-kicker {
+    display: block;
+    margin-bottom: 4px;
+    color: #84929c;
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: .9px;
+}
+
+.dashboard-status-panel h2 {
+    margin: 0 0 4px;
+    color: #344b5c;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.dashboard-status-panel p {
+    margin: 0;
+    color: #71808a;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.dashboard-status-panel #connectButton {
+    flex: 0 0 auto;
+    min-width: 112px;
+    min-height: 34px;
+    padding: 8px 11px;
+}
+
+.dashboard-engine-state {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    border-radius: 4px;
+    background: #eef3f6;
+    color: #49677c;
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: .5px;
+}
+
+.dashboard-modules {
+    margin-bottom: 0;
+}
+
+.dashboard-modules-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin: 0 0 13px;
+}
+
+.dashboard-modules-heading h2 {
+    margin: 4px 0 0;
+    color: #293f50;
+    font-size: 19px;
+    font-weight: 650;
+}
+
+.dashboard-modules-heading > p {
+    max-width: 300px;
+    color: #7a8790;
+    font-size: 10px;
+    text-align: right;
+}
+
+.dashboard-module-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.dashboard-module-tile {
+    display: flex;
+    min-width: 0;
+    min-height: 164px;
+    flex-direction: column;
+    padding: 17px 18px 15px;
+    border: 1px solid #dfe6eb;
+    border-radius: 8px;
+    background: #ffffff;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+
+.dashboard-module-tile:hover {
+    transform: translateY(-1px);
+    border-color: #b8c9d4;
+    background: #fbfdfe;
+}
+
+.dashboard-tile-kicker {
+    margin-bottom: 10px;
+    color: #83919b;
+    font-family: Consolas, monospace;
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: .55px;
+}
+
+.dashboard-module-tile h3 {
+    margin: 0 0 7px;
+    color: #344b5c;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.dashboard-module-tile p {
+    margin: 0 0 12px;
+    color: #71808a;
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+.dashboard-tile-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 9px;
+    border-top: 1px solid #edf1f3;
+    color: #315f7d;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.dashboard-tile-action span {
+    font-size: 14px;
+}
+
+.dashboard-notice {
+    margin-top: 17px;
+    padding: 11px 14px;
+}
+
+.dashboard-notice p {
+    font-size: 10px;
+}
+
+@media (max-width: 1100px) {
+    .dashboard-module-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 850px) {
+    .dashboard-status-strip {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-modules-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .dashboard-modules-heading > p {
+        max-width: none;
+        text-align: left;
+    }
+}
+
+@media (max-width: 600px) {
+    .dashboard-hero {
+        gap: 15px;
+        padding: 18px;
+    }
+
+    .dashboard-status-panel {
+        min-height: 94px;
+        padding: 12px;
+    }
+
+    .dashboard-module-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-module-tile {
+        min-height: 145px;
     }
 }

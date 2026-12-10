@@ -17,9 +17,10 @@ inventory.runtime.matRadIsOctave = logical(matRad_cfg.isOctave);
 inventory.runtime.radiationModeEnabledInMedicalMath = 'photons (bundled datasets); photons, protons and carbon (imported CT + RTSTRUCT research path)';
 inventory.runtime.machineEnabledInMedicalMath = 'Generic';
 inventory.runtime.optimizerEnabledInMedicalMath = 'IPOPT';
-inventory.runtime.optimizationQuantityEnabledInMedicalMath = 'physicalDose';
+inventory.runtime.optimizationQuantityEnabledInMedicalMath = ...
+    'physicalDose (default); effect, RBExDose and BED are selectable for imported cases with required AlphaX/BetaX or compatible particle biological model quantities';
 inventory.runtime.note = ...
-    'Only physical-dose IPOPT optimization is used. Imported proton/carbon modes use Generic base data and HongPB; no RBE, LET, biological optimization, particle 4D or machine commissioning is enabled.';
+    'The imported-case workflow supports matRad 3.2.3 biological model selection and physical/effect/RBE-weighted/BED optimization quantities. Model availability is filtered by each installed machine file. This is discovery metadata only; it does not validate a clinical machine or tissue profile.';
 
 inventory.physicalBaseData = struct();
 inventory.physicalBaseData.availableMachineFiles = {};
@@ -33,7 +34,13 @@ inventory.physicalBaseData.genericHasAlphaX = false;
 inventory.physicalBaseData.genericHasBetaX = false;
 inventory.physicalBaseData.genericLoadError = '';
 inventory.physicalBaseData.note = ...
-    'Machine data is inspected but never edited, commissioned or calibrated by this inventory. Imported particle research mode can select Generic proton/carbon data for physical-dose HongPB calculations only.';
+    'Machine data is inspected read-only. The workstation base-data manager can stage immutable copies with SHA-256 manifests for review, but does not edit, calibrate, install or commission machine files.';
+inventory.physicalBaseData.management = struct();
+inventory.physicalBaseData.management.stagingSupported = true;
+inventory.physicalBaseData.management.sourceFilesAreImmutable = true;
+inventory.physicalBaseData.management.stagedCopiesAreUsedForPlanning = false;
+inventory.physicalBaseData.management.note = ...
+    'Staged machine-file copies are archive/review copies only. matRad calculations continue to use the installed source data.';
 
 inventory.biologicalModelRegistry = struct();
 inventory.biologicalModelRegistry.available = false;
@@ -71,6 +78,9 @@ try
             entry.machineDataType = '';
             entry.machineMetaFields = {};
             entry.machineDataFields = {};
+            entry.providedBiologicalQuantities = {};
+            entry.biologicalKernelFields = {};
+            entry.availableBiologicalModels = {};
             entry.availableDoseEngines = {};
             entry.availableSteeringGenerators = {};
             entry.availableBiologicalModels = {};
@@ -133,6 +143,11 @@ try
                 % radiation mode and the quantities supplied by the machine.
                 try
                     providedQuantities = entry.machineDataFields;
+                    entry.providedBiologicalQuantities = providedQuantities;
+                    candidateKernelFields = {'LET', 'alpha', 'beta', 'zs', ...
+                        'mAlphaDose', 'mSqrtBetaDose', 'alphaX', 'betaX'};
+                    entry.biologicalKernelFields = intersect( ...
+                        providedQuantities, candidateKernelFields, 'stable');
                     bioModels = matRad_BiologicalModel.getAvailableModels( ...
                         prefix, providedQuantities);
                     if ~isempty(bioModels)
@@ -181,6 +196,11 @@ try
 
     inventory.biologicalModelRegistry.available = true;
     inventory.biologicalModelRegistry.models = modelEntries;
+    inventory.biologicalModelRegistry.management = struct();
+    inventory.biologicalModelRegistry.management.tissueProfilesSupported = true;
+    inventory.biologicalModelRegistry.management.machineKernelsEditable = false;
+    inventory.biologicalModelRegistry.management.note = ...
+        'Named tissue AlphaX/BetaX profiles are stored separately as research drafts. Kernel files and biological machine parameters are not edited or commissioned by this manager.';
 catch ME
     inventory.biologicalModelRegistry.error = ME.message;
 end

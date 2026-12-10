@@ -266,7 +266,8 @@ async function getSessionSummary(sessionId) {
 
     return {
         summary: state.summary,
-        roleReview: state.roleReview || null
+        roleReview: state.roleReview || null,
+        patientPlan: state.patientPlan || null
     };
 }
 
@@ -361,12 +362,117 @@ async function saveStructureRoles(sessionId, submittedRoles) {
             : "No TARGET structure has been assigned. Target-directed planning remains disabled."
     };
 
+    if (state.patientPlan && state.patientPlan.status === "completed") {
+        state.patientPlan.status = "stale";
+        state.patientPlan.staleReason = "Structure roles were changed after this calculation.";
+    }
+
     await writeSession(directory, state);
 
     return {
         summary: state.summary,
-        roleReview: state.roleReview
+        roleReview: state.roleReview,
+        patientPlan: state.patientPlan || null
     };
+}
+
+async function runPatientPlan(sessionId, planConfig, runPatientMatRad) {
+    const { directory, state } = await readSession(sessionId);
+
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("Import CT and RTSTRUCT successfully before planning.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (!state.roleReview || !state.roleReview.planningReady) {
+        const error = new Error("Review all structure roles and confirm at least one TARGET before planning.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (activeImports.has(sessionId)) {
+        const error = new Error("Another matRad operation is already running for this import session.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const targetRoles = state.roleReview.roles.filter(item => item.role === "TARGET");
+    for (const target of targetRoles) {
+        const structure = state.summary.structures.find(
+            item => String(item.name || "").trim() === String(target.name || "").trim()
+        );
+        if (!structure || !(Number(structure.voxelCount) > 0)) {
+            const error = new Error("TARGET structure has no imported contour voxels: " + target.name);
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    const startedAt = new Date().toISOString();
+    state.patientPlan = {
+        status: "running",
+        startedAt,
+        message: "Imported CT research calculation is running."
+    };
+    await writeSession(directory, state);
+    activeImports.add(sessionId);
+
+    try {
+        const execution = await runPatientMatRad(directory, planConfig, state.roleReview);
+        const logsPath = path.join(directory, "patient_plan", "execution.log");
+        await fs.writeFile(logsPath, execution.logs || "", "utf8");
+
+        state.patientPlan = {
+            status: "completed",
+            startedAt,
+            completedAt: new Date().toISOString(),
+            dataset: state.summary.dataset,
+            plan: execution.results.plan || {},
+            resultsFile: "patient_plan/matRad_results.json",
+            numericResultsFile: "patient_plan/matRad_numeric_results.mat",
+            message: "Imported CT research calculation completed."
+        };
+        await writeSession(directory, state);
+
+        return {
+            patientPlan: state.patientPlan,
+            results: execution.results
+        };
+    } catch (error) {
+        state.patientPlan = {
+            status: "failed",
+            startedAt,
+            completedAt: new Date().toISOString(),
+            message: String(error.message || error).slice(0, 4000)
+        };
+        await writeSession(directory, state);
+        throw error;
+    } finally {
+        activeImports.delete(sessionId);
+    }
+}
+
+async function getPatientPlanResults(sessionId) {
+    const { directory, state } = await readSession(sessionId);
+    if (!state.patientPlan || state.patientPlan.status !== "completed") {
+        const error = new Error("No completed imported CT research calculation is available.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const resultsPath = path.join(directory, "patient_plan", "matRad_results.json");
+    try {
+        const text = await fs.readFile(resultsPath, "utf8");
+        return JSON.parse(text);
+    } catch (error) {
+        if (error.code === "ENOENT") {
+            const missing = new Error("The saved imported CT planning result file was not found.");
+            missing.statusCode = 404;
+            throw missing;
+        }
+        throw error;
+    }
 }
 
 async function deleteSession(sessionId) {
@@ -384,5 +490,7 @@ module.exports = {
     storeDicomFile,
     importSession,
     getSessionSummary,
+    runPatientPlan,
+    getPatientPlanResults,
     deleteSession
 };

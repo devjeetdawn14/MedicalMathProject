@@ -162,14 +162,31 @@ busy: false,
         return palette[index % palette.length];
     }
 
+    function getBiologicalQuantityKey(metric) {
+        return metric === "bed" ? "BED" : metric;
+    }
+
     function getDoseGrid(structure) {
         if (!structure || !structure.dvh) return [];
 
         const metric = state.doseMetric || "physical";
+        const fractionCount = Number(state.results?.plan?.numOfFractions || 1);
+
+        if (metric !== "physical" && metric !== "eqd2") {
+            const key = getBiologicalQuantityKey(metric);
+            const biological = structure.biologicalDvh?.[key];
+            if (biological && Array.isArray(biological.doseGrid)) {
+                const values = biological.doseGrid.map(Number);
+                if (state.doseMode === "total_course" && biological.isDoseQuantity === true) {
+                    return values.map(value => value * fractionCount);
+                }
+                return values;
+            }
+        }
+
         const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
         const perFraction = structure.dvh.doseGridPerFractionGy ||
             structure.dvh.doseGrid || [];
-        const fractionCount = Number(state.results?.plan?.numOfFractions || 1);
 
         if (metric === "bed" || metric === "eqd2") {
             if (!isPhotonPlan) return [];
@@ -193,18 +210,41 @@ busy: false,
             }
             return perFraction.map(value => Number(value) * fractionCount);
         }
-
         return perFraction;
     }
 
     function getVolumeGrid(structure) {
+        const metric = state.doseMetric || "physical";
+        if (metric !== "physical" && metric !== "eqd2") {
+            const biological = structure?.biologicalDvh?.[getBiologicalQuantityKey(metric)];
+            if (Array.isArray(biological?.volumePoints)) return biological.volumePoints;
+        }
         return structure?.dvh?.volumePoints || [];
     }
 
     function getMetrics(structure) {
         const metric = state.doseMetric || "physical";
-        const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
+        const fractionCount = Number(state.results?.plan?.numOfFractions || 1);
+
+        if (metric !== "physical" && metric !== "eqd2") {
+            const key = getBiologicalQuantityKey(metric);
+            const biological = structure.biologicalMetrics?.[key];
+            if (biological) {
+                const display = { ...biological };
+                const isDoseQuantity = structure.biologicalDvh?.[key]?.isDoseQuantity === true;
+                if (state.doseMode === "total_course" && isDoseQuantity) {
+                    ["mean", "min", "max", "D_2", "D_5", "D_95", "D_98"].forEach(field => {
+                        if (Number.isFinite(Number(display[field]))) {
+                            display[field] = Number(display[field]) * fractionCount;
+                        }
+                    });
+                }
+                return display;
+            }
+        }
+
         if (metric === "bed" || metric === "eqd2") {
+            const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
             if (!isPhotonPlan) return {};
             const source = structure.metricsPerFractionGy || {};
             const ratio = Number(structure.biologicalParameters?.alphaBetaRatioGy);
@@ -214,20 +254,19 @@ busy: false,
                 return {};
             }
 
-            const fractions = Number(state.results?.plan?.numOfFractions || 1);
             const transformed = {};
             ["mean", "min", "max", "D_2", "D_5", "D_95", "D_98"].forEach(field => {
                 if (field === "mean") {
                     transformed[field] = window.medicalMathBiologicalDose.transformMeanDose(
                         structure.dvh.doseGridPerFractionGy || structure.dvh.doseGrid || [],
                         structure.dvh.volumePoints || [],
-                        fractions,
+                        fractionCount,
                         ratio,
                         metric
                     );
                 } else if (Number.isFinite(Number(source[field]))) {
                     transformed[field] = window.medicalMathBiologicalDose.transformDose(
-                        Number(source[field]), fractions, ratio, metric
+                        Number(source[field]), fractionCount, ratio, metric
                     );
                 }
             });
@@ -235,56 +274,69 @@ busy: false,
         }
 
         if (state.doseMode === "total_course") {
-            return structure.metricsTotalCourseGy ||
-                structure.metrics || {};
+            return structure.metricsTotalCourseGy || structure.metrics || {};
         }
-
-        return structure.metricsPerFractionGy ||
-            structure.metrics || {};
+        return structure.metricsPerFractionGy || structure.metrics || {};
     }
 
     function updateBiologicalDoseNote() {
         const mode = state.doseMetric || "physical";
         const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
-        const available = isPhotonPlan ? structures().filter(item =>
+        const model = String(state.results?.biologicalAnalysis?.model || "none");
+        const exported = new Set(state.results?.biologicalAnalysis?.quantities || []);
+        const photonLqAvailable = isPhotonPlan && structures().some(item =>
             item.biologicalParameters?.available === true &&
             Number(item.biologicalParameters.alphaBetaRatioGy) > 0
-        ) : [];
+        );
 
         if (el.biologicalDoseMode) {
             Array.from(el.biologicalDoseMode.options).forEach(option => {
-                option.disabled = option.value !== "physical" &&
-                (!isPhotonPlan || available.length === 0);
+                if (option.value === "physical") option.disabled = false;
+                else if (option.value === "bed") option.disabled = !(exported.has("BED") || photonLqAvailable);
+                else if (option.value === "eqd2") option.disabled = !photonLqAvailable;
+                else option.disabled = !exported.has(option.value);
             });
+            const selected = el.biologicalDoseMode.selectedOptions?.[0];
+            if (selected?.disabled) {
+                state.doseMetric = "physical";
+                el.biologicalDoseMode.value = "physical";
+            }
         }
 
         if (!el.biologicalDoseNote) return;
-        if (!isPhotonPlan) {
-            el.biologicalDoseNote.textContent =
-                "This is a particle physical-dose result (Gy). BED/EQD2 are disabled because photon AlphaX/BetaX values must not be applied automatically to proton/carbon dose.";
-            return;
-        }
         if (mode === "physical") {
+            const summary = state.results?.biologicalAnalysis?.available
+                ? " Native matRad biological outputs are available from model " + model + "."
+                : "";
             el.biologicalDoseNote.textContent =
-                "Physical dose is the matRad calculation output. BED/EQD2 post-processing is available only for photon results with reviewed AlphaX and BetaX values for each structure.";
+                "Physical dose is the matRad calculation output. Other dose quantities are enabled only when they were generated by a compatible biological model." +
+                summary;
             return;
         }
 
-        const missing = structures().length - available.length;
-        const metricLabel = mode === "bed" ? "BED" : "EQD2";
-        const parameterSummary = available.map(item => {
-            const alphaX = Number(item.biologicalParameters.alphaX);
-            const betaX = Number(item.biologicalParameters.betaX);
-            const ratio = Number(item.biologicalParameters.alphaBetaRatioGy);
-            return item.name + " (αX " + alphaX.toPrecision(3) +
-                ", βX " + betaX.toPrecision(3) +
-                ", α/β " + ratio.toPrecision(3) + " Gy)";
-        }).join("; ");
+        if (mode === "bed" || mode === "eqd2") {
+            if (exported.has("BED") && mode === "bed") {
+                el.biologicalDoseNote.textContent =
+                    "BED is exported from the selected matRad biological model and is shown separately from physical dose. Values depend on the selected model and tissue parameters.";
+            } else {
+                el.biologicalDoseNote.textContent =
+                    "Photon LQ-derived " + (mode === "bed" ? "BED" : "EQD2") +
+                    " uses the reviewed per-structure AlphaX/BetaX values. Research post-processing only.";
+            }
+            return;
+        }
+
+        const units = {
+            effect: "LQ effect (model units)",
+            RBExDose: "Gy(RBE)",
+            RBE: "dimensionless",
+            alpha: "Gy^-1",
+            beta: "Gy^-2"
+        };
         el.biologicalDoseNote.textContent =
-            available.length + " structure(s) shown using LQ-derived " + metricLabel +
-            " with reviewed parameters: " + parameterSummary + ". " +
-            (missing ? missing + " structure(s) are omitted because valid AlphaX and BetaX were not supplied. " : "") +
-            "Research post-processing only; this is not variable-RBE modelling or clinical dose guidance.";
+            "Showing native matRad " + mode + " output (" + (units[mode] || "model units") +
+            ") from biological model " + model +
+            ". Confirm the installed machine/model compatibility and parameter provenance; research use only.";
     }
 
     function formatNumber(value) {
@@ -1125,26 +1177,34 @@ busy: false,
         }
         updateBiologicalDoseNote();
 
-        if (state.doseMetric === "bed") {
-            el.chartUnit.textContent = "LQ BED · Gy";
-            if (el.doseAxisLabel) el.doseAxisLabel.textContent = "BED (Gy)";
-        } else if (state.doseMetric === "eqd2") {
-            el.chartUnit.textContent = "LQ EQD2 · Gy";
-            if (el.doseAxisLabel) el.doseAxisLabel.textContent = "EQD2 (Gy)";
-        } else {
+        const metricLabels = {
+            physical: { label: "Physical dose", unit: "Gy" },
+            bed: { label: "BED", unit: "Gy BED" },
+            eqd2: { label: "EQD2", unit: "Gy EQD2" },
+            effect: { label: "Biological effect", unit: "LQ model units" },
+            RBExDose: { label: "RBE-weighted dose", unit: "Gy(RBE)" },
+            RBE: { label: "RBE", unit: "dimensionless" },
+            alpha: { label: "Alpha", unit: "Gy^-1" },
+            beta: { label: "Beta", unit: "Gy^-2" }
+        };
+        const info = metricLabels[state.doseMetric] || metricLabels.physical;
+        const isDoseQuantity = ["physical", "bed", "eqd2", "RBExDose"].includes(state.doseMetric);
+        if (state.doseMetric === "physical" || state.doseMetric === "eqd2") {
             el.chartUnit.textContent = state.doseMode === "total_course"
-                ? `Total course · ${state.results?.dose?.unit || "Gy"}`
-                : `Per fraction · ${state.results?.dose?.unit || "Gy"}`;
-            if (el.doseAxisLabel) {
-                el.doseAxisLabel.textContent = state.doseMode === "total_course"
-                    ? "Dose (Gy, total course)"
-                    : "Dose (Gy per fraction)";
-            }
+                ? "Total course · " + info.unit
+                : "Per fraction · " + info.unit;
+        } else if (isDoseQuantity && state.doseMode === "total_course") {
+            el.chartUnit.textContent = "Total course · " + info.unit;
+        } else {
+            el.chartUnit.textContent = info.unit;
+        }
+        if (el.doseAxisLabel) {
+            el.doseAxisLabel.textContent = info.label + " (" + info.unit + ")";
         }
 
         document.querySelectorAll("[data-dose-mode]").forEach(button => {
             const active = button.dataset.doseMode === state.doseMode;
-            button.disabled = state.doseMetric !== "physical";
+            button.disabled = !isDoseQuantity || state.doseMetric !== "physical";
             button.classList.toggle("is-active", active);
             button.setAttribute("aria-pressed", String(active));
         });

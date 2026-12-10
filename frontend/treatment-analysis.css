@@ -326,6 +326,19 @@
     margin-bottom: 7px;
 }
 
+.ta-chart-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.ta-chart-tools button {
+    padding: 6px 9px;
+    font-size: 9px;
+}
+
 .ta-unit-label {
     color: #687984;
     font-size: 10px;
@@ -564,6 +577,10 @@
 
     #taDvhCanvas {
         height: 300px;
+    }
+
+    .ta-chart-tools {
+        justify-content: flex-start;
     }
 
     .ta-chart-heading {

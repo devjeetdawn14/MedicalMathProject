@@ -20,7 +20,7 @@
     <title>Medical Math | Research Workstation</title>
     <link rel="stylesheet" href="style.css?v=2">
     <link rel="stylesheet" href="app-shell.css?v=2">
-    <link rel="stylesheet" href="treatment-analysis.css?v=2">
+    <link rel="stylesheet" href="treatment-analysis.css?v=3">
     <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=2">
@@ -1364,7 +1364,13 @@
                                 <h3>Cumulative dose-volume histogram</h3>
                                 <p>Structure volume remaining above each dose level.</p>
                             </div>
-                            <span class="ta-unit-label" id="taChartUnit">Total course Â· Gy</span>
+                            <div class="ta-chart-tools">
+                                <button type="button" class="ta-button-secondary"
+                                    id="taExportDvhCSVButton" disabled>
+                                    Export DVH CSV
+                                </button>
+                                <span class="ta-unit-label" id="taChartUnit">Total course Â· Gy</span>
+                            </div>
                         </div>
 
                         <div class="ta-chart-container">
@@ -1580,7 +1586,7 @@
     <script src="matrad-reference.js"></script>
     <script src="planning-objectives.js?v=1"></script>
     <script src="planning-constraints.js?v=1"></script>
-    <script src="treatment-analysis.js?v=5"></script>
+    <script src="treatment-analysis.js?v=6"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>
 

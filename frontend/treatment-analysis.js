@@ -810,6 +810,93 @@ busy: false,
         return `"${text.replace(/"/g, '""')}"`;
     }
 
+    function exportDvhCurvesCSV() {
+        const currentResults = state.results;
+        const sourceStructures = Array.isArray(currentResults?.structures)
+            ? currentResults.structures
+            : [];
+
+        if (!sourceStructures.length) {
+            setStatus("Load a completed matRad result before exporting DVH curves.", "error");
+            return;
+        }
+
+        const fractions = Number(currentResults.plan?.numOfFractions || 1);
+        const rows = [
+            ["Medical Math - Cumulative DVH Curve Data"],
+            ["Dataset", currentResults.plan?.dataset || currentResults.provenance?.dataset || "Not specified"],
+            ["Plan", currentResults.plan?.name || "Not specified"],
+            ["Fractions", fractions],
+            ["Dose columns", "Both per-fraction and total-course dose are included"],
+            [],
+            [
+                "Structure",
+                "Curve point",
+                "Dose per fraction (Gy)",
+                "Total course dose (Gy)",
+                "Volume remaining (%)"
+            ]
+        ];
+
+        let exportedPoints = 0;
+        sourceStructures.forEach(structure => {
+            const dvh = structure?.dvh || {};
+            const perFraction = dvh.doseGridPerFractionGy || dvh.doseGrid || [];
+            const totalCourse = dvh.doseGridTotalCourseGy ||
+                perFraction.map(value => Number(value) * fractions);
+            const volume = dvh.volumePoints || [];
+
+            if (!Array.isArray(perFraction) || !Array.isArray(totalCourse) ||
+                !Array.isArray(volume) || perFraction.length < 2 ||
+                perFraction.length !== totalCourse.length ||
+                perFraction.length !== volume.length) {
+                return;
+            }
+
+            for (let index = 0; index < perFraction.length; index += 1) {
+                rows.push([
+                    structure.name || "Unnamed structure",
+                    index + 1,
+                    perFraction[index],
+                    totalCourse[index],
+                    volume[index]
+                ]);
+                exportedPoints += 1;
+            }
+        });
+
+        if (!exportedPoints) {
+            setStatus("The loaded result does not contain exportable DVH curve arrays.", "error");
+            return;
+        }
+
+        rows.push([]);
+        rows.push([
+            "Note",
+            "Cumulative dose-volume data for descriptive educational/research analysis only. Not for clinical decision-making."
+        ]);
+
+        const csv = "\uFEFF" + rows
+            .map(row => row.map(csvEscape).join(","))
+            .join("\r\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const date = new Date().toISOString().slice(0, 10);
+
+        link.href = url;
+        link.download = "MedicalMath_DVH_Curves_" + date + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+
+        setStatus(
+            "Exported " + exportedPoints + " DVH points across the available structures.",
+            "success"
+        );
+    }
+
     function exportCustomMetricsCSV() {
         if (!lastCustomEvaluationRows.length) {
             setStatus("Calculate custom metrics before exporting CSV.", "error");
@@ -924,6 +1011,15 @@ busy: false,
         renderStructureRoleControls();
         updateCustomDoseUnit();
         taExportCustomCSVButton.disabled = true;
+        const dvhExportButton = $("taExportDvhCSVButton");
+        if (dvhExportButton) {
+            dvhExportButton.disabled = !results.structures.some(structure => {
+                const dose = structure?.dvh?.doseGridPerFractionGy ||
+                    structure?.dvh?.doseGrid || [];
+                const volume = structure?.dvh?.volumePoints || [];
+                return dose.length > 1 && dose.length === volume.length;
+            });
+        }
     }
 
     async function loadResults() {
@@ -2292,6 +2388,10 @@ busy: false,
         $("taExportCustomCSVButton").addEventListener(
             "click",
             exportCustomMetricsCSV
+        );
+        $("taExportDvhCSVButton").addEventListener(
+            "click",
+            exportDvhCurvesCSV
         );
 
         $("taCustomDPercent").addEventListener("change", () => {

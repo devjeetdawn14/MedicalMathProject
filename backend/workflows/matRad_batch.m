@@ -14,16 +14,14 @@
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %% set matRad runtime configuration
-fprintf('MEDICALMATH_STAGE|initialization|Loading matRad runtime and TG-119 dataset.\n');
+fprintf('MEDICALMATH_STAGE|initialization|Loading matRad runtime.\n');
 fflush(stdout);
-matRad_rc
-
-% TG-119 remains the explicitly selected demonstration dataset.
-load TG119.mat
+matRadRuntimeConfig = matRad_rc();
 
 % Default values preserve the previously tested workflow.
 medicalMathConfig = struct();
 
+medicalMathConfig.dataset = 'TG119';
 medicalMathConfig.numOfFractions = 30;
 medicalMathConfig.maxIterations = 500;
 medicalMathConfig.convergenceTolerance = 1e-10;
@@ -84,6 +82,58 @@ if exist(configPath, 'file')
         error('Could not read planning configuration: %s', configError.message);
     end
 end
+
+% Older planning_config.json files created before dataset selection default to TG-119.
+if ~isfield(medicalMathConfig, 'dataset') || isempty(medicalMathConfig.dataset)
+    medicalMathConfig.dataset = 'TG119';
+end
+
+datasetKey = upper(strtrim(char(medicalMathConfig.dataset)));
+switch datasetKey
+    case 'TG119'
+        datasetFilename = 'TG119.mat';
+        datasetLabel = 'TG-119';
+    case 'PROSTATE'
+        datasetFilename = 'PROSTATE.mat';
+        datasetLabel = 'CORT — Prostate';
+    case 'LIVER'
+        datasetFilename = 'LIVER.mat';
+        datasetLabel = 'CORT — Liver';
+    case 'HEAD_AND_NECK'
+        datasetFilename = 'HEAD_AND_NECK.mat';
+        datasetLabel = 'CORT — Head and Neck';
+    otherwise
+        error('Unsupported built-in dataset "%s".', datasetKey);
+end
+
+if ~isfield(matRadRuntimeConfig, 'matRadRoot') || isempty(matRadRuntimeConfig.matRadRoot)
+    error('matRad runtime did not expose its installation root.');
+end
+
+datasetPath = fullfile( ...
+    matRadRuntimeConfig.matRadRoot, 'matRad', 'phantoms', datasetFilename);
+if exist(datasetPath, 'file') ~= 2
+    error('Bundled matRad dataset file was not found: %s', datasetPath);
+end
+
+datasetVariables = load(datasetPath);
+if ~isfield(datasetVariables, 'ct') || ...
+        ~isfield(datasetVariables, 'cst') || ...
+        isempty(datasetVariables.ct) || isempty(datasetVariables.cst)
+    error('Dataset %s does not contain non-empty ct and cst variables.', datasetLabel);
+end
+
+ct = datasetVariables.ct;
+cst = datasetVariables.cst;
+medicalMathConfig.dataset = datasetKey;
+medicalMathConfig.datasetLabel = datasetLabel;
+
+if ~isfield(medicalMathConfig, 'planName') || isempty(medicalMathConfig.planName)
+    medicalMathConfig.planName = [datasetLabel ' photon research plan'];
+end
+
+fprintf('MEDICALMATH_STAGE|dataset_loaded|Loaded %s from the bundled matRad dataset library.\n', datasetLabel);
+fflush(stdout);
 
 % Set treatment-plan metadata.
 pln.numOfFractions = double(medicalMathConfig.numOfFractions);

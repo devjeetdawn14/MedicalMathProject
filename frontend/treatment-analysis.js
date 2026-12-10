@@ -116,6 +116,23 @@ busy: false,
         return payload;
     }
 
+    function optimizerSummary(results) {
+        const optimization = results && results.optimization;
+        if (!optimization) return "";
+
+        const status = optimization.statusMessage ||
+            optimization.status ||
+            "status unavailable";
+        const iterations = optimization.iterations ??
+            optimization.iter ??
+            optimization.iter_count;
+
+        return " Optimizer: " + status +
+            (Number.isFinite(Number(iterations))
+                ? " (" + Number(iterations) + " iterations)."
+                : ".");
+    }
+
     function structures() {
         return state.results && Array.isArray(state.results.structures)
             ? state.results.structures
@@ -922,7 +939,8 @@ busy: false,
             const payload = await requestJSON(`${API_BASE}/results`);
             useResults(payload.results);
             setStatus(
-                `Loaded ${structures().length} structures from ${state.results.plan?.name || "the latest matRad plan"}.`,
+                `Loaded ${structures().length} structures from ${state.results.plan?.name || "the latest matRad plan"}.` +
+                    optimizerSummary(state.results),
                 "success"
             );
         } catch (error) {
@@ -2331,7 +2349,8 @@ busy: false,
             useResults(results);
             state.hasRunThisPage = true;
             setStatus(
-                `Loaded ${structures().length} structures from ${sourceLabel}.`,
+                `Loaded ${structures().length} structures from ${sourceLabel}.` +
+                    optimizerSummary(results),
                 "success"
             );
             el.refreshButton.disabled = false;

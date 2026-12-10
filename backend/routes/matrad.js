@@ -11,7 +11,7 @@
 const express = require("express");
 const router = express.Router();
 
-const { runMatRad, getMatRadResults, getExecutionStatus } = require("../services/octave");
+const { runMatRad, getMatRadResults, getExecutionStatus, inspectEngineResources } = require("../services/octave");
 const workspaceStore = require("../services/workspace-store");
 
 const DEFAULT_PLAN = {
@@ -385,6 +385,24 @@ router.get("/status", (req, res) => {
             dataset: "TG-119"
         }
     });
+});
+
+router.get("/resources", async (req, res) => {
+    try {
+        const inventory = await inspectEngineResources();
+        res.json({
+            status: "success",
+            message: "Read-only matRad resource inventory completed.",
+            resources: inventory.resources,
+            logs: inventory.logs
+        });
+    } catch (error) {
+        res.status(500).json({
+            status: "error",
+            message: "Could not inspect installed matRad resources.",
+            error: error.message
+        });
+    }
 });
 
 router.get("/results", async (req, res) => {

@@ -32,24 +32,15 @@ test("desktop sidebar keeps its navigation independently scrollable", () => {
 });
 
 test("research inventory tables keep readable columns inside horizontal scroll wrappers", () => {
-    assert.match(
-        researchTools,
-        /table\\.className = "ta-resource-table ta-resource-table-" \\+ headers\\.length \\+ "-columns";/
+    assert.ok(
+        researchTools.includes('table.className = "ta-resource-table ta-resource-table-" + headers.length + "-columns";')
     );
-    assert.match(
-        researchToolsCss,
-        /\\.ta-resource-table-scroll\\s*\\{[^}]*overflow-x:\\s*auto/
-    );
-    assert.match(
-        researchToolsCss,
-        /\\.ta-resource-table-10-columns\\s*\\{\\s*min-width:\\s*1120px;/
-    );
-    assert.match(
-        researchToolsCss,
-        /\\.ta-resource-table-7-columns\\s*\\{\\s*min-width:\\s*820px;/
-    );
-  });
-  
+    assert.ok(researchToolsCss.includes("overflow-x: auto; overflow-y: hidden;"));
+    assert.ok(researchToolsCss.includes(".ta-resource-table-10-columns { min-width: 1120px; }"));
+    assert.ok(researchToolsCss.includes(".ta-resource-table-7-columns { min-width: 820px; }"));
+    assert.ok(researchToolsCss.includes(".ta-resource-table-5-columns { min-width: 640px; }"));
+});
+
 test("DVH note and graph remain inside the same chart panel", () => {
     const panelStart = html.indexOf('<section class="ta-chart-panel" id="taDVHAnalysis">');
     const panelEnd = html.indexOf("</section>", panelStart);

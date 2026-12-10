@@ -1168,6 +1168,7 @@ busy: false,
         const oarEnabled = $("taOarObjectiveEnabled").checked;
 
         return {
+            dataset: $("taConfigDataset").value || "TG119",
             radiationMode: "photons",
             machine: "Generic",
             numOfFractions: readNumber(
@@ -1225,6 +1226,40 @@ busy: false,
                 }
             }
         };
+    }
+
+    function syncDatasetControls() {
+        const dataset = $("taConfigDataset").value || "TG119";
+        const isTg119 = dataset === "TG119";
+        const metadata = {
+            TG119: {
+                label: "TG-119 benchmark",
+                note: "Loads matRad's bundled TG-119 CT and structure set. This is a demonstration dataset, not an imported patient case."
+            },
+            PROSTATE: {
+                label: "CORT — Prostate",
+                note: "Loads the native matRad CORT Prostate CT and structure set. The dataset's bundled objectives are retained unless Advanced structure objectives are supplied."
+            },
+            LIVER: {
+                label: "CORT — Liver",
+                note: "Loads the native matRad CORT Liver CT and structure set. The dataset's bundled objectives are retained unless Advanced structure objectives are supplied."
+            },
+            HEAD_AND_NECK: {
+                label: "CORT — Head and Neck",
+                note: "Loads the native matRad CORT Head and Neck CT and structure set. The dataset's bundled objectives are retained unless Advanced structure objectives are supplied."
+            }
+        };
+        const selected = metadata[dataset] || metadata.TG119;
+
+        $("taDatasetBadge").textContent = selected.label;
+        $("taDatasetNote").textContent = selected.note;
+        $("taTg119ObjectiveConfig").hidden = !isTg119;
+
+        if (!isTg119) {
+            $("taTargetObjectiveEnabled").checked = false;
+            $("taOarObjectiveEnabled").checked = false;
+            syncObjectiveInputs();
+        }
     }
 
     function syncObjectiveInputs() {
@@ -2252,6 +2287,8 @@ busy: false,
     }
 
     function applyPlanningPreset(config) {
+        $("taConfigDataset").value = config.dataset || "TG119";
+        syncDatasetControls();
         $("taConfigFractions").value = config.numOfFractions ?? 30;
         $("taConfigBeamlet").value = config.beamletWidthMm ?? 5;
         $("taConfigGrid").value = config.doseGridResolutionMm ?? 5;
@@ -2394,10 +2431,12 @@ busy: false,
             renderAnalysis();
         });
 
+        $("taConfigDataset").addEventListener("change", syncDatasetControls);
         $("taTargetObjectiveEnabled").addEventListener("change", syncObjectiveInputs);
         $("taOarObjectiveEnabled").addEventListener("change", syncObjectiveInputs);
         window.medicalMathPlanningObjectives?.init();
         syncObjectiveInputs();
+        syncDatasetControls();
 
         el.refreshButton.addEventListener("click", loadResults);
         el.runButton.addEventListener("click", runCalculation);

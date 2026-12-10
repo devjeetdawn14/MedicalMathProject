@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="style.css?v=2">
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=2">
-    <link rel="stylesheet" href="planning-objectives.css?v=1">
+    <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=1">
     <link rel="stylesheet" href="structure-role-review.css?v=1">
@@ -1078,6 +1078,22 @@
                     </p>
                 </section>
 
+                <section class="ta-advanced-objectives ta-advanced-constraints" aria-labelledby="taAdvancedConstraintsTitle">
+                    <div class="ta-advanced-objectives-heading">
+                        <div>
+                            <h4 id="taAdvancedConstraintsTitle">Hard dose constraints</h4>
+                            <p>Add explicit minimum-dose constraints for TARGETs or maximum-dose constraints for OARs. Values are entered in Gy per fraction.</p>
+                        </div>
+                        <button type="button" id="taAddConstraintButton">Add constraint</button>
+                    </div>
+                    <div id="taAdvancedConstraintList" class="ta-advanced-objective-list">
+                        <p class="ta-advanced-objective-empty">No hard dose constraints added.</p>
+                    </div>
+                    <p class="ta-advanced-objectives-note">
+                        Constraints are used by the imported CT research-planning workflow and do not change the TG-119 demonstration configuration.
+                    </p>
+                </section>
+
                 <p class="ta-config-note">
                     Radiation mode: photons Â· Machine: Generic Â· Optimization quantity: physical dose.
                     The calculation runner currently uses the TG-119 demonstration dataset. Browser-imported
@@ -1532,7 +1548,8 @@
     <script src="script.js?v=3"></script>
     <script src="matrad-reference.js"></script>
     <script src="planning-objectives.js?v=1"></script>
-    <script src="treatment-analysis.js?v=3"></script>
+    <script src="planning-constraints.js?v=1"></script>
+    <script src="treatment-analysis.js?v=4"></script>
     <script src="dose-import.js?v=1"></script>
 
 </body>

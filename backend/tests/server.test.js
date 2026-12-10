@@ -43,7 +43,7 @@ test("backend health route is available from a created Express app", async t => 
 });
 
 test("backend CORS allows only the configured local frontend origins", async t => {
-    const server = http.createServer(createApp({ host: "127.0.0.1", port: 0 }));
+    const server = http.createServer(createApp({ host: "127.0.0.1", port: 5000 }));
     await listen(server);
     t.after(() => close(server));
 

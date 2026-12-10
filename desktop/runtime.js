@@ -63,17 +63,25 @@ function verifyOctaveExecutable(executable, options = {}) {
 
 async function verifyMatRadRoot(rootPath) {
     const root = path.resolve(rootPath);
-    const [rootStat, rcStat, baseDataStat] = await Promise.all([
+    const sourceRoot = path.join(root, "matRad");
+    const [rootStat, rcStat, sourceStat, configStat, baseDataStat] = await Promise.all([
         fs.stat(root).catch(() => null),
         fs.stat(path.join(root, "matRad_rc.m")).catch(() => null),
-        fs.stat(path.join(root, "basedata")).catch(() => null)
+        fs.stat(sourceRoot).catch(() => null),
+        fs.stat(path.join(sourceRoot, "MatRad_Config.m")).catch(() => null),
+        fs.stat(path.join(sourceRoot, "basedata")).catch(() => null)
     ]);
 
+    // matRad 3.2.3 keeps matRad_rc.m at the repository root, while its
+    // implementation and basedata module live inside the nested matRad folder.
     if (!rootStat || !rootStat.isDirectory() ||
         !rcStat || !rcStat.isFile() ||
+        !sourceStat || !sourceStat.isDirectory() ||
+        !configStat || !configStat.isFile() ||
         !baseDataStat || !baseDataStat.isDirectory()) {
         throw new Error(
-            "The matRad installation is incomplete. Expected matRad_rc.m and basedata under " + root
+            "The matRad installation is incomplete. Expected matRad_rc.m at the repository root and " +
+            "matRad/MatRad_Config.m plus matRad/basedata under " + root
         );
     }
 

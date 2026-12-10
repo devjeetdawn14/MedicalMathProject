@@ -1,7 +1,7 @@
-% Medical Math - imported CT + RTSTRUCT photon research planning workflow
+% Medical Math - imported CT + RTSTRUCT research planning workflow
 % Educational/research use only. This script is separate from the TG-119 demo.
-% It loads a session-local patient_data.mat, applies reviewed structure roles
-% to an in-memory cst copy, and never modifies the original imported MAT file.
+% It supports photons, protons and carbon with Generic matRad base data,
+% physical-dose optimization only, and never edits the imported MAT file.
 
 fprintf('MEDICALMATH_STAGE|initialization|Preparing imported CT research planning workflow.\n');
 fflush(stdout);
@@ -327,12 +327,18 @@ for i = 1:numel(targetIndices)
     end
 end
 
-fprintf('MEDICALMATH_STAGE|plan_setup|Preparing photon IMRT configuration.\n');
+radiationMode = char(planConfig.radiationMode);
+if strcmp(radiationMode, 'photons')
+    planLabel = 'photon IMRT';
+else
+    planLabel = [radiationMode ' IMPT'];
+end
+fprintf('MEDICALMATH_STAGE|plan_setup|Preparing %s physical-dose research configuration.\\n', planLabel);
 fflush(stdout);
 
 pln = struct();
 pln.numOfFractions = double(planConfig.numOfFractions);
-pln.radiationMode = 'photons';
+pln.radiationMode = radiationMode;
 pln.machine = 'Generic';
 pln.bioModel = 'none';
 if syntheticMotion.enabled
@@ -352,8 +358,18 @@ else
 end
 
 gridResolution = double(planConfig.doseGridResolutionMm);
-% Explicit matRad photon SVD pencil-beam dose engine.
-pln.propDoseCalc.engine = 'SVDPB';
+if strcmp(radiationMode, 'photons')
+    % Photon IMRT uses the supported SVD pencil-beam dose engine.
+    pln.propDoseCalc.engine = 'SVDPB';
+else
+    % Particle IMPT uses the bundled Generic proton/carbon machine data
+    % and matRad's analytical Hong particle pencil-beam engine. Biological
+    % and RBE-weighted calculations are deliberately disabled here.
+    pln.propDoseCalc.engine = 'HongPB';
+    pln.propDoseCalc.calcLET = false;
+    pln.propStf.longitudinalSpotSpacing = ...
+        double(planConfig.longitudinalSpotSpacingMm);
+end
 pln.propDoseCalc.doseGrid.resolution.x = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.y = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.z = gridResolution;
@@ -378,7 +394,7 @@ fprintf('MEDICALMATH_STAGE|dose_influence|Calculating the dose influence matrix 
 fflush(stdout);
 dij = matRad_calcDoseInfluence(ct, cst, stf, pln);
 
-fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing photon fluence for the imported dataset.\n');
+fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing %s physical-dose fluence for the imported dataset.\\n', radiationMode);
 fflush(stdout);
 resultGUI = matRad_fluenceOptimization(dij, cst, pln);
 
@@ -429,12 +445,16 @@ if forwardDoseVerification.requested
     fprintf('MEDICALMATH_STAGE|forward_dose|Recalculating imported-case dose directly from optimized fluence weights.\\n');
     fflush(stdout);
 
-    if ~isfield(resultGUI, 'wUnsequenced') || isempty(resultGUI.wUnsequenced)
+    if isfield(resultGUI, 'wUnsequenced') && ~isempty(resultGUI.wUnsequenced)
+        forwardWeights = resultGUI.wUnsequenced;
+    elseif isfield(resultGUI, 'w') && ~isempty(resultGUI.w)
+        forwardWeights = resultGUI.w;
+    else
         error('Forward-dose verification requested, but optimized fluence weights are unavailable.');
     end
 
     forwardEngine = DoseEngines.matRad_DoseEngineBase.getEngineFromPln(pln);
-    forwardResult = forwardEngine.calcDoseForward(ct, cst, stf, resultGUI.wUnsequenced);
+    forwardResult = forwardEngine.calcDoseForward(ct, cst, stf, forwardWeights);
 
     if ~isfield(forwardResult, 'physicalDose') || ...
             ~isequal(size(forwardResult.physicalDose), size(resultGUI.physicalDose))

@@ -157,6 +157,52 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         throw new Error("runForwardDoseCheck must be true or false.");
     }
 
+    const syntheticMotionInput = body.syntheticMotion === undefined
+        ? {}
+        : body.syntheticMotion;
+    if (!syntheticMotionInput || typeof syntheticMotionInput !== "object" ||
+        Array.isArray(syntheticMotionInput)) {
+        throw new Error("syntheticMotion must be an object.");
+    }
+    const syntheticMotionEnabled = syntheticMotionInput.enabled ?? false;
+    if (typeof syntheticMotionEnabled !== "boolean") {
+        throw new Error("Synthetic 4D motion enabled must be true or false.");
+    }
+    const syntheticMotion = {
+        enabled: syntheticMotionEnabled,
+        phaseCount: numberInRange(
+            syntheticMotionInput.phaseCount ?? 5,
+            "Synthetic 4D phase count",
+            2,
+            8,
+            true
+        ),
+        motionPeriodSeconds: numberInRange(
+            syntheticMotionInput.motionPeriodSeconds ?? 2.5,
+            "Synthetic respiratory motion period",
+            0.5,
+            10
+        ),
+        amplitudeMmXYZ: (() => {
+            const amplitude = syntheticMotionInput.amplitudeMmXYZ ?? [5, 0, 0];
+            if (!Array.isArray(amplitude) || amplitude.length !== 3) {
+                throw new Error("Synthetic 4D amplitude must contain X, Y and Z millimetres.");
+            }
+            return amplitude.map((value, index) =>
+                numberInRange(
+                    value,
+                    "Synthetic 4D amplitude " + ["X", "Y", "Z"][index],
+                    -20,
+                    20
+                )
+            );
+        })()
+    };
+    if (syntheticMotion.enabled &&
+        syntheticMotion.amplitudeMmXYZ.every(value => value === 0)) {
+        throw new Error("Synthetic 4D motion requires a non-zero displacement amplitude.");
+    }
+
     if (!roleReview || !Array.isArray(roleReview.roles) || roleReview.roles.length !== structures.length) {
         throw new Error("Review and save the role of every imported structure before planning.");
     }
@@ -301,6 +347,7 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         ),
         runDAO,
         runForwardDoseCheck: body.runForwardDoseCheck ?? false,
+        syntheticMotion,
         objectiveDefinitions,
         constraintDefinitions
     };

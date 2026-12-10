@@ -1,6 +1,6 @@
 /*
  * Medical Math — local development frontend server.
- * Serves only the frontend directory and binds to loopback by default.
+ * Serves the frontend and proxies same-origin API requests to the loopback backend.
  */
 "use strict";
 

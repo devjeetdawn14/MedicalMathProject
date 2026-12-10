@@ -2315,6 +2315,19 @@ busy: false,
         refreshWorkspaceData();
     }
 
+    window.medicalMathTreatmentAnalysis = {
+        getPlanningConfig: collectPlanningConfig,
+        showExternalResults(results, sourceLabel = "Imported CT + RTSTRUCT") {
+            useResults(results);
+            state.hasRunThisPage = true;
+            setStatus(
+                `Loaded ${structures().length} structures from ${sourceLabel}.`,
+                "success"
+            );
+            el.refreshButton.disabled = false;
+        }
+    };
+
     init();
 })();
 

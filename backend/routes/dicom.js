@@ -25,6 +25,8 @@ router.use((req, res, next) => {
 
 const {
     createSession,
+    listSessions,
+    renameSession,
     storeDicomFile,
     importSession,
     getSessionSummary,
@@ -47,6 +49,17 @@ function sendError(res, error) {
         message: error.message || "DICOM import request failed."
     });
 }
+
+router.get("/sessions", async (req, res) => {
+    try {
+        res.json({
+            status: "success",
+            sessions: await listSessions()
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
 
 router.post("/sessions", async (req, res) => {
     try {
@@ -107,11 +120,28 @@ router.post("/sessions/:id/import", async (req, res) => {
     }
 });
 
+router.patch("/sessions/:id/label", async (req, res) => {
+    try {
+        const session = await renameSession(
+            req.params.id,
+            req.body && req.body.label
+        );
+        res.json({
+            status: "success",
+            message: "Research case label updated.",
+            session
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
 router.get("/sessions/:id", async (req, res) => {
     try {
         const session = await getSessionSummary(req.params.id);
         res.json({
             status: "success",
+            label: session.label,
             summary: session.summary,
             roleReview: session.roleReview,
             patientPlan: session.patientPlan

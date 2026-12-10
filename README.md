@@ -14,7 +14,7 @@ Medical Math is an educational and research-oriented prototype for exploring med
 - **RT Structure Sets:** RTSTRUCT parsing, contour overlays, ROI visibility controls and structure inspection.
 - **Multiplanar reconstruction:** Axial, coronal and sagittal CT review, synchronized crosshairs and LPS coordinate readout.
 - **RT Dose visualization:** Browser-side RTDOSE import, geometry checks, dose overlays, isodose contours and dose profiles.
-- **Photon planning configuration:** TG-119 demonstration workflow with configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, IPOPT iteration limit, sequencing, DAO and multiple structure-specific objectives.
+- **Photon planning configuration:** TG-119 demonstration workflow with configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, IPOPT iteration limit and convergence tolerance, sequencing, DAO and multiple structure-specific objectives. Solver status and available scalar optimizer diagnostics are included in result exports.
 - **Imported CT research planning (experimental):** A separate photon/Generic/IPOPT/physical-dose workflow uses imported CT + RTSTRUCT data, explicit TARGET/OAR/IGNORE review, named-target safeguards, structure-specific objectives and optional hard dose constraints. The source imported MAT file is not overwritten.
 - **Saved research cases:** De-identified local case labels, saved import sessions, reopening of imported cases and restoration of stored analysis results.
 - **Treatment analysis:** DVH display, dose statistics, quality indicators where exported, custom Dₓ/Vₓ evaluation, session history, saved presets, run logs and saved-plan comparison.
@@ -258,7 +258,7 @@ The imaging workspace can send the already validated browser-loaded CT series an
 - Saved cases can be reopened by session ID and assigned a de-identified display label. Labels are metadata only; do not include names, dates of birth, identifiers or other protected health information.
 - At least one non-empty TARGET contour and one OAR role are required. Every TARGET name must identify a GTV, CTV, PTV, target, tumour/tumor or boost contour. Do not relabel normal anatomy to bypass this guard.
 - Every TARGET requires a target-directed objective. The imported workflow supports squared deviation and squared underdosing objectives for TARGETs; OARs support squared overdosing, mean-dose and EUD objectives. Optional hard constraints support target minimum dose and OAR maximum dose or maximum mean dose.
-- Objective and constraint doses are entered in Gy per fraction and converted to course-dose parameters before matRad receives them. The imported-case calculation remains limited to photons, the Generic machine, IPOPT and physical-dose optimization.
+- Objective and constraint doses are entered in Gy per fraction and converted to course-dose parameters before matRad receives them. The imported-case calculation remains limited to photons, the Generic machine, IPOPT and physical-dose optimization. Maximum iterations and IPOPT convergence tolerance are passed through matRad's optimizer options structure; returned optimizer status and scalar result information are included in the result JSON where available.
 
 ### Important planning boundary
 

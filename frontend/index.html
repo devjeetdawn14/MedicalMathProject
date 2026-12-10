@@ -1610,9 +1610,14 @@
                                 <label class="ta-dose-metric-control" for="taBiologicalDoseMode">
                                     Dose metric
                                     <select id="taBiologicalDoseMode">
-                                        <option value="physical">Physical dose</option>
-                                        <option value="bed" disabled>BED (LQ)</option>
-                                        <option value="eqd2" disabled>EQD2 (LQ)</option>
+                                        <option value="physical">Physical dose (Gy)</option>
+                                        <option value="bed" disabled>BED</option>
+                                        <option value="eqd2" disabled>EQD2 (photon LQ)</option>
+                                        <option value="effect" disabled>Biological effect</option>
+                                        <option value="RBExDose" disabled>RBE-weighted dose</option>
+                                        <option value="RBE" disabled>RBE distribution</option>
+                                        <option value="alpha" disabled>Alpha distribution</option>
+                                        <option value="beta" disabled>Beta distribution</option>
                                     </select>
                                 </label>
                                 <span class="ta-unit-label" id="taChartUnit">Total course Â· Gy</span>
@@ -2009,9 +2014,9 @@
     <script src="planning-objectives.js?v=1"></script>
     <script src="planning-constraints.js?v=1"></script>
     <script src="biological-dose-core.js?v=1"></script>
-    <script src="treatment-analysis.js?v=8"></script>
-    <script src="plan-dose-viewer.js?v=3"></script>
-    <script src="plan-dose-3d-viewer.js?v=4"></script>
+    <script src="treatment-analysis.js?v=9"></script>
+    <script src="plan-dose-viewer.js?v=4"></script>
+    <script src="plan-dose-3d-viewer.js?v=5"></script>
     <script src="volume3d-viewer.js?v=1"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>

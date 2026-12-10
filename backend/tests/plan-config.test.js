@@ -433,5 +433,5 @@ test("4D preview export derives axes from native CT geometry when no matching di
 
     assert.match(source, /dosePreviewFourD/);
     assert.match(source, /matRad_getWorldAxes\(ct\)/);
-    assert.match(source, /union of the reviewed TARGET\/OAR structure masks/i);
+    assert.match(source, /union of reviewed structure masks/i);
 });

@@ -142,7 +142,6 @@
         const structures = Array.isArray(summary?.structures)
             ? summary.structures
             : [];
-        syncPatientRadiationModeControls();
 
         if (!sessionId || !structures.length) {
             panel.hidden = true;
@@ -238,6 +237,7 @@
             list.appendChild(row);
         });
 
+        syncPatientRadiationModeControls();
         saveButton.disabled = false;
 
         if (roleReview) {
@@ -603,6 +603,18 @@
     patientBioModel?.addEventListener("change", () => {
         const mode = patientRadiationMode?.value || "photons";
         syncOptimizationQuantityAvailability(mode, patientBioModel.value);
+    });
+    list.addEventListener("input", event => {
+        if (event.target?.matches?.("[data-tissue-field]")) {
+            const mode = patientRadiationMode?.value || "photons";
+            syncOptimizationQuantityAvailability(mode, patientBioModel?.value || "none");
+        }
+    });
+    list.addEventListener("change", event => {
+        if (event.target?.matches?.(".matrad-role-select")) {
+            const mode = patientRadiationMode?.value || "photons";
+            syncOptimizationQuantityAvailability(mode, patientBioModel?.value || "none");
+        }
     });
     syncPatientRadiationModeControls();
 

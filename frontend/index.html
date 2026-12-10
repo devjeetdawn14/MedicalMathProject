@@ -1001,10 +1001,21 @@
                         <h3>Planning parameters</h3>
                         <p>Settings are sent to the installed matRad 3.2.3 engine through GNU Octave.</p>
                     </div>
-                    <span class="ta-config-default">TG-119 demonstration dataset</span>
+                    <span class="ta-config-default" id="taDatasetBadge">TG-119 benchmark</span>
                 </div>
 
                 <div class="ta-config-grid">
+                    <label class="ta-config-wide">
+                        <span>Built-in matRad dataset</span>
+                        <select id="taConfigDataset">
+                            <option value="TG119">TG-119 benchmark (default)</option>
+                            <option value="PROSTATE">CORT — Prostate</option>
+                            <option value="LIVER">CORT — Liver</option>
+                            <option value="HEAD_AND_NECK">CORT — Head and Neck</option>
+                        </select>
+                        <small id="taDatasetNote">Loads matRad's bundled TG-119 CT and structure set. This is a demonstration dataset, not an imported patient case.</small>
+                    </label>
+
                     <label>
                         <span>Number of fractions</span>
                         <input id="taConfigFractions" type="number"
@@ -1096,7 +1107,7 @@
                     </label>
                 </div>
 
-                <div class="ta-objective-config">
+                <div class="ta-objective-config" id="taTg119ObjectiveConfig">
                     <div class="ta-objective-heading">
                         <h4>Optional TG-119 optimization objectives</h4>
                         <p>Disabled by default. Enabling either objective replaces the existing objective list for this calculation.</p>
@@ -1172,7 +1183,7 @@
                     </div>
                     <div id="taAdvancedObjectiveList" class="ta-advanced-objective-list">
                         <p class="ta-advanced-objective-empty">
-                            No advanced objectives added. The default TG-119 objective settings remain active.
+                            No advanced objectives added. The selected dataset's bundled native objectives remain active.
                         </p>
                     </div>
                     <p class="ta-advanced-objectives-note">
@@ -1200,9 +1211,9 @@
                 </section>
 
                 <p class="ta-config-note">
-                    Radiation mode: photons Â· Machine: Generic Â· Optimization quantity: physical dose.
-                    The calculation runner currently uses the TG-119 demonstration dataset. Browser-imported
-                    CT/RTSTRUCT planning remains a separate integration workflow.
+                    Radiation mode: photons · Machine: Generic · Optimization quantity: physical dose.
+                    The selected built-in matRad dataset is loaded from the local v3.2.3 installation.
+                    Browser-imported CT/RTSTRUCT planning remains a separate workflow.
                 </p>
             </section>
             <section class="ta-workspace-panel" id="taWorkspacePanel">

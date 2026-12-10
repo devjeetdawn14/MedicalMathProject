@@ -15,6 +15,7 @@ const { runMatRad, getMatRadResults, getExecutionStatus } = require("../services
 const workspaceStore = require("../services/workspace-store");
 
 const DEFAULT_PLAN = {
+    dataset: "TG119",
     radiationMode: "photons",
     machine: "Generic",
     numOfFractions: 30,
@@ -184,6 +185,19 @@ function validatePlan(input) {
     const body = input && typeof input === "object" &&
         !Array.isArray(input) ? input : {};
 
+    const dataset = body.dataset === undefined
+        ? DEFAULT_PLAN.dataset
+        : String(body.dataset).trim();
+    const supportedDatasets = new Set([
+        "TG119",
+        "PROSTATE",
+        "LIVER",
+        "HEAD_AND_NECK"
+    ]);
+    if (!supportedDatasets.has(dataset)) {
+        throw new Error("Select one of the bundled matRad datasets: TG-119, CORT Prostate, CORT Liver, or CORT Head and Neck.");
+    }
+
     if (body.radiationMode !== undefined &&
         body.radiationMode !== "photons") {
         throw new Error("This planning workflow currently supports photons only.");
@@ -255,11 +269,18 @@ function validatePlan(input) {
         ? []
         : body.objectiveDefinitions;
 
+    const legacyTargetEnabled = objectives.target && objectives.target.enabled === true;
+    const legacyOarEnabled = objectives.oar && objectives.oar.enabled === true;
+    if (dataset !== "TG119" && (legacyTargetEnabled || legacyOarEnabled)) {
+        throw new Error("The quick Target/OAR objective controls are TG-119-specific. For CORT datasets, use Advanced structure objectives or retain the dataset's bundled native objectives.");
+    }
+
     if (!Array.isArray(objectiveDefinitions) || objectiveDefinitions.length > 32) {
         throw new Error("objectiveDefinitions must contain no more than 32 objective entries.");
     }
 
     return {
+        dataset,
         radiationMode: "photons",
         machine: "Generic",
         numOfFractions: numberInRange(
@@ -333,6 +354,12 @@ router.get("/status", (req, res) => {
             machine: ["Generic"],
             optimizer: ["IPOPT"],
             quantity: ["physicalDose"],
+            datasets: [
+                { id: "TG119", label: "TG-119 benchmark" },
+                { id: "PROSTATE", label: "CORT — Prostate" },
+                { id: "LIVER", label: "CORT — Liver" },
+                { id: "HEAD_AND_NECK", label: "CORT — Head and Neck" }
+            ],
             optimizerOptions: {
                 maxIterations: { minimum: 1, maximum: 10000, default: 500 },
                 convergenceTolerance: {

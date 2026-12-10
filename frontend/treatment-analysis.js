@@ -1016,6 +1016,9 @@ busy: false,
             objectiveDefinitions: window.medicalMathPlanningObjectives
                 ? window.medicalMathPlanningObjectives.getDefinitions()
                 : [],
+            constraintDefinitions: window.medicalMathPlanningConstraints
+                ? window.medicalMathPlanningConstraints.getDefinitions()
+                : [],
             gantryAngles,
             couchAngles,
             beamletWidthMm: readNumber(
@@ -2104,6 +2107,9 @@ busy: false,
 
         window.medicalMathPlanningObjectives?.setDefinitions(
             config.objectiveDefinitions || []
+        );
+        window.medicalMathPlanningConstraints?.setDefinitions(
+            config.constraintDefinitions || []
         );
 
         syncObjectiveInputs();

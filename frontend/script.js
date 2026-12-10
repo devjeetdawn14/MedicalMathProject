@@ -1869,6 +1869,7 @@ function drawRTStructAxialContours(slice) {
                 /* Expose volume for browser inspection */
 
                 window.medicalMathCTVolume = ctVolume;
+                window.medicalMathVolume3D?.onCTVolumeLoaded(ctVolume);
                 window.medicalMathDoseImporter?.onCTVolumeLoaded(ctVolume);
                 window.medicalMathReference?.onCTVolumeLoaded(ctVolume);
 

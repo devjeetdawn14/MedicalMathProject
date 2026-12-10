@@ -437,6 +437,19 @@
                             <p class="matrad-role-review-note">
                                 The initial role is inferred by matRad from the ROI name. These selections are saved as review metadata; they do not modify the source DICOM or imported MAT file. A TARGET is required for target-directed planning, and saving a TARGET does not itself enable calculations.
                             </p>
+                            <div class="matrad-patient-plan-actions">
+                                <div>
+                                    <h4>Imported CT research calculation</h4>
+                                    <p>Uses the photon planning parameters and advanced structure objectives in the Treatment Analysis section below. Every TARGET must have at least one target-directed objective.</p>
+                                </div>
+                                <button id="runImportedCtPlan" type="button" disabled>
+                                    Run imported CT research calculation
+                                </button>
+                            </div>
+                            <p id="matRadPatientPlanStatus" class="matrad-patient-plan-status" role="status" aria-live="polite">
+                                Save a structure-role review with at least one TARGET to enable this workflow.
+                            </p>
+                            <pre id="matRadPatientPlanSummary" class="matrad-patient-plan-summary" hidden></pre>
                         </section>
                     </div>
 

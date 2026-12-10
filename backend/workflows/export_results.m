@@ -225,6 +225,9 @@ if isfield(medicalMathConfig, 'roleReview')
     if isfield(review, 'ignoredCount')
         exportData.plan.ignoredStructureCount = double(review.ignoredCount);
     end
+    if isfield(review, 'roles')
+        exportData.plan.reviewedStructureRoles = review.roles;
+    end
 end
 exportData.plan.objectiveDoseConvention = ...
     'Objective dose parameters are per-fraction Gy.';

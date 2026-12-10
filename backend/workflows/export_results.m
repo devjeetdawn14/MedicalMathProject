@@ -251,12 +251,16 @@ if exportData.dosePreview.available
         bioPreview.quantity = biologicalName;
         bioPreview.label = biologicalName;
         bioPreview.unit = bioUnits.(biologicalName);
+        bioPreview.label = biologicalName;
         bioPreview.isDoseQuantity = logical(bioIsDose.(biologicalName));
         bioPreview.convention = 'per_fraction';
         bioPreview.fractionCount = fractionCount;
         if ~bioPreview.isDoseQuantity
             bioPreview.fractionCount = 1;
         end
+        bioPreview.minGyPerFraction = double(min(sampledBio(:)));
+        bioPreview.maxGyPerFraction = double(max(sampledBio(:)));
+        bioPreview.physicalDoseGyPerFraction = sampledBio;
         bioPreview.coordinateGrid = previewGridName;
         bioPreview.gridDimensionsXYZ = ...
             [double(size(bioCube, 2)), double(size(bioCube, 1)), double(size(bioCube, 3))];

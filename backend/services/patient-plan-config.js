@@ -63,6 +63,12 @@ function validateObjective(input, index, rolesByName) {
     if (!supported.has(type)) {
         throw new Error("Objective " + (index + 1) + " has an unsupported type.");
     }
+    if (role === "TARGET" && !["squaredDeviation", "squaredUnderdosing"].includes(type)) {
+        throw new Error("TARGET structures support squared deviation or squared underdosing objectives only.");
+    }
+    if (role === "OAR" && !["squaredOverdosing", "meanDose", "eud"].includes(type)) {
+        throw new Error("OAR structures support squared overdosing, mean dose or EUD objectives only.");
+    }
 
     if (type === "squaredUnderdosing" && role !== "TARGET") {
         throw new Error("Squared underdosing requires a TARGET structure: " + structureName + ".");
@@ -83,6 +89,48 @@ function validateObjective(input, index, rolesByName) {
         doseGy: numberInRange(input.doseGy ?? 1, "Objective " + (index + 1) + " dose in Gy per fraction", 0.01, 1000),
         meanDoseFunction: meanDoseFunction === "linear" ? "Linear" : "Quadratic",
         eudExponent: numberInRange(input.eudExponent ?? 3.5, "Objective " + (index + 1) + " EUD exponent", 0.1, 20)
+    };
+}
+
+function isLikelyTargetName(name) {
+    return /ptv|ctv|gtv|target|tumou?r|boost/i.test(String(name || ""));
+}
+
+function validateConstraint(input, index, rolesByName) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+        throw new Error("Constraint " + (index + 1) + " must be an object.");
+    }
+
+    const structureName = String(input.structureName || "").trim();
+    if (!structureName || structureName.length > 128) {
+        throw new Error("Constraint " + (index + 1) + " must identify a structure name.");
+    }
+
+    const role = rolesByName.get(structureName);
+    if (!role || role === "IGNORE") {
+        throw new Error('Constraint ' + (index + 1) + ' references an unknown or ignored structure: "' + structureName + '".');
+    }
+
+    const type = String(input.type || "");
+    if (!["minDose", "maxDose", "maxMeanDose"].includes(type)) {
+        throw new Error("Constraint " + (index + 1) + " has an unsupported type.");
+    }
+    if (type === "minDose" && role !== "TARGET") {
+        throw new Error("A minimum-dose constraint is only valid for a TARGET: " + structureName + ".");
+    }
+    if (["maxDose", "maxMeanDose"].includes(type) && role !== "OAR") {
+        throw new Error("Maximum-dose constraints are only valid for an OAR: " + structureName + ".");
+    }
+
+    return {
+        structureName,
+        type,
+        doseGyPerFraction: numberInRange(
+            input.doseGyPerFraction ?? input.doseGy ?? 1,
+            "Constraint " + (index + 1) + " dose in Gy per fraction",
+            0.01,
+            1000
+        )
     };
 }
 
@@ -130,6 +178,17 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     if (!targets.length) {
         throw new Error("No TARGET structure has been confirmed. Imported-dataset planning is unavailable.");
     }
+    const unnamedTarget = targets.find(target => !isLikelyTargetName(target.name));
+    if (unnamedTarget) {
+        throw new Error(
+            'TARGET "' + unnamedTarget.name +
+            '" does not have a recognizable GTV, CTV, PTV, target, tumour/tumor or boost name. ' +
+            "Confirm the correct target contour in the source dataset before planning."
+        );
+    }
+    if (!roleReview.roles.some(item => String(item.role).toUpperCase() === "OAR")) {
+        throw new Error("Assign at least one imported structure as an OAR before planning.");
+    }
 
     const targetMaskMissing = targets.find(target => {
         const structure = structures.find(item => String(item.name || "").trim() === String(target.name || "").trim());
@@ -161,11 +220,29 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     for (const targetName of targetNames) {
         const hasTargetObjective = objectiveDefinitions.some(item =>
             item.structureName === targetName &&
-            ["squaredDeviation", "squaredUnderdosing", "meanDose", "eud"].includes(item.type)
+            ["squaredDeviation", "squaredUnderdosing"].includes(item.type)
         );
         if (!hasTargetObjective) {
             throw new Error("Add at least one target-directed dose objective for TARGET structure: " + targetName + ".");
         }
+    }
+
+    const constraintInputs = body.constraintDefinitions ?? [];
+    if (!Array.isArray(constraintInputs) || constraintInputs.length > 32) {
+        throw new Error("Add no more than 32 hard dose constraints.");
+    }
+    const constraintDefinitions = constraintInputs.map((item, index) =>
+        validateConstraint(item, index, rolesByName)
+    );
+
+    const hasOarObjective = objectiveDefinitions.some(item =>
+        rolesByName.get(item.structureName) === "OAR"
+    );
+    const hasOarConstraint = constraintDefinitions.some(item =>
+        rolesByName.get(item.structureName) === "OAR"
+    );
+    if (!hasOarObjective && !hasOarConstraint) {
+        throw new Error("Add at least one OAR objective or an OAR maximum-dose constraint.");
     }
 
     const gantryAngles = validateAngles(
@@ -194,7 +271,8 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         quantityOpt: "physicalDose",
         runSequencing,
         runDAO,
-        objectiveDefinitions
+        objectiveDefinitions,
+        constraintDefinitions
     };
 }
 

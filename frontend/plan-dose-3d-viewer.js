@@ -47,6 +47,7 @@
     let pointerY = 0;
     let loaded = false;
     let currentResults = null;
+    let currentPreview = null;
     let dimensions = [0, 0, 0];
     let maxDosePerFraction = 0;
     let fractionCount = 1;
@@ -318,11 +319,21 @@
         );
 
         dimensions = normalized.dimensions;
+        currentPreview = preview;
         maxDosePerFraction = normalized.maximum;
         fractionCount = Math.max(
             1,
             Number(preview.fractionCount || currentResults?.plan?.numOfFractions || 1)
         );
+        if (preview.isDoseQuantity === false) fractionCount = 1;
+        if (controls.scale) {
+            controls.scale.disabled = preview.isDoseQuantity === false;
+            if (preview.isDoseQuantity === false) controls.scale.value = "per_fraction";
+        }
+        if (controls.normalizeEnabled) {
+            controls.normalizeEnabled.disabled = controls.source?.value !== "physical";
+            if (controls.source?.value !== "physical") controls.normalizeEnabled.checked = false;
+        }
         halfSize = normalized.halfSize;
 
         gl.useProgram(program);
@@ -336,9 +347,13 @@
             if (control) control.disabled = false;
         });
 
-        const sourceLabel = controls.source?.value === "four_d"
-            ? "Synthetic 4D accumulated dose"
-            : "Optimized static physical dose";
+        const selectedSource = controls.source?.value || "physical";
+        const sourceLabel = selectedSource === "four_d"
+            ? "Synthetic 4D accumulated physical dose"
+            : selectedSource.startsWith("biological:")
+                ? "matRad biological quantity: " + (preview.label || selectedSource.split(":")[1]) +
+                    " (" + (preview.unit || "model units") + ")"
+                : "Optimized static physical dose";
         setStatus(
             sourceLabel + " · " + dimensions.join(" × ") +
             " sampled voxels · rotate with drag; zoom with the slider or mouse wheel."
@@ -348,23 +363,24 @@
     }
 
     function getDisplayScale() {
-        const scale = controls.scale?.value === "per_fraction" ? 1 : fractionCount;
+        const isDoseQuantity = currentPreview?.isDoseQuantity !== false;
+        const scale = isDoseQuantity
+            ? (controls.scale?.value === "per_fraction" ? 1 : fractionCount)
+            : 1;
         let normalization = 1;
 
-        if (controls.normalizeEnabled?.checked) {
+        if (controls.source?.value === "physical" && controls.normalizeEnabled?.checked) {
             const targetName = String(controls.normalizeTarget?.value || "");
             const referenceDose = Number(controls.normalizeReference?.value);
             const target = (currentResults?.structures || []).find(
                 structure => structure.name === targetName
             );
             const observedD95 = Number(target?.metricsTotalCourseGy?.D_95);
-
             if (targetName && Number.isFinite(referenceDose) && referenceDose > 0 &&
                 Number.isFinite(observedD95) && observedD95 > 0) {
                 normalization = referenceDose / observedD95;
             }
         }
-
         return scale * normalization;
     }
 
@@ -381,10 +397,14 @@
 
         if (maximumLabel) {
             const maximum = maxDosePerFraction * getDisplayScale();
-            const unit = controls.scale?.value === "per_fraction" ? "Gy/fx" : "Gy course";
+            const isDoseQuantity = currentPreview?.isDoseQuantity !== false;
+            const baseUnit = currentPreview?.unit || "Gy";
+            const unit = isDoseQuantity
+                ? (controls.scale?.value === "per_fraction" ? baseUnit + " / fraction" : baseUnit + " total course")
+                : baseUnit;
             maximumLabel.textContent = Number.isFinite(maximum)
-                ? maximum.toFixed(2) + " " + unit
-                : "Dose scale unavailable";
+                ? maximum.toFixed(3) + " " + unit
+                : "Quantity scale unavailable";
         }
     }
 
@@ -497,24 +517,36 @@
         const detail = event?.detail || {};
         if (detail.results) currentResults = detail.results;
         const source = controls.source;
+        if (!currentResults || !source) return;
+
+        const fourDOption = Array.from(source.options).find(option => option.value === "four_d");
         const fourDAvailable = currentResults?.dosePreviewFourD?.available === true;
-        const fourDOption = source
-            ? Array.from(source.options).find(option => option.value === "four_d")
-            : null;
         if (fourDOption) {
             fourDOption.disabled = !fourDAvailable;
             fourDOption.hidden = !fourDAvailable;
         }
-        if (!fourDAvailable && source?.value === "four_d") source.value = "physical";
 
-        const preview = source?.value === "four_d"
-            ? currentResults?.dosePreviewFourD
-            : currentResults?.dosePreview;
+        const biological = currentResults?.dosePreviewBiological || {};
+        Array.from(source.options).filter(option => option.value.startsWith("biological:")).forEach(option => {
+            const key = option.value.slice("biological:".length);
+            const available = biological[key]?.available === true;
+            option.disabled = !available;
+            option.hidden = !available;
+        });
 
-        if (!currentResults || !preview || preview.available !== true) {
+        const selected = Array.from(source.options).find(option => option.value === source.value);
+        if (!selected || selected.disabled || selected.hidden) source.value = "physical";
+
+        const preview = source.value === "four_d"
+            ? currentResults.dosePreviewFourD
+            : source.value.startsWith("biological:")
+                ? biological[source.value.slice("biological:".length)]
+                : currentResults.dosePreview;
+
+        if (!preview || preview.available !== true) {
             showEmpty(
                 preview?.reason ||
-                "Run or load a calculation with an exported dose-grid preview to display the 3D dose volume."
+                "Run or load a calculation with the selected dose/biological quantity preview."
             );
             return;
         }
@@ -522,7 +554,7 @@
         try {
             uploadPreview(preview);
         } catch (error) {
-            showEmpty("The calculated dose volume could not be rendered in 3D: " + error.message, true);
+            showEmpty("The selected volume could not be rendered in 3D: " + error.message, true);
             console.error("Medical Math 3D dose viewer:", error);
         }
     }

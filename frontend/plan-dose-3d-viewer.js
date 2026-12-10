@@ -13,6 +13,8 @@
         thresholdValue: $("planDose3DThresholdValue"),
         opacity: $("planDose3DOpacity"),
         opacityValue: $("planDose3DOpacityValue"),
+        zoom: $("planDose3DZoom"),
+        zoomValue: $("planDose3DZoomValue"),
         reset: $("planDose3DReset"),
         scale: $("taPlanDoseScale"),
         normalizeEnabled: $("planDoseNormalizeEnabled"),
@@ -33,7 +35,12 @@
     let halfSize = [0.5, 0.5, 0.5];
     let yaw = 0.55;
     let pitch = 0.18;
-    let radius = 2.25;
+    const DEFAULT_CAMERA_RADIUS = 2.25;
+    const MIN_ZOOM_PERCENT = 50;
+    const MAX_ZOOM_PERCENT = 350;
+    const MIN_CAMERA_RADIUS = DEFAULT_CAMERA_RADIUS * 100 / MAX_ZOOM_PERCENT;
+    const MAX_CAMERA_RADIUS = DEFAULT_CAMERA_RADIUS * 100 / MIN_ZOOM_PERCENT;
+    let radius = DEFAULT_CAMERA_RADIUS;
     let dragging = false;
     let pointerX = 0;
     let pointerY = 0;
@@ -123,7 +130,7 @@
         }
         canvas.hidden = true;
         loaded = false;
-        [controls.threshold, controls.opacity, controls.reset].forEach(control => {
+        [controls.threshold, controls.opacity, controls.zoom, controls.reset].forEach(control => {
             if (control) control.disabled = true;
         });
         setStatus(message, isError);
@@ -364,6 +371,9 @@
         if (controls.opacityValue && controls.opacity) {
             controls.opacityValue.textContent = controls.opacity.value + "%";
         }
+        if (controls.zoomValue && controls.zoom) {
+            controls.zoomValue.textContent = Math.round(Number(controls.zoom.value)) + "%";
+        }
 
         if (maximumLabel) {
             const maximum = maxDosePerFraction * getDisplayScale();
@@ -446,12 +456,35 @@
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
+    function setZoomPercent(value) {
+        const requested = Number(value);
+        const zoomPercent = Number.isFinite(requested)
+            ? Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, requested))
+            : 100;
+
+        radius = DEFAULT_CAMERA_RADIUS * 100 / zoomPercent;
+        if (controls.zoom) controls.zoom.value = String(Math.round(zoomPercent));
+        updateControlLabels();
+        draw();
+    }
+
+    function syncZoomSliderFromRadius() {
+        const zoomPercent = DEFAULT_CAMERA_RADIUS * 100 / radius;
+        if (controls.zoom) {
+            controls.zoom.value = String(Math.round(
+                Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, zoomPercent))
+            ));
+        }
+        updateControlLabels();
+    }
+
     function resetView() {
         yaw = 0.55;
         pitch = 0.18;
-        radius = 2.25;
+        radius = DEFAULT_CAMERA_RADIUS;
         if (controls.threshold) controls.threshold.value = "5";
         if (controls.opacity) controls.opacity.value = "75";
+        if (controls.zoom) controls.zoom.value = "100";
         updateControlLabels();
         draw();
     }
@@ -497,6 +530,10 @@
                 });
             });
 
+        controls.zoom?.addEventListener("input", () => {
+            setZoomPercent(controls.zoom.value);
+        });
+
         controls.reset?.addEventListener("click", resetView);
 
         canvas.addEventListener("pointerdown", event => {
@@ -530,7 +567,11 @@
         canvas.addEventListener("wheel", event => {
             if (!loaded) return;
             event.preventDefault();
-            radius = Math.max(1.25, Math.min(4.5, radius + event.deltaY * 0.002));
+            radius = Math.max(
+                MIN_CAMERA_RADIUS,
+                Math.min(MAX_CAMERA_RADIUS, radius + event.deltaY * 0.002)
+            );
+            syncZoomSliderFromRadius();
             draw();
         }, { passive: false });
 

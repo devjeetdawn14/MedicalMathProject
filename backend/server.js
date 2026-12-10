@@ -56,6 +56,15 @@ function createApp(options = {}) {
 
     app.use(express.json({ limit: "1mb" }));
 
+    app.get("/api/health", (req, res) => {
+        res.json({
+            message: "Medical Math Backend is running!",
+            status: "success",
+            host,
+            port
+        });
+    });
+
     app.get("/", (req, res) => {
         res.json({
             message: "Medical Math Backend is running!",

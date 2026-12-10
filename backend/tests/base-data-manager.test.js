@@ -171,6 +171,15 @@ test("biological profiles reject invalid tissue parameters and duplicate names",
             }),
             /recognized matRad biological model/
         );
+        await assert.rejects(
+            fixture.manager.saveBiologicalProfile({
+                name: "Mismatched model",
+                radiationMode: "carbon",
+                model: "MCN",
+                tissueParameters: [{ structureName: "PTV", alphaX: 0.1, betaX: 0.02 }]
+            }),
+            /not valid for carbon/
+        );
     } finally {
         await fs.rm(fixture.root, { recursive: true, force: true });
     }

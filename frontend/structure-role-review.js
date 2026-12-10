@@ -1,7 +1,7 @@
 /*
- * Medical Math — Imported structure role review.
- * Saves explicit TARGET / OAR / IGNORE assignments as local session metadata.
- * This does not alter CT, RTSTRUCT or the native matRad MAT file.
+ * Medical Math — Imported structure role review and patient-data planning.
+ * Structure roles are saved as session metadata; patient plans use a working
+ * copy of the native cst and never overwrite the imported patient_data.mat.
  */
 (() => {
     "use strict";
@@ -11,24 +11,32 @@
     const saveButton = document.getElementById("saveMatRadStructureRoles");
     const status = document.getElementById("matRadRoleReviewStatus");
     const message = document.getElementById("matRadRoleReviewMessage");
+    const runPlanButton = document.getElementById("runImportedCtPlan");
+    const planStatus = document.getElementById("matRadPatientPlanStatus");
+    const planSummary = document.getElementById("matRadPatientPlanSummary");
 
-    if (!panel || !list || !saveButton || !status || !message) return;
+    if (!panel || !list || !saveButton || !status || !message ||
+        !runPlanButton || !planStatus || !planSummary) return;
 
     const API_BASE = "http://localhost:5000/api/matrad/dicom/sessions";
     let activeSessionId = null;
     let activeSummary = null;
+    let activeRoleReview = null;
+    let activePatientPlan = null;
     let saving = false;
+    let runningPlan = false;
+    let restoredResultsSessionId = null;
 
     async function readResponse(response) {
         let payload;
         try {
             payload = await response.json();
         } catch {
-            throw new Error("The backend returned an unreadable structure-role response.");
+            throw new Error("The backend returned an unreadable response.");
         }
 
         if (!response.ok || payload.status !== "success") {
-            throw new Error(payload.message || "Could not save structure roles.");
+            throw new Error(payload.message || "The DICOM session request failed.");
         }
 
         return payload;
@@ -41,9 +49,82 @@
         return node;
     }
 
-    function render(summary, roleReview, sessionId) {
+    function updatePlanControls() {
+        const hasReviewedTarget = Boolean(
+            activeSessionId &&
+            activeRoleReview &&
+            activeRoleReview.planningReady
+        );
+
+        runPlanButton.disabled = !hasReviewedTarget || runningPlan;
+
+        if (!activeSessionId) {
+            planStatus.textContent = "Import a CT + RTSTRUCT dataset to prepare an imported-data calculation.";
+            return;
+        }
+
+        if (!activeRoleReview) {
+            planStatus.textContent = "Save a structure-role review with at least one TARGET to enable this workflow.";
+        } else if (!activeRoleReview.planningReady) {
+            planStatus.textContent = "No TARGET structure is confirmed. Imported-data planning remains disabled.";
+        } else if (activePatientPlan?.status === "completed") {
+            planStatus.textContent = "Latest imported CT research calculation completed. Changing structure roles will mark these results stale.";
+        } else if (activePatientPlan?.status === "stale") {
+            planStatus.textContent = "Previous results are stale because the structure-role review changed. Run the imported-data calculation again.";
+        } else if (activePatientPlan?.status === "failed") {
+            planStatus.textContent = "The previous calculation failed: " + (activePatientPlan.message || "See the backend output.");
+        } else if (runningPlan) {
+            planStatus.textContent = "GNU Octave and matRad are calculating from the imported CT and reviewed structures...";
+        } else {
+            planStatus.textContent = "TARGET is present. Configure advanced objectives in Treatment Analysis below, then run the imported-data calculation.";
+        }
+    }
+
+    function showPlanSummary(patientPlan) {
+        if (!patientPlan) {
+            planSummary.textContent = "";
+            planSummary.hidden = true;
+            return;
+        }
+
+        planSummary.textContent = JSON.stringify({
+            status: patientPlan.status,
+            completedAt: patientPlan.completedAt || null,
+            dataset: patientPlan.dataset || null,
+            plan: patientPlan.plan || null,
+            resultsFile: patientPlan.resultsFile || null,
+            message: patientPlan.message || patientPlan.staleReason || null
+        }, null, 2);
+        planSummary.hidden = false;
+    }
+
+    async function restorePlanResults(sessionId, patientPlan) {
+        if (!sessionId || patientPlan?.status !== "completed" ||
+            restoredResultsSessionId === sessionId) {
+            return;
+        }
+
+        restoredResultsSessionId = sessionId;
+        try {
+            const response = await fetch(
+                API_BASE + "/" + encodeURIComponent(sessionId) + "/plan/results"
+            );
+            const payload = await readResponse(response);
+            window.medicalMathTreatmentAnalysis?.showExternalResults(
+                payload.results,
+                "Imported CT + RTSTRUCT research plan"
+            );
+        } catch (error) {
+            planStatus.textContent = "The saved patient-plan metadata exists, but its result file could not be loaded: " + error.message;
+            restoredResultsSessionId = null;
+        }
+    }
+
+    function render(summary, roleReview, sessionId, patientPlan = null) {
         activeSessionId = sessionId || null;
         activeSummary = summary || null;
+        activeRoleReview = roleReview || null;
+        activePatientPlan = patientPlan || null;
         list.replaceChildren();
 
         const structures = Array.isArray(summary?.structures)
@@ -52,6 +133,7 @@
 
         if (!sessionId || !structures.length) {
             panel.hidden = true;
+            updatePlanControls();
             return;
         }
 
@@ -68,7 +150,10 @@
 
             const identity = document.createElement("div");
             identity.className = "matrad-role-identity";
-            identity.appendChild(makeCell("matrad-role-name", structure.name || ("Structure " + (index + 1))));
+            identity.appendChild(makeCell(
+                "matrad-role-name",
+                structure.name || ("Structure " + (index + 1))
+            ));
             identity.appendChild(makeCell(
                 "matrad-role-inferred",
                 "matRad inferred: " + String(structure.type || "Unclassified")
@@ -127,6 +212,10 @@
             message.textContent =
                 "The displayed roles are matRad's initial name-based suggestions. Confirm every structure and save the review.";
         }
+
+        showPlanSummary(patientPlan);
+        updatePlanControls();
+        restorePlanResults(sessionId, patientPlan);
     }
 
     async function save() {
@@ -138,8 +227,7 @@
             role: select.value
         }));
 
-        const missing = roles.find(item => !item.name || !item.role);
-        if (missing) {
+        if (roles.some(item => !item.name || !item.role)) {
             message.textContent = "Select TARGET, OAR or Ignore for every imported structure.";
             status.textContent = "Review incomplete";
             status.dataset.state = "incomplete";
@@ -162,7 +250,13 @@
             );
 
             const payload = await readResponse(response);
-            render(payload.summary, payload.roleReview, activeSessionId);
+            restoredResultsSessionId = null;
+            render(
+                payload.summary,
+                payload.roleReview,
+                activeSessionId,
+                payload.patientPlan || null
+            );
         } catch (error) {
             message.textContent = error.message;
             status.textContent = "Could not save";
@@ -174,15 +268,84 @@
         }
     }
 
+    async function runImportedPlan() {
+        if (runningPlan || !activeSessionId || !activeRoleReview?.planningReady) return;
+
+        const analysis = window.medicalMathTreatmentAnalysis;
+        if (!analysis || typeof analysis.getPlanningConfig !== "function") {
+            planStatus.textContent = "The Treatment Analysis planning controls are not available. Reload the application and try again.";
+            return;
+        }
+
+        let config;
+        try {
+            config = analysis.getPlanningConfig();
+        } catch (error) {
+            planStatus.textContent = error.message;
+            return;
+        }
+
+        if (!Array.isArray(config.objectiveDefinitions) ||
+            config.objectiveDefinitions.length === 0) {
+            planStatus.textContent = "Add advanced structure objectives in Treatment Analysis. Every TARGET needs at least one target-directed objective.";
+            return;
+        }
+
+        runningPlan = true;
+        runPlanButton.disabled = true;
+        const originalLabel = runPlanButton.textContent;
+        runPlanButton.textContent = "Running imported CT plan...";
+        updatePlanControls();
+
+        try {
+            const response = await fetch(
+                API_BASE + "/" + encodeURIComponent(activeSessionId) + "/plan",
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ config })
+                }
+            );
+            const payload = await readResponse(response);
+
+            activePatientPlan = payload.patientPlan || null;
+            showPlanSummary(activePatientPlan);
+            if (payload.results) {
+                window.medicalMathTreatmentAnalysis?.showExternalResults(
+                    payload.results,
+                    "Imported CT + RTSTRUCT research plan"
+                );
+            }
+
+            planStatus.textContent = payload.message ||
+                "Imported CT research calculation completed.";
+        } catch (error) {
+            planStatus.textContent = "Imported CT calculation failed: " + error.message;
+        } finally {
+            runningPlan = false;
+            runPlanButton.textContent = originalLabel;
+            updatePlanControls();
+        }
+    }
+
     function clear() {
         activeSessionId = null;
         activeSummary = null;
+        activeRoleReview = null;
+        activePatientPlan = null;
+        saving = false;
+        runningPlan = false;
+        restoredResultsSessionId = null;
         list.replaceChildren();
         panel.hidden = true;
         message.textContent = "";
+        planSummary.textContent = "";
+        planSummary.hidden = true;
+        updatePlanControls();
     }
 
     saveButton.addEventListener("click", save);
+    runPlanButton.addEventListener("click", runImportedPlan);
 
     window.medicalMathStructureRoleReview = {
         render,

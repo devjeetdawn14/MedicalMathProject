@@ -520,17 +520,20 @@ test("synthetic 4D motion remains photon-only", () => {
     );
 });
 
-test("imported particle workflow selects HongPB physical-dose IMPT without RBE", () => {
+test("imported photon and particle workflows pass validated biological settings to matRad", () => {
     const fs = require("node:fs");
     const path = require("node:path");
     const batchPath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
     const source = fs.readFileSync(batchPath, "utf8");
 
-    assert.match(source, /radiationMode = char\(planConfig\.radiationMode\)/);
+    assert.match(source, /pln\.bioModel = char\(planConfig\.bioModel\)/);
+    assert.match(source, /pln\.propOpt\.quantityOpt = char\(planConfig\.optimizationQuantity\)/);
     assert.match(source, /pln\.propDoseCalc\.engine = 'HongPB'/);
-    assert.match(source, /pln\.propOpt\.quantityOpt = 'physicalDose'/);
-    assert.match(source, /pln\.bioModel = 'none'/);
-    assert.match(source, /planConfig\.longitudinalSpotSpacingMm/);
+    assert.match(source, /pln\.propDoseCalc\.engine = 'SVDPB'/);
+    assert.match(source, /matRad_getPhotonLQMParameters/);
+    assert.match(source, /matRad biological model did not produce the required/);
+    assert.match(source, /resultGUI\.RBExDose/);
+    assert.match(source, /resultGUI\.effect/);
 });
 
 

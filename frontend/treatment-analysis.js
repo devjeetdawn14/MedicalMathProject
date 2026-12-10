@@ -925,7 +925,9 @@ busy: false,
             ["Dataset", currentResults.plan?.dataset || currentResults.provenance?.dataset || "Not specified"],
             ["Plan", currentResults.plan?.name || "Not specified"],
             ["Fractions", fractions],
-            ["Dose columns", "Both per-fraction and total-course dose are included"],
+            ["Dose columns", "Physical dose per fraction and total-course dose are included"],
+            ["Display metric", state.doseMetric === "bed" ? "BED selected; CSV retains physical dose" :
+                state.doseMetric === "eqd2" ? "EQD2 selected; CSV retains physical dose" : "Physical dose"],
             [],
             [
                 "Structure",
@@ -1067,9 +1069,15 @@ busy: false,
         const label = $("taCustomDoseUnit");
         if (!label) return;
 
-        label.textContent = state.doseMode === "total_course"
-            ? "Dose threshold in Gy (total course)."
-            : "Dose threshold in Gy per fraction.";
+        if (state.doseMetric === "bed") {
+            label.textContent = "Dose threshold in Gy BED (total course).";
+        } else if (state.doseMetric === "eqd2") {
+            label.textContent = "Dose threshold in Gy EQD2 (total course).";
+        } else {
+            label.textContent = state.doseMode === "total_course"
+                ? "Dose threshold in Gy (total course)."
+                : "Dose threshold in Gy per fraction.";
+        }
     }
     function renderAnalysis() {
         if (el.biologicalDoseMode && el.biologicalDoseMode.value !== state.doseMetric) {
@@ -1096,9 +1104,11 @@ busy: false,
 
         document.querySelectorAll("[data-dose-mode]").forEach(button => {
             const active = button.dataset.doseMode === state.doseMode;
+            button.disabled = state.doseMetric !== "physical";
             button.classList.toggle("is-active", active);
             button.setAttribute("aria-pressed", String(active));
         });
+        updateCustomDoseUnit();
 
         renderStructureList();
         renderChart();

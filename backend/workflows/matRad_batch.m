@@ -96,7 +96,12 @@ pln.multScen = 'nomScen';
 pln.propStf.bixelWidth = double(medicalMathConfig.beamletWidthMm);
 pln.propStf.gantryAngles = double(medicalMathConfig.gantryAngles(:)');
 pln.propStf.couchAngles = double(medicalMathConfig.couchAngles(:)');
-pln.propStf.isoCenter = matRad_getIsoCenter(cst, ct, 0);
+if isfield(medicalMathConfig, 'isocenterMm') && ...
+        numel(medicalMathConfig.isocenterMm) == 3
+    pln.propStf.isoCenter = double(medicalMathConfig.isocenterMm(:)');
+else
+    pln.propStf.isoCenter = matRad_getIsoCenter(cst, ct, 0);
+end
 
 % Dose grid.
 % Explicitly select matRad 3.2.3's photon SVD pencil-beam engine.

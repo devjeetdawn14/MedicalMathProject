@@ -67,9 +67,14 @@ end
 
 matPath = fullfile(outputDir, 'matRad_numeric_results.mat');
 
+doseGridMetadata = struct();
+if exist('dij', 'var') && isstruct(dij) && isfield(dij, 'doseGrid')
+    doseGridMetadata = dij.doseGrid;
+end
+
 save('-mat7-binary', matPath, ...
     'physicalDose', 'dvh', 'qi', ...
-    'MU', 'w', 'wSequenced');
+    'MU', 'w', 'wSequenced', 'doseGridMetadata');
 
 % -------------------------------------------------------
 % JSON metadata
@@ -147,6 +152,18 @@ exportData.provenance.disclaimer = ...
 % -------------------------------------------------------
 
 exportData.plan.machine = char(pln.machine);
+if isfield(pln, 'propDoseCalc') && isfield(pln.propDoseCalc, 'engine') && ...
+        (ischar(pln.propDoseCalc.engine) || isstring(pln.propDoseCalc.engine))
+    exportData.plan.doseCalculationEngine = char(pln.propDoseCalc.engine);
+else
+    exportData.plan.doseCalculationEngine = 'matRad default engine';
+end
+if exist('stf', 'var')
+    exportData.plan.beamCount = double(numel(stf));
+    if isfield(stf, 'totalNumOfBixels')
+        exportData.plan.totalBixels = double(sum([stf.totalNumOfBixels]));
+    end
+end
 exportData.plan.gantryAngles = double(pln.propStf.gantryAngles);
 exportData.plan.couchAngles = double(pln.propStf.couchAngles);
 exportData.plan.beamletWidthMm = double(pln.propStf.bixelWidth);
@@ -231,6 +248,89 @@ if isfield(medicalMathConfig, 'roleReview')
 end
 exportData.plan.objectiveDoseConvention = ...
     'Objective dose parameters are per-fraction Gy.';
+
+% Summarize the dose-influence data without copying the large sparse matrix
+% into JSON. The full numeric calculation remains in the MAT result artifact.
+exportData.doseInfluence = struct();
+exportData.doseInfluence.available = false;
+if exist('dij', 'var') && isstruct(dij)
+    exportData.doseInfluence.available = true;
+    if isfield(dij, 'numOfBeams')
+        exportData.doseInfluence.beamCount = double(dij.numOfBeams);
+    end
+    if isfield(dij, 'totalNumOfBixels')
+        exportData.doseInfluence.bixelCount = double(dij.totalNumOfBixels);
+    end
+    if isfield(dij, 'totalNumOfRays')
+        exportData.doseInfluence.rayCount = double(dij.totalNumOfRays);
+    end
+    if isfield(dij, 'doseGrid') && isfield(dij.doseGrid, 'dimensions')
+        exportData.doseInfluence.doseGridDimensionsYXZ = ...
+            double(dij.doseGrid.dimensions);
+        exportData.doseInfluence.doseGridVoxelCount = ...
+            double(dij.doseGrid.numOfVoxels);
+    end
+    if isfield(dij, 'physicalDose') && iscell(dij.physicalDose) && ...
+            ~isempty(dij.physicalDose) && isnumeric(dij.physicalDose{1})
+        influenceMatrix = dij.physicalDose{1};
+        exportData.doseInfluence.matrixRows = double(size(influenceMatrix, 1));
+        exportData.doseInfluence.matrixColumns = double(size(influenceMatrix, 2));
+        exportData.doseInfluence.nonzeroEntries = double(nnz(influenceMatrix));
+    end
+end
+
+% Provide a downsampled, geometry-labelled physical-dose volume for the
+% browser's interactive axial/coronal/sagittal plan-dose viewer. This is a
+% visualization preview; the full-precision dose remains in the MAT file.
+exportData.dosePreview = struct();
+exportData.dosePreview.available = false;
+exportData.dosePreview.reason = ...
+    'Dose-grid geometry was not available for browser visualization.';
+if exist('dij', 'var') && isstruct(dij) && isfield(dij, 'doseGrid') && ...
+        all(isfield(dij.doseGrid, {'x', 'y', 'z'})) && isnumeric(physicalDose)
+    doseY = size(physicalDose, 1);
+    doseX = size(physicalDose, 2);
+    doseZ = size(physicalDose, 3);
+    axisX = double(dij.doseGrid.x(:)');
+    axisY = double(dij.doseGrid.y(:)');
+    axisZ = double(dij.doseGrid.z(:)');
+
+    if doseX == numel(axisX) && doseY == numel(axisY) && ...
+            doseZ == numel(axisZ) && doseX > 1 && doseY > 1 && doseZ > 1
+        sampleLimit = 750000;
+        stride = max(1, ceil((double(doseX) * double(doseY) * double(doseZ) / ...
+            sampleLimit) ^ (1 / 3)));
+        xIndices = unique([1:stride:doseX, doseX]);
+        yIndices = unique([1:stride:doseY, doseY]);
+        zIndices = unique([1:stride:doseZ, doseZ]);
+
+        sampledDose = double(physicalDose(yIndices, xIndices, zIndices));
+        sampledDose(~isfinite(sampledDose)) = 0;
+
+        finiteDose = sampledDose(isfinite(sampledDose));
+        if ~isempty(finiteDose)
+            exportData.dosePreview.available = true;
+            exportData.dosePreview.reason = '';
+            exportData.dosePreview.unit = 'Gy';
+            exportData.dosePreview.convention = 'per_fraction';
+            exportData.dosePreview.fractionCount = fractionCount;
+            exportData.dosePreview.gridDimensionsXYZ = ...
+                [double(doseX), double(doseY), double(doseZ)];
+            exportData.dosePreview.sampledDimensionsXYZ = ...
+                [double(numel(xIndices)), double(numel(yIndices)), ...
+                 double(numel(zIndices))];
+            exportData.dosePreview.samplingStride = double(stride);
+            exportData.dosePreview.xMm = axisX(xIndices);
+            exportData.dosePreview.yMm = axisY(yIndices);
+            exportData.dosePreview.zMm = axisZ(zIndices);
+            exportData.dosePreview.minGyPerFraction = double(min(finiteDose));
+            exportData.dosePreview.maxGyPerFraction = double(max(finiteDose));
+            exportData.dosePreview.physicalDoseGyPerFraction = sampledDose;
+            exportData.dosePreview.arrayOrder = ...
+                'Y,X,Z; array access is physicalDoseGyPerFraction[y][x][z].';
+        end
+    end
+end
 doseMetricNames = {
     'mean', 'std', 'max', 'min', ...
     'D_2', 'D_5', 'D_95', 'D_98'

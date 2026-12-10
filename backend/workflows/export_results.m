@@ -433,8 +433,8 @@ if exist('dij', 'var') && isstruct(dij) && isnumeric(physicalDose) && ...
     end
 end
 
-% Optional accumulated 4D physical-dose preview. It uses the same
-% downsampled CT-grid coordinates as the static preview and never replaces it.
+% Optional accumulated 4D physical-dose preview. matRad returns this
+% dose on the native CT voxel grid, which may differ from the optimized dose grid.
 exportData.dosePreviewFourD = struct();
 exportData.dosePreviewFourD.available = false;
 exportData.dosePreviewFourD.reason = 'No completed 4D dose accumulation was exported.';
@@ -443,32 +443,79 @@ if isfield(exportData.fourD, 'available') && ...
         isfield(exportData.fourD, 'completed') && ...
         logical(exportData.fourD.completed) && ...
         isnumeric(fourDAccumulatedDose) && ~isempty(fourDAccumulatedDose)
-    if exportData.dosePreview.available && ...
-            isequal(size(fourDAccumulatedDose), size(physicalDose))
-        sampledFourDDose = double(fourDAccumulatedDose(yIndices, xIndices, zIndices));
+    fourDY = size(fourDAccumulatedDose, 1);
+    fourDX = size(fourDAccumulatedDose, 2);
+    fourDZ = size(fourDAccumulatedDose, 3);
+    fourDAxisX = [];
+    fourDAxisY = [];
+    fourDAxisZ = [];
+    fourDGridName = '';
+
+    candidateGridNames = {'ctGrid', 'doseGrid'};
+    for fourDGridIndex = 1:numel(candidateGridNames)
+        candidateName = candidateGridNames{fourDGridIndex};
+        if ~exist('dij', 'var') || ~isfield(dij, candidateName)
+            continue;
+        end
+        candidateGrid = dij.(candidateName);
+        if ~isstruct(candidateGrid) || ...
+                ~all(isfield(candidateGrid, {'x', 'y', 'z'}))
+            continue;
+        end
+
+        candidateX = double(candidateGrid.x(:)');
+        candidateY = double(candidateGrid.y(:)');
+        candidateZ = double(candidateGrid.z(:)');
+        if numel(candidateX) == fourDX && ...
+                numel(candidateY) == fourDY && ...
+                numel(candidateZ) == fourDZ && ...
+                all(isfinite(candidateX)) && ...
+                all(isfinite(candidateY)) && ...
+                all(isfinite(candidateZ))
+            fourDAxisX = candidateX;
+            fourDAxisY = candidateY;
+            fourDAxisZ = candidateZ;
+            fourDGridName = candidateName;
+            break;
+        end
+    end
+
+    if isempty(fourDGridName)
+        exportData.dosePreviewFourD.reason = ...
+            'The native CT grid axes were not available for the accumulated 4D dose preview.';
+    else
+        fourDSampleLimit = 750000;
+        fourDStride = max(1, ceil((double(fourDX) * double(fourDY) * double(fourDZ) / ...
+            fourDSampleLimit) ^ (1 / 3)));
+        fourDXIndices = unique([1:fourDStride:fourDX, fourDX]);
+        fourDYIndices = unique([1:fourDStride:fourDY, fourDY]);
+        fourDZIndices = unique([1:fourDStride:fourDZ, fourDZ]);
+
+        sampledFourDDose = double(fourDAccumulatedDose( ...
+            fourDYIndices, fourDXIndices, fourDZIndices));
         sampledFourDDose(~isfinite(sampledFourDDose)) = 0;
         exportData.dosePreviewFourD.available = true;
         exportData.dosePreviewFourD.reason = '';
-        exportData.dosePreviewFourD.coordinateGrid = previewGridName;
+        exportData.dosePreviewFourD.coordinateGrid = fourDGridName;
         exportData.dosePreviewFourD.unit = 'Gy';
         exportData.dosePreviewFourD.convention = 'per_fraction';
         exportData.dosePreviewFourD.fractionCount = fractionCount;
         exportData.dosePreviewFourD.gridDimensionsXYZ = ...
-            [double(size(physicalDose, 2)), double(size(physicalDose, 1)), double(size(physicalDose, 3))];
+            [double(fourDX), double(fourDY), double(fourDZ)];
         exportData.dosePreviewFourD.sampledDimensionsXYZ = ...
-            [double(numel(xIndices)), double(numel(yIndices)), double(numel(zIndices))];
-        exportData.dosePreviewFourD.samplingStride = double(exportData.dosePreview.samplingStride);
-        exportData.dosePreviewFourD.xMm = axisX(xIndices);
-        exportData.dosePreviewFourD.yMm = axisY(yIndices);
-        exportData.dosePreviewFourD.zMm = axisZ(zIndices);
+            [double(numel(fourDXIndices)), double(numel(fourDYIndices)), ...
+             double(numel(fourDZIndices))];
+        exportData.dosePreviewFourD.samplingStride = double(fourDStride);
+        exportData.dosePreviewFourD.xMm = fourDAxisX(fourDXIndices);
+        exportData.dosePreviewFourD.yMm = fourDAxisY(fourDYIndices);
+        exportData.dosePreviewFourD.zMm = fourDAxisZ(fourDZIndices);
         exportData.dosePreviewFourD.minGyPerFraction = double(min(sampledFourDDose(:)));
         exportData.dosePreviewFourD.maxGyPerFraction = double(max(sampledFourDDose(:)));
         exportData.dosePreviewFourD.physicalDoseGyPerFraction = sampledFourDDose;
         exportData.dosePreviewFourD.arrayOrder = ...
             'Y,X,Z; array access is physicalDoseGyPerFraction[y][x][z].';
-    else
-        exportData.dosePreviewFourD.reason = ...
-            'The accumulated 4D dose grid did not match the static CT dose preview grid.';
+        exportData.dosePreviewFourD.coverage = ...
+            'Dose values are accumulated on the union of reviewed structure masks.';
     end
 end
 

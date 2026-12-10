@@ -584,10 +584,30 @@
                             Optional research mode. matRad generates synthetic sinusoidal pull deformation fields and calculates accumulated dose with DDM. The nominal photon plan is not motion-robust optimized; the motion is not measured patient 4D CT, and accumulation covers only reviewed TARGET/OAR mask voxels. Not for clinical use.
                         </p>
                     </div>
+                    <div class="matrad-particle-controls">
+                        <div class="matrad-particle-grid">
+                            <label>
+                                <span>Imported-case radiation mode</span>
+                                <select id="taPatientRadiationMode">
+                                    <option value="photons">Photons (IMRT)</option>
+                                    <option value="protons">Protons (IMPT)</option>
+                                    <option value="carbon">Carbon ions (IMPT)</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Longitudinal spot spacing (mm)</span>
+                                <input id="taPatientLongitudinalSpotSpacing" type="number"
+                                    min="1" max="20" step="0.5" value="5" disabled>
+                            </label>
+                        </div>
+                        <p class="matrad-role-review-note">
+                            Particle modes use matRad 3.2.3 Generic proton/carbon base data and the analytical Hong particle pencil-beam engine. They calculate physical dose only; MLC sequencing, DAO, RBE and biological optimization remain disabled. Generic research data are not commissioned machine data.
+                        </p>
+                    </div>
                     <div class="matrad-patient-plan-actions">
                         <div>
                             <h4>Imported CT research calculation</h4>
-                            <p>Uses the photon planning parameters and advanced structure objectives in the Treatment Analysis section below. Every TARGET must have at least one target-directed objective.</p>
+                            <p>Uses the selected imported-case radiation mode, shared beam/dose-grid parameters and advanced structure objectives in Treatment Analysis below. Every TARGET needs a target-directed objective.</p>
                         </div>
                         <button id="runImportedCtPlan" type="button" disabled>
                             Run imported CT research calculation

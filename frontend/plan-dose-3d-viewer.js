@@ -17,6 +17,7 @@
         zoomValue: $("planDose3DZoomValue"),
         reset: $("planDose3DReset"),
         scale: $("taPlanDoseScale"),
+        source: $("planDosePreviewSource"),
         normalizeEnabled: $("planDoseNormalizeEnabled"),
         normalizeTarget: $("planDoseNormalizeTarget"),
         normalizeReference: $("planDoseNormalizeReference")
@@ -335,8 +336,11 @@
             if (control) control.disabled = false;
         });
 
+        const sourceLabel = controls.source?.value === "four_d"
+            ? "Synthetic 4D accumulated dose"
+            : "Optimized static physical dose";
         setStatus(
-            "Calculated matRad physical dose · " + dimensions.join(" × ") +
+            sourceLabel + " · " + dimensions.join(" × ") +
             " sampled voxels · rotate with drag; zoom with the slider or mouse wheel."
         );
         updateControlLabels();
@@ -491,13 +495,26 @@
 
     function handleResults(event) {
         const detail = event?.detail || {};
-        currentResults = detail.results || null;
-        const preview = currentResults?.dosePreview;
+        if (detail.results) currentResults = detail.results;
+        const source = controls.source;
+        const fourDAvailable = currentResults?.dosePreviewFourD?.available === true;
+        const fourDOption = source
+            ? Array.from(source.options).find(option => option.value === "four_d")
+            : null;
+        if (fourDOption) {
+            fourDOption.disabled = !fourDAvailable;
+            fourDOption.hidden = !fourDAvailable;
+        }
+        if (!fourDAvailable && source?.value === "four_d") source.value = "physical";
+
+        const preview = source?.value === "four_d"
+            ? currentResults?.dosePreviewFourD
+            : currentResults?.dosePreview;
 
         if (!currentResults || !preview || preview.available !== true) {
             showEmpty(
                 preview?.reason ||
-                "Run or load a calculation with an exported dose-grid preview to display the 3D physical-dose volume."
+                "Run or load a calculation with an exported dose-grid preview to display the 3D dose volume."
             );
             return;
         }
@@ -535,6 +552,10 @@
         });
 
         controls.reset?.addEventListener("click", resetView);
+
+        controls.source?.addEventListener("change", () => {
+            if (currentResults) handleResults({ detail: { results: currentResults } });
+        });
 
         canvas.addEventListener("pointerdown", event => {
             if (!loaded) return;

@@ -1,7 +1,8 @@
 % Medical Math - imported CT + RTSTRUCT research planning workflow
 % Educational/research use only. This script is separate from the TG-119 demo.
 % It supports photons, protons and carbon with Generic matRad base data,
-% physical-dose optimization only, and never edits the imported MAT file.
+% plus only the biology models/quantities exposed by matRad 3.2.3 and
+% compatible with the selected engine. It never edits the imported MAT file.
 
 fprintf('MEDICALMATH_STAGE|initialization|Preparing imported CT research planning workflow.\n');
 fflush(stdout);
@@ -340,7 +341,7 @@ pln = struct();
 pln.numOfFractions = double(planConfig.numOfFractions);
 pln.radiationMode = radiationMode;
 pln.machine = 'Generic';
-pln.bioModel = 'none';
+pln.bioModel = char(planConfig.bioModel);
 if syntheticMotion.enabled
     pln.multScen = matRad_multScen(ct, 'nomScen');
 else
@@ -364,7 +365,7 @@ if strcmp(radiationMode, 'photons')
 else
     % Particle IMPT uses the bundled Generic proton/carbon machine data
     % and matRad's analytical Hong particle pencil-beam engine. Biological
-    % and RBE-weighted calculations are deliberately disabled here.
+    % model and LET requirements are validated by the dose-engine factory.
     pln.propDoseCalc.engine = 'HongPB';
     pln.propDoseCalc.calcLET = false;
     pln.propStf.longitudinalSpotSpacing = ...
@@ -374,7 +375,7 @@ pln.propDoseCalc.doseGrid.resolution.x = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.y = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.z = gridResolution;
 
-pln.propOpt.quantityOpt = 'physicalDose';
+pln.propOpt.quantityOpt = char(planConfig.optimizationQuantity);
 pln.propOpt.maxIter = double(planConfig.maxIterations);
 pln.propOpt.optimizer = struct( ...
     'name', 'IPOPT', ...
@@ -394,7 +395,8 @@ fprintf('MEDICALMATH_STAGE|dose_influence|Calculating the dose influence matrix 
 fflush(stdout);
 dij = matRad_calcDoseInfluence(ct, cst, stf, pln);
 
-fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing %s physical-dose fluence for the imported dataset.\\n', radiationMode);
+fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing %s using %s / %s.\\n', ...
+    radiationMode, char(planConfig.bioModel), char(planConfig.optimizationQuantity));
 fflush(stdout);
 resultGUI = matRad_fluenceOptimization(dij, cst, pln);
 

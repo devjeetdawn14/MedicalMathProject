@@ -581,7 +581,8 @@ for i = 1:numel(dvh)
 
     entry.biologicalParameters = struct();
     entry.biologicalParameters.available = false;
-    if exist('cst', 'var') && iscell(cst) && size(cst, 2) >= 5
+    if strcmp(exportData.plan.radiationMode, 'photons') && ...
+            exist('cst', 'var') && iscell(cst) && size(cst, 2) >= 5
         cstIndex = [];
         for cstCursor = 1:size(cst, 1)
             if strcmp(strtrim(char(cst{cstCursor, 2})), strtrim(entry.name))

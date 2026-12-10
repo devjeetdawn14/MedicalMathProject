@@ -92,10 +92,16 @@ else
     exportData.plan.name = 'TG-119 demonstration plan';
 end
 if exist('medicalMathConfig', 'var') && ...
-        isfield(medicalMathConfig, 'dataset')
-    exportData.plan.dataset = char(medicalMathConfig.dataset);
+        isfield(medicalMathConfig, 'datasetLabel')
+    exportData.plan.dataset = char(medicalMathConfig.datasetLabel);
 else
     exportData.plan.dataset = 'TG-119';
+end
+if exist('medicalMathConfig', 'var') && ...
+        isfield(medicalMathConfig, 'dataset')
+    exportData.plan.datasetId = char(medicalMathConfig.dataset);
+else
+    exportData.plan.datasetId = 'TG119';
 end
 exportData.plan.numOfFractions = fractionCount;
 
@@ -132,8 +138,10 @@ exportData.dose.totalCourseMultiplier = fractionCount;
 
 exportData.provenance = struct();
 exportData.provenance.dataset = exportData.plan.dataset;
-if strcmp(exportData.plan.dataset, 'TG-119')
-    exportData.provenance.datasetType = 'matRad demonstration dataset';
+if strcmp(exportData.plan.datasetId, 'TG119')
+    exportData.provenance.datasetType = 'matRad TG-119 demonstration dataset';
+elseif any(strcmp(exportData.plan.datasetId, {'PROSTATE', 'LIVER', 'HEAD_AND_NECK'}))
+    exportData.provenance.datasetType = 'matRad CORT research dataset';
 else
     exportData.provenance.datasetType = 'User-supplied CT + RTSTRUCT research dataset';
 end

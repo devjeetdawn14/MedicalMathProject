@@ -531,7 +531,7 @@ test("imported photon and particle workflows pass validated biological settings 
     assert.match(source, /pln\.propDoseCalc\.engine = 'HongPB'/);
     assert.match(source, /pln\.propDoseCalc\.engine = 'SVDPB'/);
     assert.match(source, /matRad_getPhotonLQMParameters/);
-    assert.match(source, /matRad biological model did not produce the required/);
+    assert.match(source, /did not produce the required %s volume/);
     assert.match(source, /resultGUI\.RBExDose/);
     assert.match(source, /resultGUI\.effect/);
 });

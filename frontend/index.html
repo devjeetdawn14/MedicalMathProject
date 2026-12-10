@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="planning-objectives.css?v=1">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=1">
+    <link rel="stylesheet" href="structure-role-review.css?v=1">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
 
@@ -419,6 +420,24 @@
                             the saved CT and structures remain locally until deleted. Review ROI names for identifying text.
                         </p>
                         <pre id="matRadDicomSummary" hidden></pre>
+
+                        <section id="matRadStructureRoleReview" class="matrad-role-review" hidden>
+                            <div class="matrad-role-review-heading">
+                                <div>
+                                    <h3>Structure role review</h3>
+                                    <p>Confirm the intended role of each imported ROI before a patient-data planning workflow can be prepared.</p>
+                                </div>
+                                <span id="matRadRoleReviewStatus" class="matrad-role-review-status">Review required</span>
+                            </div>
+                            <div id="matRadStructureRoleList" class="matrad-role-list"></div>
+                            <div class="matrad-role-review-actions">
+                                <button id="saveMatRadStructureRoles" type="button">Save structure roles</button>
+                                <span id="matRadRoleReviewMessage" role="status" aria-live="polite"></span>
+                            </div>
+                            <p class="matrad-role-review-note">
+                                The initial role is inferred by matRad from the ROI name. These selections are saved as review metadata; they do not modify the source DICOM or imported MAT file. A TARGET is required for target-directed planning, and saving a TARGET does not itself enable calculations.
+                            </p>
+                        </section>
                     </div>
 
                     <div class="ct-viewer" id="viewer">
@@ -1496,7 +1515,8 @@
         </div>
     </div>
 
-    <script src="script.js"></script>
+    <script src="structure-role-review.js?v=1"></script>
+    <script src="script.js?v=3"></script>
     <script src="matrad-reference.js"></script>
     <script src="planning-objectives.js?v=1"></script>
     <script src="treatment-analysis.js?v=3"></script>

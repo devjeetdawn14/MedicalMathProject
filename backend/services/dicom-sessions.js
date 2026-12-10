@@ -263,7 +263,110 @@ async function getSessionSummary(sessionId) {
         error.statusCode = 409;
         throw error;
     }
-    return state.summary;
+
+    return {
+        summary: state.summary,
+        roleReview: state.roleReview || null
+    };
+}
+
+async function saveStructureRoles(sessionId, submittedRoles) {
+    const { directory, state } = await readSession(sessionId);
+
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("Import CT and RTSTRUCT successfully before reviewing structure roles.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (activeImports.has(sessionId)) {
+        const error = new Error("Structure roles cannot be changed while a matRad operation is running.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const structures = Array.isArray(state.summary.structures)
+        ? state.summary.structures
+        : [];
+
+    if (!structures.length) {
+        const error = new Error("The imported dataset contains no structures to review.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (!Array.isArray(submittedRoles) || submittedRoles.length !== structures.length) {
+        const error = new Error("Submit one role selection for every imported structure.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const allowedRoles = new Set(["TARGET", "OAR", "IGNORE"]);
+    const submittedByName = new Map();
+
+    for (const item of submittedRoles) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+            const error = new Error("Each structure role selection must be an object.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const name = typeof item.name === "string" ? item.name : "";
+        const role = typeof item.role === "string" ? item.role.toUpperCase() : "";
+
+        if (!name || !allowedRoles.has(role)) {
+            const error = new Error("Each structure must have a valid name and a role of TARGET, OAR or IGNORE.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        if (submittedByName.has(name)) {
+            const error = new Error("A structure role was submitted more than once: " + name);
+            error.statusCode = 400;
+            throw error;
+        }
+
+        submittedByName.set(name, role);
+    }
+
+    const roles = structures.map(structure => {
+        const name = String(structure.name || "");
+        if (!submittedByName.has(name)) {
+            const error = new Error("Missing role selection for imported structure: " + name);
+            error.statusCode = 400;
+            throw error;
+        }
+
+        return {
+            name,
+            inferredType: String(structure.type || "Unclassified"),
+            role: submittedByName.get(name)
+        };
+    });
+
+    const targetCount = roles.filter(item => item.role === "TARGET").length;
+    const oarCount = roles.filter(item => item.role === "OAR").length;
+    const ignoredCount = roles.filter(item => item.role === "IGNORE").length;
+
+    state.roleReview = {
+        status: targetCount > 0 ? "ready_for_planning_review" : "target_required",
+        reviewedAt: new Date().toISOString(),
+        roles,
+        targetCount,
+        oarCount,
+        ignoredCount,
+        planningReady: targetCount > 0,
+        notice: targetCount > 0
+            ? "Structure roles were explicitly reviewed. Dataset geometry, target contours, machine configuration and planning prerequisites still require separate review."
+            : "No TARGET structure has been assigned. Target-directed planning remains disabled."
+    };
+
+    await writeSession(directory, state);
+
+    return {
+        summary: state.summary,
+        roleReview: state.roleReview
+    };
 }
 
 async function deleteSession(sessionId) {

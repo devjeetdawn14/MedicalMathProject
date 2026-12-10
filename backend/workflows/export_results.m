@@ -68,13 +68,19 @@ end
 matPath = fullfile(outputDir, 'matRad_numeric_results.mat');
 
 doseGridMetadata = struct();
-if exist('dij', 'var') && isstruct(dij) && isfield(dij, 'doseGrid')
-    doseGridMetadata = dij.doseGrid;
+ctGridMetadata = struct();
+if exist('dij', 'var') && isstruct(dij)
+    if isfield(dij, 'doseGrid')
+        doseGridMetadata = dij.doseGrid;
+    end
+    if isfield(dij, 'ctGrid')
+        ctGridMetadata = dij.ctGrid;
+    end
 end
 
 save('-mat7-binary', matPath, ...
     'physicalDose', 'dvh', 'qi', ...
-    'MU', 'w', 'wSequenced', 'doseGridMetadata');
+    'MU', 'w', 'wSequenced', 'doseGridMetadata', 'ctGridMetadata');
 
 % -------------------------------------------------------
 % JSON metadata
@@ -309,23 +315,64 @@ if exist('dij', 'var') && isstruct(dij)
 end
 
 % Provide a downsampled, geometry-labelled physical-dose volume for the
-% browser's interactive axial/coronal/sagittal plan-dose viewer. This is a
-% visualization preview; the full-precision dose remains in the MAT file.
+% browser's interactive calculated-dose viewers. matRad separates the
+% optimization dose grid from the CT grid; resultGUI.physicalDose is stored
+% in CT dimensions. Prefer ctGrid coordinates and only fall back to doseGrid
+% when its axes match the physical-dose cube exactly.
 exportData.dosePreview = struct();
 exportData.dosePreview.available = false;
 exportData.dosePreview.reason = ...
-    'Dose-grid geometry was not available for browser visualization.';
-if exist('dij', 'var') && isstruct(dij) && isfield(dij, 'doseGrid') && ...
-        all(isfield(dij.doseGrid, {'x', 'y', 'z'})) && isnumeric(physicalDose)
+    'No CT-grid or dose-grid coordinates matched the exported physical-dose volume.';
+
+previewGridName = '';
+axisX = [];
+axisY = [];
+axisZ = [];
+
+if exist('dij', 'var') && isstruct(dij) && isnumeric(physicalDose) && ...
+        ndims(physicalDose) == 3
     doseY = size(physicalDose, 1);
     doseX = size(physicalDose, 2);
     doseZ = size(physicalDose, 3);
-    axisX = double(dij.doseGrid.x(:)');
-    axisY = double(dij.doseGrid.y(:)');
-    axisZ = double(dij.doseGrid.z(:)');
 
-    if doseX == numel(axisX) && doseY == numel(axisY) && ...
-            doseZ == numel(axisZ) && doseX > 1 && doseY > 1 && doseZ > 1
+    % The CT grid is first because matRad's resultGUI.physicalDose cube is
+    % defined in CT dimensions. The coarser dose grid is only a valid fallback
+    % when its coordinate lengths also match the dose cube.
+    candidateGridNames = {'ctGrid', 'doseGrid'};
+    for gridIndex = 1:numel(candidateGridNames)
+        candidateName = candidateGridNames{gridIndex};
+        if ~isfield(dij, candidateName)
+            continue;
+        end
+
+        candidateGrid = dij.(candidateName);
+        if ~isstruct(candidateGrid) || ...
+                ~all(isfield(candidateGrid, {'x', 'y', 'z'}))
+            continue;
+        end
+
+        candidateX = double(candidateGrid.x(:)');
+        candidateY = double(candidateGrid.y(:)');
+        candidateZ = double(candidateGrid.z(:)');
+
+        axesAreValid = ...
+            all(isfinite(candidateX)) && all(isfinite(candidateY)) && ...
+            all(isfinite(candidateZ)) && ...
+            doseX == numel(candidateX) && ...
+            doseY == numel(candidateY) && ...
+            doseZ == numel(candidateZ) && ...
+            doseX > 1 && doseY > 1 && doseZ > 1;
+
+        if axesAreValid
+            axisX = candidateX;
+            axisY = candidateY;
+            axisZ = candidateZ;
+            previewGridName = candidateName;
+            break;
+        end
+    end
+
+    if ~isempty(previewGridName)
         sampleLimit = 750000;
         stride = max(1, ceil((double(doseX) * double(doseY) * double(doseZ) / ...
             sampleLimit) ^ (1 / 3)));
@@ -340,6 +387,7 @@ if exist('dij', 'var') && isstruct(dij) && isfield(dij, 'doseGrid') && ...
         if ~isempty(finiteDose)
             exportData.dosePreview.available = true;
             exportData.dosePreview.reason = '';
+            exportData.dosePreview.coordinateGrid = previewGridName;
             exportData.dosePreview.unit = 'Gy';
             exportData.dosePreview.convention = 'per_fraction';
             exportData.dosePreview.fractionCount = fractionCount;
@@ -360,6 +408,7 @@ if exist('dij', 'var') && isstruct(dij) && isfield(dij, 'doseGrid') && ...
         end
     end
 end
+
 doseMetricNames = {
     'mean', 'std', 'max', 'min', ...
     'D_2', 'D_5', 'D_95', 'D_98'

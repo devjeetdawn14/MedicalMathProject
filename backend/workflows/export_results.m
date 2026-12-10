@@ -480,6 +480,32 @@ if isfield(exportData.fourD, 'available') && ...
         end
     end
 
+    if isempty(fourDGridName) && exist('ct', 'var') && isstruct(ct)
+        % The accumulated dose is on the native CT grid. Build its world
+        % axes from the original CT metadata when dij does not expose them.
+        try
+            nativeCtGrid = matRad_getWorldAxes(ct);
+            if all(isfield(nativeCtGrid, {'x', 'y', 'z'}))
+                candidateX = double(nativeCtGrid.x(:)');
+                candidateY = double(nativeCtGrid.y(:)');
+                candidateZ = double(nativeCtGrid.z(:)');
+                if numel(candidateX) == fourDX && ...
+                        numel(candidateY) == fourDY && ...
+                        numel(candidateZ) == fourDZ && ...
+                        all(isfinite(candidateX)) && ...
+                        all(isfinite(candidateY)) && ...
+                        all(isfinite(candidateZ))
+                    fourDAxisX = candidateX;
+                    fourDAxisY = candidateY;
+                    fourDAxisZ = candidateZ;
+                    fourDGridName = 'nativeCT';
+                end
+            end
+        catch
+            % Report an unavailable preview below; do not guess the grid.
+        end
+    end
+
     if isempty(fourDGridName)
         exportData.dosePreviewFourD.reason = ...
             'The native CT grid axes were not available for the accumulated 4D dose preview.';

@@ -21,6 +21,15 @@ outputDirectory = char(config.outputDirectory);
 roleEntries = config.roleReview.roles;
 planConfig = config.plan;
 
+% Optional synthetic respiratory motion for an explicit 4D research calculation.
+% The supplied amplitude is in millimetres; matRad_addMovement expects voxels.
+syntheticMotion = planConfig.syntheticMotion;
+fourDAccumulatedDose = [];
+fourDMetadata = struct();
+fourDMetadata.available = false;
+fourDMetadata.method = 'not_requested';
+fourDMetadata.note = 'No synthetic 4D motion accumulation was requested.';
+
 if exist(matPath, 'file') ~= 2
     error('The imported patient_data.mat file was not found.');
 end
@@ -130,6 +139,42 @@ for i = 1:size(cst, 1)
     end
 end
 cst = cst(keepStructure, :);
+
+if syntheticMotion.enabled
+    if ~all(isfield(ct, {'resolution', 'cubeDim'})) || ...
+            ~all(isfield(ct.resolution, {'x', 'y', 'z'}))
+        error('Synthetic 4D motion requires CT voxel spacing metadata.');
+    end
+
+    voxelSpacingMm = [double(ct.resolution.x), ...
+        double(ct.resolution.y), double(ct.resolution.z)];
+    if any(~isfinite(voxelSpacingMm)) || any(voxelSpacingMm <= 0)
+        error('Synthetic 4D motion requires positive finite CT spacing in millimetres.');
+    end
+
+    amplitudeMm = double(syntheticMotion.amplitudeMmXYZ(:)');
+    amplitudeVoxels = amplitudeMm ./ voxelSpacingMm;
+
+    fprintf('MEDICALMATH_STAGE|synthetic_4d_motion|Creating %d synthetic motion phases using a %.3f second period.\n', ...
+        double(syntheticMotion.phaseCount), double(syntheticMotion.motionPeriodSeconds));
+    fflush(stdout);
+
+    [ct, cst] = matRad_addMovement( ...
+        ct, cst, ...
+        double(syntheticMotion.motionPeriodSeconds), ...
+        double(syntheticMotion.phaseCount), ...
+        amplitudeVoxels, ...
+        'dvfType', 'pull');
+
+    fourDMetadata.available = true;
+    fourDMetadata.method = 'matRad_addMovement + matRad_calc4dDose + DDM pull-DVF mapping';
+    fourDMetadata.phaseCount = double(syntheticMotion.phaseCount);
+    fourDMetadata.motionPeriodSeconds = double(syntheticMotion.motionPeriodSeconds);
+    fourDMetadata.amplitudeMmXYZ = amplitudeMm;
+    fourDMetadata.dvftype = 'pull';
+    fourDMetadata.deliveryModel = 'Uniform distribution of optimized beamlet weights over synthetic motion phases.';
+    fourDMetadata.note = 'Synthetic sinusoidal motion only. This is not measured patient motion, a measured 4D CT or a clinical dose assessment.';
+end
 
 targetIndices = find(strcmp(cst(:, 3), 'TARGET'));
 if isempty(targetIndices)
@@ -285,7 +330,11 @@ pln.numOfFractions = double(planConfig.numOfFractions);
 pln.radiationMode = 'photons';
 pln.machine = 'Generic';
 pln.bioModel = 'none';
-pln.multScen = 'nomScen';
+if syntheticMotion.enabled
+    pln.multScen = matRad_multScen(ct, 'nomScen');
+else
+    pln.multScen = 'nomScen';
+end
 
 pln.propStf.bixelWidth = double(planConfig.beamletWidthMm);
 pln.propStf.gantryAngles = double(planConfig.gantryAngles(:)');
@@ -327,6 +376,41 @@ dij = matRad_calcDoseInfluence(ct, cst, stf, pln);
 fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing photon fluence for the imported dataset.\n');
 fflush(stdout);
 resultGUI = matRad_fluenceOptimization(dij, cst, pln);
+
+% Run matRad's actual 4D dose workflow when synthetic motion is enabled.
+% This remains separate from the static optimization result and its DVH/QIs.
+if syntheticMotion.enabled
+    fprintf('MEDICALMATH_STAGE|four_d_accumulation|Calculating phase dose and accumulating it through pull deformation fields.\\n');
+    fflush(stdout);
+
+    if ~isfield(resultGUI, 'w') || isempty(resultGUI.w) || ...
+            ~isfield(dij, 'totalNumOfBixels') || ...
+            numel(resultGUI.w) ~= double(dij.totalNumOfBixels)
+        error('The optimized fluence vector is incompatible with the 4D bixel phase matrix.');
+    end
+
+    totalPhaseMatrix = ones( ...
+        double(dij.totalNumOfBixels), double(ct.numOfCtScen)) ./ double(ct.numOfCtScen);
+    totalPhaseMatrix = bsxfun(@times, totalPhaseMatrix, double(resultGUI.w(:)));
+
+    fourDResultGUI = matRad_calc4dDose( ...
+        ct, pln, dij, stf, cst, resultGUI, totalPhaseMatrix, 'DDM');
+
+    if ~isfield(fourDResultGUI, 'accPhysicalDose') || ...
+            ~isequal(size(fourDResultGUI.accPhysicalDose), size(resultGUI.physicalDose))
+        error('matRad 4D accumulation did not return a physical-dose cube matching the static result grid.');
+    end
+
+    fourDAccumulatedDose = double(fourDResultGUI.accPhysicalDose);
+    if any(~isfinite(fourDAccumulatedDose(:)))
+        error('matRad 4D accumulation returned non-finite dose values.');
+    end
+    fourDMetadata.completed = true;
+    fourDMetadata.minimumDoseGyPerFraction = double(min(fourDAccumulatedDose(:)));
+    fourDMetadata.maximumDoseGyPerFraction = double(max(fourDAccumulatedDose(:)));
+    fprintf('MEDICALMATH_STAGE|four_d_complete|Synthetic 4D dose accumulation completed using matRad DDM.\\n');
+    fflush(stdout);
+end
 
 % Optional independent forward-dose pass from the optimized fluence weights.
 % This recalculates physical dose through the selected dose engine rather
@@ -409,6 +493,8 @@ medicalMathConfig.outputDirectory = outputDirectory;
 medicalMathConfig.patientSpecific = true;
 medicalMathConfig.roleReview = config.roleReview;
 medicalMathConfig.constraintDefinitions = constraintDefinitions;
+medicalMathConfig.syntheticMotion = syntheticMotion;
+medicalMathConfig.fourDMetadata = fourDMetadata;
 
 fprintf('MEDICALMATH_STAGE|completed|Imported CT photon research calculation completed.\n');
 fflush(stdout);

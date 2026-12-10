@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const http = require("node:http");
 const path = require("node:path");
 const {
     createFrontendServer,
@@ -47,4 +48,106 @@ test("frontend server serves the local index and rejects unsupported methods", a
 
     const methodResponse = await fetch(base + "/", { method: "POST" });
     assert.equal(methodResponse.status, 405);
+});
+
+
+test("frontend server proxies same-origin API requests and strips browser Origin", async t => {
+    let captured = null;
+    const apiServer = http.createServer((request, response) => {
+        const chunks = [];
+        request.on("data", chunk => chunks.push(chunk));
+        request.on("end", () => {
+            captured = {
+                method: request.method,
+                url: request.url,
+                origin: request.headers.origin,
+                contentType: request.headers["content-type"],
+                body: Buffer.concat(chunks).toString("utf8")
+            };
+            response.writeHead(200, { "Content-Type": "application/json" });
+            response.end(JSON.stringify({ status: "success", received: captured.body }));
+        });
+    });
+    await new Promise((resolve, reject) => {
+        apiServer.once("error", reject);
+        apiServer.listen(0, "127.0.0.1", resolve);
+    });
+    t.after(() => new Promise(resolve => apiServer.close(resolve)));
+
+    const frontend = createFrontendServer({
+        apiHost: "127.0.0.1",
+        apiPort: apiServer.address().port
+    });
+    await new Promise((resolve, reject) => {
+        frontend.once("error", reject);
+        frontend.listen(0, "127.0.0.1", resolve);
+    });
+    t.after(() => new Promise(resolve => frontend.close(resolve)));
+
+    const payload = JSON.stringify({ sessionId: "research-session" });
+    const response = await fetch(
+        "http://127.0.0.1:" + frontend.address().port + "/api/matrad/workspace/sessions",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Origin": "https://medical-math-example.trycloudflare.com"
+            },
+            body: payload
+        }
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(captured.method, "POST");
+    assert.equal(captured.url, "/api/matrad/workspace/sessions");
+    assert.equal(captured.origin, undefined);
+    assert.equal(captured.contentType, "application/json");
+    assert.equal(captured.body, payload);
+});
+
+test("frontend API proxy preserves binary DICOM upload bodies", async t => {
+    let captured = null;
+    const apiServer = http.createServer((request, response) => {
+        const chunks = [];
+        request.on("data", chunk => chunks.push(chunk));
+        request.on("end", () => {
+            captured = {
+                method: request.method,
+                contentType: request.headers["content-type"],
+                body: Buffer.concat(chunks)
+            };
+            response.writeHead(201, { "Content-Type": "application/json" });
+            response.end(JSON.stringify({ status: "success" }));
+        });
+    });
+    await new Promise((resolve, reject) => {
+        apiServer.once("error", reject);
+        apiServer.listen(0, "127.0.0.1", resolve);
+    });
+    t.after(() => new Promise(resolve => apiServer.close(resolve)));
+
+    const frontend = createFrontendServer({
+        apiHost: "127.0.0.1",
+        apiPort: apiServer.address().port
+    });
+    await new Promise((resolve, reject) => {
+        frontend.once("error", reject);
+        frontend.listen(0, "127.0.0.1", resolve);
+    });
+    t.after(() => new Promise(resolve => frontend.close(resolve)));
+
+    const source = Buffer.from([0, 1, 2, 3, 254, 255]);
+    const response = await fetch(
+        "http://127.0.0.1:" + frontend.address().port + "/api/matrad/dicom/sessions/test/files/ct/0",
+        {
+            method: "PUT",
+            headers: { "Content-Type": "application/dicom" },
+            body: source
+        }
+    );
+
+    assert.equal(response.status, 201);
+    assert.equal(captured.method, "PUT");
+    assert.equal(captured.contentType, "application/dicom");
+    assert.deepEqual(captured.body, source);
 });

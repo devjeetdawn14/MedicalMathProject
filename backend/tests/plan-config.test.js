@@ -532,3 +532,12 @@ test("imported particle workflow selects HongPB physical-dose IMPT without RBE",
     assert.match(source, /pln\.bioModel = 'none'/);
     assert.match(source, /planConfig\.longitudinalSpotSpacingMm/);
 });
+
+
+test("BED and EQD2 tissue parameters are exported for photons only", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const exporterPath = path.join(__dirname, "..", "workflows", "export_results.m");
+    const source = fs.readFileSync(exporterPath, "utf8");
+    assert.match(source, /strcmp\(exportData\.plan\.radiationMode, 'photons'\)/);
+});

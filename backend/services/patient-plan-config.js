@@ -160,6 +160,9 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     if (!supportedQuantities.has(optimizationQuantity)) {
         throw new Error("Optimization quantity must be physicalDose, RBExDose, effect or BED.");
     }
+    if (radiationMode === "photons" && optimizationQuantity === "RBExDose") {
+        throw new Error("Photon plans use RBE=1.0; photon RBE-weighted optimization is not enabled.");
+    }
 
     const supportedBiologicalModels = radiationMode === "photons"
         ? new Set(["none"])

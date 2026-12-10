@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "test": "node --test",
+    "start": "node server.js",
+    "check": "node --check server.js && node --check routes/matrad.js && node --check routes/dicom.js && node --check services/octave.js && node --check services/dicom-sessions.js && node --check services/patient-plan-config.js && node --check services/workspace-store.js && node --check ../frontend/script.js && node --check ../frontend/matrad-reference.js && node --check ../frontend/planning-objectives.js && node --check ../frontend/planning-constraints.js && node --check ../frontend/patient-cases.js && node --check ../frontend/dose-import.js && node --check ../frontend/plan-dose-viewer.js && node --check ../frontend/volume3d-viewer.js && node --check ../frontend/treatment-analysis.js"
   },
   "keywords": [],
   "author": "",

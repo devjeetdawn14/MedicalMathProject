@@ -1166,6 +1166,7 @@ busy: false,
             quantityOpt: "physicalDose",
             runSequencing: $("taConfigSequencing").checked,
             runDAO: $("taConfigDAO").checked,
+            runForwardDoseCheck: $("taConfigForwardDoseCheck").checked,
             objectives: {
                 target: {
                     enabled: targetEnabled,

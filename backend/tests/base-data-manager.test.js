@@ -118,7 +118,7 @@ test("saves, lists and deletes draft biological parameter profiles", async () =>
             name: "Thorax LQ research profile",
             radiationMode: "photons",
             machine: "Generic",
-            model: "LEM",
+            model: "none",
             tissueParameters: [
                 { structureName: "PTV_60", alphaX: 0.15, betaX: 0.03 },
                 { structureName: "Lung_L", alphaX: 0.08, betaX: 0.02 }

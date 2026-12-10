@@ -9,6 +9,8 @@ const frontendRoot = path.join(__dirname, "..", "..", "frontend");
 const html = fs.readFileSync(path.join(frontendRoot, "index.html"), "utf8");
 const shellCss = fs.readFileSync(path.join(frontendRoot, "app-shell.css"), "utf8");
 const script = fs.readFileSync(path.join(frontendRoot, "script.js"), "utf8");
+const researchToolsCss = fs.readFileSync(path.join(frontendRoot, "research-tools.css"), "utf8");
+const researchTools = fs.readFileSync(path.join(frontendRoot, "research-tools.js"), "utf8");
 
 test("sidebar no longer renders the unwanted bottom footer", () => {
     const sidebarStart = html.indexOf('<aside class="app-sidebar"');
@@ -29,6 +31,25 @@ test("desktop sidebar keeps its navigation independently scrollable", () => {
     assert.match(script, /activeLink\.scrollIntoView\(\{ block: "nearest"/);
 });
 
+test("research inventory tables keep readable columns inside horizontal scroll wrappers", () => {
+    assert.match(
+        researchTools,
+        /table\\.className = "ta-resource-table ta-resource-table-" \\+ headers\\.length \\+ "-columns";/
+    );
+    assert.match(
+        researchToolsCss,
+        /\\.ta-resource-table-scroll\\s*\\{[^}]*overflow-x:\\s*auto/
+    );
+    assert.match(
+        researchToolsCss,
+        /\\.ta-resource-table-10-columns\\s*\\{\\s*min-width:\\s*1120px;/
+    );
+    assert.match(
+        researchToolsCss,
+        /\\.ta-resource-table-7-columns\\s*\\{\\s*min-width:\\s*820px;/
+    );
+  });
+  
 test("DVH note and graph remain inside the same chart panel", () => {
     const panelStart = html.indexOf('<section class="ta-chart-panel" id="taDVHAnalysis">');
     const panelEnd = html.indexOf("</section>", panelStart);

@@ -313,6 +313,8 @@ pln.propOpt.optimizer = struct( ...
         'tol', double(planConfig.convergenceTolerance)));
 pln.propOpt.runDAO = logical(planConfig.runDAO);
 pln.propSeq.runSequencing = logical(planConfig.runSequencing);
+% matRad 3.2.3 reads the number of MLC stratification levels here.
+pln.propSeq.sequencingLevel = double(planConfig.sequencingLevel);
 
 fprintf('MEDICALMATH_STAGE|steering|Generating beam geometry and steering file.\n');
 fflush(stdout);

@@ -294,7 +294,7 @@ async function listSessions() {
 
 async function renameSession(sessionId, requestedLabel) {
     const label = String(requestedLabel || "").trim();
-    if (!label || label.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(label)) {
+    if (!label || label.length > 80 || /[\u0000-\u001f\u007f]/.test(label)) {
         const error = new Error("Use a de-identified research label between 1 and 80 characters.");
         error.statusCode = 400;
         throw error;

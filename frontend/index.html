@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=3">
     <link rel="stylesheet" href="plan-dose-viewer.css?v=1">
+    <link rel="stylesheet" href="plan-dose-3d-viewer.css?v=1">
     <link rel="stylesheet" href="volume3d-viewer.css?v=1">
     <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
@@ -1608,7 +1609,7 @@
                 <div class="ta-panel-heading">
                     <div>
                         <h3 id="taPlanDoseTitle">Calculated Physical-Dose Visualization</h3>
-                        <p>Interactive axial, coronal and sagittal views from the latest matRad physical-dose result.</p>
+                        <p>Interactive 3D volume rendering and axial, coronal and sagittal views from the latest matRad physical-dose result.</p>
                     </div>
                     <label class="plan-dose-scale-control" for="taPlanDoseScale">
                         Dose scale
@@ -1690,6 +1691,39 @@
                         </label>
                     </article>
                 </div>
+
+                <section class="plan-dose-3d-panel" aria-labelledby="planDose3DTitle">
+                    <div class="plan-dose-3d-heading">
+                        <div>
+                            <h4 id="planDose3DTitle">3D Calculated Dose Volume</h4>
+                            <p>Explore the downsampled matRad physical-dose grid. Drag to rotate, use the mouse wheel to zoom, and adjust the displayed dose threshold and opacity.</p>
+                        </div>
+                    </div>
+                    <div class="plan-dose-3d-stage">
+                        <canvas id="planDose3DCanvas" width="960" height="520"
+                            aria-label="Interactive three-dimensional volume rendering of calculated matRad physical dose" hidden></canvas>
+                        <div class="plan-dose-3d-empty" id="planDose3DEmpty" role="status">
+                            Load or run a matRad calculation to render the calculated physical-dose volume in 3D.
+                        </div>
+                    </div>
+                    <div class="plan-dose-3d-controls">
+                        <label class="plan-dose-3d-control" for="planDose3DThreshold">
+                            Dose threshold
+                            <input id="planDose3DThreshold" type="range" min="0" max="95" step="1" value="5" disabled>
+                            <output id="planDose3DThresholdValue">5%</output>
+                        </label>
+                        <label class="plan-dose-3d-control" for="planDose3DOpacity">
+                            Opacity
+                            <input id="planDose3DOpacity" type="range" min="5" max="100" step="1" value="75" disabled>
+                            <output id="planDose3DOpacityValue">75%</output>
+                        </label>
+                        <button type="button" id="planDose3DReset" disabled>Reset 3D view</button>
+                    </div>
+                    <div class="plan-dose-3d-status">
+                        <span id="planDose3DStatus" role="status" aria-live="polite">Waiting for calculated dose results.</span>
+                        <span id="planDose3DMaximum">-- Gy</span>
+                    </div>
+                </section>
 
                 <div class="plan-dose-legend" id="planDoseLegend" hidden>
                     <span>0 Gy</span>
@@ -1798,6 +1832,7 @@
     <script src="planning-constraints.js?v=1"></script>
     <script src="treatment-analysis.js?v=6"></script>
     <script src="plan-dose-viewer.js?v=1"></script>
+    <script src="plan-dose-3d-viewer.js?v=1"></script>
     <script src="volume3d-viewer.js?v=1"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>

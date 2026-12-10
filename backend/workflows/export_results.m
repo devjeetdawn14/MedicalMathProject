@@ -53,7 +53,13 @@ else
 end
 
 scriptDir = fileparts(mfilename('fullpath'));
-outputDir = fullfile(scriptDir, 'exports');
+if exist('medicalMathConfig', 'var') && ...
+        isfield(medicalMathConfig, 'outputDirectory') && ...
+        ~isempty(medicalMathConfig.outputDirectory)
+    outputDir = char(medicalMathConfig.outputDirectory);
+else
+    outputDir = fullfile(scriptDir, 'exports');
+end
 
 if ~exist(outputDir, 'dir')
     mkdir(outputDir);
@@ -74,8 +80,18 @@ exportData = struct();
 exportData.project = 'matRad Educational Research';
 
 exportData.plan = struct();
-exportData.plan.name = 'TG-119 demonstration plan';
-exportData.plan.dataset = 'TG-119';
+if exist('medicalMathConfig', 'var') && ...
+        isfield(medicalMathConfig, 'planName')
+    exportData.plan.name = char(medicalMathConfig.planName);
+else
+    exportData.plan.name = 'TG-119 demonstration plan';
+end
+if exist('medicalMathConfig', 'var') && ...
+        isfield(medicalMathConfig, 'dataset')
+    exportData.plan.dataset = char(medicalMathConfig.dataset);
+else
+    exportData.plan.dataset = 'TG-119';
+end
 exportData.plan.numOfFractions = fractionCount;
 
 if isfield(pln, 'radiationMode')
@@ -103,9 +119,18 @@ exportData.dose.fractionCount = fractionCount;
 exportData.dose.totalCourseMultiplier = fractionCount;
 
 exportData.provenance = struct();
-exportData.provenance.dataset = 'TG-119';
-exportData.provenance.datasetType = 'matRad demonstration dataset';
+exportData.provenance.dataset = exportData.plan.dataset;
+if strcmp(exportData.plan.dataset, 'TG-119')
+    exportData.provenance.datasetType = 'matRad demonstration dataset';
+else
+    exportData.provenance.datasetType = 'User-supplied CT + RTSTRUCT research dataset';
+end
 exportData.provenance.patientSpecific = false;
+if exist('medicalMathConfig', 'var') && ...
+        isfield(medicalMathConfig, 'patientSpecific')
+    exportData.provenance.patientSpecific = logical(medicalMathConfig.patientSpecific);
+end
+exportData.provenance.clinicallyValidated = false;
 exportData.provenance.disclaimer = ...
     'Educational and research results only. Not for clinical decisions.';
 
@@ -123,8 +148,31 @@ exportData.plan.runSequencing = logical(pln.propSeq.runSequencing);
 exportData.plan.runDAO = logical(pln.propOpt.runDAO);
 exportData.plan.maxIterations = double(pln.propOpt.maxIter);
 
-exportData.plan.objectives = medicalMathConfig.objectives;
-exportData.plan.objectiveDefinitions = medicalMathConfig.objectiveDefinitions;
+if isfield(medicalMathConfig, 'objectives')
+    exportData.plan.objectives = medicalMathConfig.objectives;
+else
+    exportData.plan.objectives = struct();
+end
+if isfield(medicalMathConfig, 'objectiveDefinitions')
+    exportData.plan.objectiveDefinitions = medicalMathConfig.objectiveDefinitions;
+else
+    exportData.plan.objectiveDefinitions = [];
+end
+if isfield(medicalMathConfig, 'roleReview')
+    review = medicalMathConfig.roleReview;
+    if isfield(review, 'reviewedAt')
+        exportData.plan.structureRolesReviewedAt = char(review.reviewedAt);
+    end
+    if isfield(review, 'targetCount')
+        exportData.plan.reviewedTargetCount = double(review.targetCount);
+    end
+    if isfield(review, 'oarCount')
+        exportData.plan.reviewedOarCount = double(review.oarCount);
+    end
+    if isfield(review, 'ignoredCount')
+        exportData.plan.ignoredStructureCount = double(review.ignoredCount);
+    end
+end
 exportData.plan.objectiveDoseConvention = ...
     'Objective dose parameters are per-fraction Gy.';
 doseMetricNames = {

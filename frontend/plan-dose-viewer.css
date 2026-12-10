@@ -1,0 +1,215 @@
+.plan-dose-panel {
+    margin: 22px 0;
+    padding: 20px;
+    border: 1px solid #dfe7ee;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.plan-dose-panel > .ta-panel-heading {
+    align-items: flex-start;
+    margin-bottom: 10px;
+}
+
+.plan-dose-panel h3,
+.plan-role-dose-analysis h4 {
+    margin: 0;
+    color: #2d4356;
+    font-size: 16px;
+}
+
+.plan-dose-panel p {
+    color: #718096;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.plan-dose-scale-control {
+    display: grid;
+    gap: 5px;
+    min-width: 170px;
+    color: #536579;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.plan-dose-scale-control select {
+    min-height: 36px;
+    padding: 7px 9px;
+    border: 1px solid #d6e0e8;
+    border-radius: 7px;
+    background: #fff;
+    color: #263b4d;
+    font: inherit;
+}
+
+.plan-dose-provenance {
+    margin: 9px 0 15px;
+}
+
+.plan-dose-empty {
+    padding: 18px;
+    border: 1px dashed #d7e0e8;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #718096;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.plan-dose-empty[hidden],
+.plan-dose-views[hidden],
+.plan-dose-legend[hidden] {
+    display: none !important;
+}
+
+.plan-dose-views {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.plan-dose-view-card {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #dfe7ee;
+    border-radius: 9px;
+    background: #f8fafc;
+}
+
+.plan-dose-view-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+}
+
+.plan-dose-view-heading h4 {
+    margin: 0;
+    color: #344b60;
+    font-size: 13px;
+}
+
+.plan-dose-view-heading output {
+    color: #607487;
+    font-family: Consolas, monospace;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-dose-view-card canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    background: #07111e;
+    border: 1px solid #203448;
+    border-radius: 5px;
+    image-rendering: pixelated;
+}
+
+.plan-dose-slice-control {
+    display: grid;
+    gap: 7px;
+    margin-top: 10px;
+    color: #536579;
+    font-size: 10px;
+}
+
+.plan-dose-slice-control input {
+    width: 100%;
+    accent-color: #315f7d;
+}
+
+.plan-dose-slice-control input:disabled {
+    opacity: .55;
+}
+
+.plan-dose-legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    color: #617487;
+    font-size: 10px;
+}
+
+.plan-dose-gradient {
+    flex: 1;
+    height: 10px;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #0000ff 0%, #00ffff 25%, #00ff00 50%, #ffff00 75%, #ff0000 100%);
+}
+
+#planDoseGridInfo {
+    margin-left: auto;
+    text-align: right;
+}
+
+.plan-role-dose-analysis {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid #e3eaf0;
+}
+
+.plan-role-dose-analysis h4 {
+    margin-bottom: 5px;
+}
+
+.plan-role-dose-analysis > div > p {
+    margin: 0 0 12px;
+}
+
+.plan-role-dose-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.plan-role-dose-table-wrap table {
+    min-width: 760px;
+}
+
+.plan-dose-note {
+    margin: 10px 0 0;
+}
+
+@media (max-width: 1000px) {
+    .plan-dose-views {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 650px) {
+    .plan-dose-panel {
+        padding: 14px;
+    }
+
+    .plan-dose-panel > .ta-panel-heading {
+        flex-direction: column;
+    }
+
+    .plan-dose-scale-control {
+        width: 100%;
+    }
+
+    .plan-dose-views {
+        grid-template-columns: 1fr;
+    }
+
+    .plan-dose-view-card canvas {
+        max-height: 420px;
+    }
+
+    .plan-dose-legend {
+        flex-wrap: wrap;
+    }
+
+    #planDoseGridInfo {
+        width: 100%;
+        margin-left: 0;
+        text-align: left;
+    }
+}

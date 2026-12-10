@@ -293,6 +293,8 @@ pln.propStf.couchAngles = double(planConfig.couchAngles(:)');
 pln.propStf.isoCenter = matRad_getIsoCenter(cst, ct, 0);
 
 gridResolution = double(planConfig.doseGridResolutionMm);
+% Explicit matRad photon SVD pencil-beam dose engine.
+pln.propDoseCalc.engine = 'SVDPB';
 pln.propDoseCalc.doseGrid.resolution.x = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.y = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.z = gridResolution;

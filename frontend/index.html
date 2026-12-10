@@ -1768,7 +1768,7 @@
                     <div class="plan-dose-3d-heading">
                         <div>
                             <h4 id="planDose3DTitle">3D Calculated Dose Volume</h4>
-                            <p>Explore the downsampled matRad physical-dose grid. Drag to rotate, use the mouse wheel to zoom, and adjust the displayed dose threshold and opacity.</p>
+                            <p>Explore the downsampled matRad physical-dose grid. Drag to rotate, use the mouse wheel or zoom slider to zoom, and adjust the displayed dose threshold and opacity.</p>
                         </div>
                     </div>
                     <div class="plan-dose-3d-stage">
@@ -1788,6 +1788,11 @@
                             Opacity
                             <input id="planDose3DOpacity" type="range" min="5" max="100" step="1" value="75" disabled>
                             <output id="planDose3DOpacityValue">75%</output>
+                        </label>
+                        <label class="plan-dose-3d-control" for="planDose3DZoom">
+                            Zoom
+                            <input id="planDose3DZoom" type="range" min="50" max="350" step="5" value="100" disabled>
+                            <output id="planDose3DZoomValue">100%</output>
                         </label>
                         <button type="button" id="planDose3DReset" disabled>Reset 3D view</button>
                     </div>
@@ -1904,7 +1909,7 @@
     <script src="planning-constraints.js?v=1"></script>
     <script src="treatment-analysis.js?v=6"></script>
     <script src="plan-dose-viewer.js?v=1"></script>
-    <script src="plan-dose-3d-viewer.js?v=1"></script>
+    <script src="plan-dose-3d-viewer.js?v=2"></script>
     <script src="volume3d-viewer.js?v=1"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>

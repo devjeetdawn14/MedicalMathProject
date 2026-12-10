@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="style.css?v=2">
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=2">
+    <link rel="stylesheet" href="planning-objectives.css?v=1">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=1">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
@@ -927,6 +928,12 @@
                         </select>
                     </label>
 
+                    <label>
+                        <span>Maximum optimizer iterations</span>
+                        <input id="taConfigMaxIterations" type="number"
+                            min="1" max="10000" step="1" value="500">
+                    </label>
+
                     <label class="ta-config-wide">
                         <span>Gantry angles (degrees, comma-separated)</span>
                         <input id="taConfigGantry" type="text"
@@ -1018,10 +1025,31 @@
                     </div>
                 </div>
 
+                <section class="ta-advanced-objectives" aria-labelledby="taAdvancedObjectivesTitle">
+                    <div class="ta-advanced-objectives-heading">
+                        <div>
+                            <h4 id="taAdvancedObjectivesTitle">Advanced structure objectives</h4>
+                            <p>Add multiple matRad objectives and assign each one to a named structure.</p>
+                        </div>
+                        <button type="button" id="taAddObjectiveButton">Add objective</button>
+                    </div>
+                    <div id="taAdvancedObjectiveList" class="ta-advanced-objective-list">
+                        <p class="ta-advanced-objective-empty">
+                            No advanced objectives added. The default TG-119 objective settings remain active.
+                        </p>
+                    </div>
+                    <p class="ta-advanced-objectives-note">
+                        Supported: squared deviation, squared underdosing, squared overdosing, mean dose and EUD.
+                        Doses are entered in Gy per fraction. Squared underdosing requires a TARGET structure;
+                        squared overdosing requires an OAR structure. Adding one or more entries replaces the
+                        default objective list for that calculation.
+                    </p>
+                </section>
+
                 <p class="ta-config-note">
                     Radiation mode: photons Â· Machine: Generic Â· Optimization quantity: physical dose.
-                    The available structure objectives are specific to the TG-119 example. They are not
-                    automatically applied to browser-loaded LCTSC structures.
+                    The calculation runner currently uses the TG-119 demonstration dataset. Browser-imported
+                    CT/RTSTRUCT planning remains a separate integration workflow.
                 </p>
             </section>
             <section class="ta-workspace-panel" id="taWorkspacePanel">
@@ -1470,7 +1498,8 @@
 
     <script src="script.js"></script>
     <script src="matrad-reference.js"></script>
-    <script src="treatment-analysis.js?v=2"></script>
+    <script src="planning-objectives.js?v=1"></script>
+    <script src="treatment-analysis.js?v=3"></script>
     <script src="dose-import.js?v=1"></script>
 
 </body>

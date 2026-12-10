@@ -599,6 +599,7 @@ busy: false,
                     select.value;
 
                 saveStructureRoles();
+                publishDoseViewerData();
 
                 if (lastCustomEvaluationRows.length) {
                     calculateCustomMetrics();
@@ -990,6 +991,22 @@ busy: false,
         renderMetrics();
     }
 
+    function publishDoseViewerData() {
+        if (!state.results || !Array.isArray(state.results.structures)) return;
+
+        const roles = {};
+        state.results.structures.forEach(structure => {
+            roles[structure.name] = getStructureRole(structure.name);
+        });
+
+        window.dispatchEvent(new CustomEvent("medicalmath:results-loaded", {
+            detail: {
+                results: state.results,
+                structureRoles: roles
+            }
+        }));
+    }
+
     function useResults(results) {
         if (!results || !Array.isArray(results.structures)) {
             throw new Error("The server returned results without a structures array.");
@@ -1020,6 +1037,7 @@ busy: false,
                 return dose.length > 1 && dose.length === volume.length;
             });
         }
+        publishDoseViewerData();
     }
 
     async function loadResults() {

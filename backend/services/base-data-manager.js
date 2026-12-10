@@ -203,7 +203,7 @@ function createBaseDataManager(options = {}) {
         const entries = await fs.readdir(profileRoot, { withFileTypes: true });
         const profiles = [];
         for (const entry of entries) {
-            if (!entry.isFile() || !/^bio_[0-9a-f-]+\\.json$/i.test(entry.name)) continue;
+            if (!entry.isFile() || !/^bio_[0-9a-f-]+\.json$/i.test(entry.name)) continue;
             try {
                 const profile = JSON.parse(await fs.readFile(path.join(profileRoot, entry.name), "utf8"));
                 if (profile && profile.id === entry.name.slice(0, -5)) profiles.push(profile);

@@ -16,7 +16,7 @@ const OCTAVE_PATH =
     process.env.OCTAVE_PATH ||
     "C:\\Program Files\\GNU Octave\\Octave-8.4.0\\mingw64\\bin\\octave.exe";
 
-const MATRAD_ROOT = path.resolve(__dirname, "../../matRad");
+const MATRAD_ROOT = path.resolve(process.env.MATRAD_ROOT || path.resolve(__dirname, "../../matRad"));
 const WORKFLOW_ROOT = path.resolve(__dirname, "../workflows");
 const RUNTIME_SCRIPTS_ROOT = path.join(
     MATRAD_ROOT,

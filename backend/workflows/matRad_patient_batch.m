@@ -366,6 +366,7 @@ if forwardDoseVerification.requested
         double(100 * forwardDoseVerification.rootMeanSquareDifferenceGy / max(referenceMaximum, 1e-12));
     forwardDoseVerification.referenceMaximumDoseGy = double(referenceMaximum);
 end
+planConfig.forwardDoseVerification = forwardDoseVerification;
 
 
 if logical(planConfig.runSequencing)

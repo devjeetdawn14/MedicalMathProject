@@ -12,9 +12,11 @@
 
     let runs = [];
     let busy = false;
+    let machineCopies = [];
+    let biologicalProfiles = [];
 
-    async function requestJSON(url) {
-        const response = await fetch(url);
+    async function requestJSON(url, options = {}) {
+        const response = await fetch(url, options);
         let payload;
         try {
             payload = await response.json();
@@ -395,6 +397,285 @@
         output.appendChild(disclaimer);
     }
 
+    function managerStatus(message, kind) {
+        const element = $("taBaseDataStatus");
+        if (!element) return;
+        element.textContent = message;
+        element.className = "ta-research-tool-status" + (kind ? " is-" + kind : "");
+    }
+
+    async function refreshBaseDataManager() {
+        const button = $("taBaseDataRefreshButton");
+        if (button) button.disabled = true;
+        managerStatus("Loading staged machine copies and biological profiles…", "loading");
+        try {
+            const [machinePayload, profilePayload] = await Promise.all([
+                requestJSON(API + "/base-data/managed"),
+                requestJSON(API + "/base-data/biological-profiles")
+            ]);
+            machineCopies = machinePayload.items || [];
+            biologicalProfiles = profilePayload.profiles || [];
+            renderManagedMachineFiles();
+            renderManagedBiologicalProfiles();
+            managerStatus(
+                machineCopies.length + " machine-file copy/copies · " +
+                biologicalProfiles.length + " biological profile(s).",
+                "success"
+            );
+        } catch (error) {
+            managerStatus("Base-data manager could not load: " + error.message, "error");
+        } finally {
+            if (button) button.disabled = false;
+        }
+    }
+
+    function renderManagedMachineFiles() {
+        const container = $("taManagedMachineFiles");
+        if (!container) return;
+        container.replaceChildren();
+        if (!machineCopies.length) {
+            const empty = document.createElement("p");
+            empty.className = "ta-history-empty";
+            empty.textContent = "No staged machine files. Stage a copy above.";
+            container.appendChild(empty);
+            return;
+        }
+
+        machineCopies.forEach(item => {
+            const row = document.createElement("div");
+            row.className = "ta-base-data-item";
+            const details = document.createElement("div");
+            const title = document.createElement("strong");
+            title.textContent = item.modality + " / " + item.machine;
+            const meta = document.createElement("small");
+            meta.textContent =
+                item.stagedFileName + " · " +
+                Number(item.byteSize || 0).toLocaleString() + " bytes · SHA-256 " +
+                String(item.sha256 || "").slice(0, 16) + "…";
+            const note = document.createElement("small");
+            note.textContent = "Staged copy only · source preserved · not commissioned";
+            details.append(title, meta, note);
+
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "ta-button-secondary";
+            remove.textContent = "Delete staged copy";
+            remove.addEventListener("click", () => deleteManagedMachine(item.id, remove));
+            row.append(details, remove);
+            container.appendChild(row);
+        });
+    }
+
+    async function stageMachineFile(button) {
+        button.disabled = true;
+        const modality = $("taBaseDataModality").value;
+        const machine = $("taBaseDataMachine").value.trim();
+        managerStatus("Checking and copying the installed machine file into the staging area…", "loading");
+        try {
+            const payload = await requestJSON(API + "/base-data/managed", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ modality, machine })
+            });
+            await refreshBaseDataManager();
+            managerStatus(
+                "Staged " + payload.item.originalFileName +
+                " as an immutable review copy. SHA-256: " + payload.item.sha256,
+                "success"
+            );
+        } catch (error) {
+            managerStatus("Machine file was not staged: " + error.message, "error");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function deleteManagedMachine(id, button) {
+        if (button) button.disabled = true;
+        try {
+            await requestJSON(API + "/base-data/managed/" + encodeURIComponent(id), {
+                method: "DELETE"
+            });
+            await refreshBaseDataManager();
+            managerStatus("Staged copy deleted. The installed matRad source file was preserved.", "success");
+        } catch (error) {
+            managerStatus("Could not delete staged copy: " + error.message, "error");
+            if (button) button.disabled = false;
+        }
+    }
+
+    function syncBioProfileModelOptions() {
+        const mode = $("taBioProfileMode")?.value || "photons";
+        const select = $("taBioProfileModel");
+        if (!select) return;
+        Array.from(select.options).forEach(option => {
+            const compatibleMode = option.value === "none"
+                ? "photons"
+                : ["MCN", "WED", "CAR"].includes(option.value)
+                    ? "protons"
+                    : "carbon";
+            option.hidden = compatibleMode !== mode;
+            option.disabled = option.hidden;
+        });
+        const selected = select.selectedOptions[0];
+        if (!selected || selected.disabled || selected.hidden) {
+            select.value = mode === "photons" ? "none" : mode === "protons" ? "MCN" : "LEM";
+        }
+    }
+
+    function renderManagedBiologicalProfiles() {
+        const container = $("taManagedBiologicalProfiles");
+        const select = $("taBioProfileSelect");
+        if (container) container.replaceChildren();
+        if (select) {
+            select.replaceChildren();
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "Select a saved profile";
+            select.appendChild(placeholder);
+        }
+        if (!biologicalProfiles.length) {
+            if (container) {
+                const empty = document.createElement("p");
+                empty.className = "ta-history-empty";
+                empty.textContent = "No biological profiles saved.";
+                container.appendChild(empty);
+            }
+            if ($("taApplyBioProfileButton")) $("taApplyBioProfileButton").disabled = true;
+            return;
+        }
+
+        biologicalProfiles.forEach(profile => {
+            if (select) {
+                const option = document.createElement("option");
+                option.value = profile.id;
+                option.textContent = profile.name + " · " + profile.radiationMode + " · " + profile.model;
+                select.appendChild(option);
+            }
+            if (container) {
+                const row = document.createElement("div");
+                row.className = "ta-base-data-item";
+                const details = document.createElement("div");
+                const title = document.createElement("strong");
+                title.textContent = profile.name;
+                const meta = document.createElement("small");
+                meta.textContent = profile.radiationMode + " / " + profile.machine +
+                    " / " + profile.model + " · " +
+                    (profile.tissueParameters || []).length + " tissue entries";
+                const warning = document.createElement("small");
+                warning.textContent = "Draft · not runtime-validated · not commissioned";
+                details.append(title, meta, warning);
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.className = "ta-button-secondary";
+                remove.textContent = "Delete profile";
+                remove.addEventListener("click", () => deleteBiologicalProfile(profile.id, remove));
+                row.append(details, remove);
+                container.appendChild(row);
+            }
+        });
+        updateBiologicalProfileActions();
+    }
+
+    function updateBiologicalProfileActions() {
+        const select = $("taBioProfileSelect");
+        const button = $("taApplyBioProfileButton");
+        if (button) button.disabled = !select || !select.value || biologicalProfiles.length === 0;
+    }
+
+    async function saveBiologicalProfile(button) {
+        button.disabled = true;
+        try {
+            const tissueParameters = JSON.parse($("taBioProfileParameters").value);
+            if (!Array.isArray(tissueParameters)) {
+                throw new Error("Tissue parameters must be a JSON array.");
+            }
+            const profile = {
+                name: $("taBioProfileName").value,
+                radiationMode: $("taBioProfileMode").value,
+                machine: "Generic",
+                model: $("taBioProfileModel").value,
+                tissueParameters
+            };
+            const payload = await requestJSON(API + "/base-data/biological-profiles", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(profile)
+            });
+            await refreshBaseDataManager();
+            $("taBioProfileSelect").value = payload.profile.id;
+            updateBiologicalProfileActions();
+            managerStatus("Biological profile saved as a draft. Review values before applying them to a case.", "success");
+        } catch (error) {
+            managerStatus("Biological profile was not saved: " + error.message, "error");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function deleteBiologicalProfile(id, button) {
+        if (button) button.disabled = true;
+        try {
+            await requestJSON(API + "/base-data/biological-profiles/" + encodeURIComponent(id), {
+                method: "DELETE"
+            });
+            await refreshBaseDataManager();
+            managerStatus("Biological profile deleted.", "success");
+        } catch (error) {
+            managerStatus("Could not delete biological profile: " + error.message, "error");
+            if (button) button.disabled = false;
+        }
+    }
+
+    function applyBiologicalProfile() {
+        const id = $("taBioProfileSelect")?.value;
+        const profile = biologicalProfiles.find(item => item.id === id);
+        if (!profile) {
+            managerStatus("Select a saved biological profile first.", "error");
+            return;
+        }
+        const selectedMode = $("taPatientRadiationMode")?.value || "photons";
+        if (profile.radiationMode !== selectedMode) {
+            managerStatus(
+                "Profile mode is " + profile.radiationMode +
+                " but the imported case is set to " + selectedMode +
+                ". Change the case mode before applying this profile.",
+                "error"
+            );
+            return;
+        }
+
+        let updated = 0;
+        (profile.tissueParameters || []).forEach(parameter => {
+            ["alphaX", "betaX"].forEach(fieldName => {
+                const input = Array.from(document.querySelectorAll("[data-tissue-field]"))
+                    .find(item =>
+                        item.dataset.tissueField === fieldName &&
+                        item.dataset.structureName === parameter.structureName
+                    );
+                if (input) {
+                    input.value = String(parameter[fieldName]);
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                    updated += 1;
+                }
+            });
+        });
+
+        const reviewMessage = $("matRadRoleReviewMessage");
+        if (reviewMessage) {
+            reviewMessage.textContent = updated
+                ? "Applied " + (updated / 2) + " matching tissue-parameter entries from " +
+                    profile.name + ". Review the values and click Save structure roles."
+                : "No exact structure-name matches were found for " + profile.name + ".";
+        }
+        managerStatus(
+            updated
+                ? "Applied " + (updated / 2) + " exact structure matches. Save the structure-role review to persist them."
+                : "No exact structure-name matches were found.",
+            updated ? "success" : "error"
+        );
+    }
+
     function parseOctaveTimestamp(value) {
         const textValue = String(value || "");
         const match = textValue.match(
@@ -444,7 +725,22 @@
         $("taAccumulateButton").addEventListener("click", accumulateSelectedRuns);
         $("taRestoreDoseVolumeButton").addEventListener("click", restoreLatestDoseVolume);
         $("taInspectResourcesButton").addEventListener("click", inspectResources);
+        $("taBaseDataRefreshButton")?.addEventListener("click", refreshBaseDataManager);
+        $("taStageMachineButton")?.addEventListener("click", event =>
+            stageMachineFile(event.currentTarget)
+        );
+        $("taSaveBioProfileButton")?.addEventListener("click", event =>
+            saveBiologicalProfile(event.currentTarget)
+        );
+        $("taDeleteBioProfileButton")?.addEventListener("click", event =>
+            saveBiologicalProfile(event.currentTarget)
+        );
+        $("taBioProfileMode")?.addEventListener("change", syncBioProfileModelOptions);
+        $("taBioProfileSelect")?.addEventListener("change", updateBiologicalProfileActions);
+        $("taApplyBioProfileButton")?.addEventListener("click", applyBiologicalProfile);
+        syncBioProfileModelOptions();
         refreshRuns();
+        refreshBaseDataManager();
     }
 
     init();

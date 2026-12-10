@@ -41,6 +41,8 @@ test("frontend server serves the local index and rejects unsupported methods", a
     const response = await fetch(base + "/");
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /text\/html/);
+    assert.match(response.headers.get("content-security-policy"), /default-src 'self'/);
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
     assert.match(await response.text(), /Medical Math/);
 
     const methodResponse = await fetch(base + "/", { method: "POST" });

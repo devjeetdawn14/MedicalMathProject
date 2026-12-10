@@ -36,6 +36,17 @@ The following work is present on main:
 
 The Target D95 control changes the display reference only. It does not rescale the exported physical-dose calculation or alter the optimization result.
 
+## Proposed research-support batch (draft PR #21)
+
+The feature branch adds a read-only matRad resource inventory, same-grid preview-dose arithmetic, an in-page Octave output panel with copy/download actions, local PowerShell launchers, and an experimental Electron desktop shell.
+
+- Resource inspection loads each available machine file and asks matRad which dose engines, steering generators and biological models pass its metadata availability checks. This is discovery only; it does not run a particle or biological calculation, commission machine data, or edit physical/biological base data.
+- Same-grid dose sum converts each selected non-patient-specific per-fraction preview to complete-course Gy and adds voxel values only when dataset, CT-grid dimensions and coordinate axes match. This is a limited visualization helper, not the matRad DVF-based 4D dose-accumulation workflow. It does not recalculate structure DVHs or metrics.
+- The Electron shell provides a desktop window and Windows NSIS packaging configuration. GNU Octave 8.4.x is a separately installed prerequisite; the installer does not bundle the Octave runtime. The packaged matRad source is copied to a writable per-user directory on first launch.
+- These additions have passed 44 Node tests and the GitHub Actions syntax/test workflows. Windows/Octave resource-inventory, launcher and Electron startup/installer acceptance remain pending.
+
+This batch is in a draft pull request and is not yet merged into main.
+
 ## Implemented but requiring local acceptance by scenario
 
 The following paths require a separate execution/browser check for each option before they should be marked as runtime-verified:
@@ -55,13 +66,13 @@ The standard TG-119 workflow being confirmed does not automatically validate the
 
 The following catalogue capabilities must not be exposed as enabled planning options unless the required data, engine support and test evidence are added:
 
-- Proton and carbon-ion radiotherapy planning and machine base data.
+- Proton and carbon-ion radiotherapy planning, even where a source file or machine file is discoverable. Their end-to-end steering, dose-engine, optimization and exported-result paths are not enabled in the Medical Math API.
+- Editable/commissionable physical machine-base-data management. The draft branch contains read-only inventory only.
 - Particle spot generation/spacing, particle dose-influence matrices, particle pencil-beam calculation and particle fluence optimization.
-- Biological-effect, BED/RBE and alpha/beta distribution calculations or their optimization/visualization.
+- Biological-effect, BED/RBE and alpha/beta distribution calculations or their optimization/visualization. The draft branch inventories biological-model metadata and per-machine quantity compatibility only; it does not enable these calculation paths or manage/validate biological base data.
 - Machine models other than Generic and optimizers other than IPOPT.
 - A MATLAB desktop GUI. The product uses its own browser interface and GNU Octave backend.
-- A packaged standalone desktop installer.
-- Deformable dose accumulation or dose summation across different geometries. The application does not perform image registration or dose warping.
+- Clinical/full 4D dose accumulation, dose warping, image registration, or deformable dose mapping. The same-grid preview sum in the draft branch is not a substitute for these functions.
 
 The feature inventory intentionally excludes features 57 and 58 as previously specified. Excluding those entries does not imply that other particle or biological features are supported.
 
@@ -76,7 +87,7 @@ npm test
 ~~~
 
 - npm run check performs Node syntax checks on the backend and browser JavaScript modules.
-- npm test runs deterministic API configuration-validation tests, including photon-mode restrictions, dataset allowlisting, target/OAR role validation, objective/constraint validation and a regression test for matRad root-property handling.
+- npm test runs deterministic API configuration tests, same-grid dose-preview validation, local frontend-server/path-safety tests, Octave/matRad desktop-runtime preflight tests, and backend host/CORS boundary tests.
 - GitHub Actions runs these checks on pushes to the final-stabilization branch and pull requests targeting main.
 
 These checks do not execute Octave, calculate dose, validate machine commissioning data or certify clinical behaviour.
@@ -90,5 +101,9 @@ These checks do not execute Octave, calculate dose, validate machine commissioni
 5. Test imported CT planning only with a de-identified research dataset containing a genuine target contour and manually reviewed OARs.
 6. Verify the 2D/3D dose displays using a completed calculation and inspect the dose-grid geometry and exported values.
 7. Treat optional DAO and independent forward-dose checks as separate test cases.
+8. On the research-support branch, call GET /api/matrad/resources and inspect each machine's load status, dose engines, steering generators and compatible biological model metadata.
+9. Test the execution output panel's copy/download actions using a successful and a deliberately rejected calculation request.
+10. Test the PowerShell launcher with ports 5000/8080 free, then verify the stop script only stops the PIDs it started.
+11. Build and launch the Windows Electron package on a Windows x64 machine with GNU Octave 8.4.x installed; verify the writable matRad copy under Electron userData.
 
 Do not use this application for diagnosis, prescription, clinical treatment planning, treatment decisions or dose delivery. Use only de-identified research data. Independent scientific and dosimetric validation is required before any clinical interpretation.

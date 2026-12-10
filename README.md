@@ -12,7 +12,7 @@ Medical Math is an educational and research-oriented prototype for exploring med
 
 - **CT imaging:** Browser-side DICOM CT folder import, slice navigation, window/level, zoom and patient-space geometry.
 - **RT Structure Sets:** RTSTRUCT parsing, contour overlays, ROI visibility controls and structure inspection.
-- **Multiplanar reconstruction:** Axial, coronal and sagittal CT review, synchronized crosshairs and LPS coordinate readout.
+- **Multiplanar reconstruction:** Axial, coronal and sagittal CT review, synchronized crosshairs and LPS coordinate readout, plus an interactive WebGL2 3D CT volume renderer with rotation, zoom and window/level controls.
 - **RT Dose visualization:** Browser-side RTDOSE import, geometry checks, dose overlays, isodose contours and dose profiles.
 - **Photon planning configuration:** TG-119 demonstration workflow with configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, explicit SVD photon pencil-beam dose engine, IPOPT iteration limit and convergence tolerance, sequencing, DAO and multiple structure-specific objectives. Solver status and available scalar optimizer diagnostics are included in result exports.
 - **Imported CT research planning (experimental):** A separate photon/Generic/IPOPT/physical-dose workflow uses imported CT + RTSTRUCT data, explicit TARGET/OAR/IGNORE review, named-target safeguards, structure-specific objectives and optional hard dose constraints. The source imported MAT file is not overwritten.
@@ -76,6 +76,8 @@ MedicalMathProject/
 │   ├── dose-import.css
 │   ├── plan-dose-viewer.js
 │   ├── plan-dose-viewer.css
+│   ├── volume3d-viewer.js
+│   ├── volume3d-viewer.css
 │   ├── treatment-analysis.js
 │   ├── treatment-analysis.css
 │   ├── app-shell.css

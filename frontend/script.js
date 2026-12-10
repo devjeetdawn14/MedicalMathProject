@@ -2412,6 +2412,7 @@ $("rtstructFile").addEventListener(
                 planningEnabled: result.planningEnabled
             }, null, 2);
             summaryElement.hidden = false;
+            window.medicalMathStructureRoleReview?.render(result, null, sessionId);
 
             importButton.textContent = "CT + RTSTRUCT imported into matRad";
             importButton.disabled = true;
@@ -2454,6 +2455,7 @@ $("rtstructFile").addEventListener(
             }
             summaryElement.textContent = "";
             summaryElement.hidden = true;
+            window.medicalMathStructureRoleReview?.clear();
             deleteButton.hidden = true;
             status.textContent = "Saved matRad import deleted. You can import the current CT + RTSTRUCT again.";
         } catch (error) {
@@ -2488,6 +2490,11 @@ $("rtstructFile").addEventListener(
                     planningEnabled: result.planningEnabled
                 }, null, 2);
                 summaryElement.hidden = false;
+                window.medicalMathStructureRoleReview?.render(
+                    result,
+                    payload.roleReview || null,
+                    savedSessionId
+                );
                 status.textContent = "Saved matRad import restored: " +
                     result.ct.sliceCount + " CT slices and " +
                     result.structureCount + " structures. Planning remains disabled.";

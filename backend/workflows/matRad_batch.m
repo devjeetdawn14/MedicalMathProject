@@ -25,6 +25,8 @@ load TG119.mat
 medicalMathConfig = struct();
 
 medicalMathConfig.numOfFractions = 30;
+medicalMathConfig.maxIterations = 500;
+medicalMathConfig.objectiveDefinitions = [];
 medicalMathConfig.radiationMode = 'photons';
 medicalMathConfig.machine = 'Generic';
 medicalMathConfig.gantryAngles = [0 72 144 216 288];
@@ -59,7 +61,8 @@ if exist(configPath, 'file')
         requestedConfig = jsondecode(fileread(configPath));
 
         requiredFields = {
-            'numOfFractions', 'radiationMode', 'machine', ...
+            'numOfFractions', 'maxIterations', 'objectiveDefinitions', ...
+            'radiationMode', 'machine', ...
             'gantryAngles', 'couchAngles', 'beamletWidthMm', ...
             'doseGridResolutionMm', 'optimizer', 'quantityOpt', ...
             'runSequencing', 'runDAO', 'objectives'
@@ -104,56 +107,127 @@ pln.propDoseCalc.doseGrid.resolution.z = gridResolution;
 % Optimization.
 pln.propOpt.quantityOpt = char(medicalMathConfig.quantityOpt);
 pln.propOpt.optimizer = char(medicalMathConfig.optimizer);
+pln.propOpt.maxIter = double(medicalMathConfig.maxIterations);
 pln.propOpt.runDAO = logical(medicalMathConfig.runDAO);
 pln.propSeq.runSequencing = logical(medicalMathConfig.runSequencing);
 
-% Optional objective overrides.
-% When enabled, the selected TG-119 objective definitions replace the
-% existing objective list for this calculation only.
-targetObjective = medicalMathConfig.objectives.target;
-oarObjective = medicalMathConfig.objectives.oar;
+% Optional generic objective definitions.
+% When one or more generic entries are supplied, they replace the
+% dataset's default objectives for this calculation. Otherwise retain
+% the original TG-119 target/OAR objective controls below.
+objectiveDefinitions = medicalMathConfig.objectiveDefinitions;
 
-applyCustomObjectives = ...
-    logical(targetObjective.enabled) || logical(oarObjective.enabled);
-
-if applyCustomObjectives
+if ~isempty(objectiveDefinitions)
 
     for structureIndex = 1:size(cst, 1)
         cst{structureIndex, 6} = {};
     end
 
-    if logical(targetObjective.enabled)
+    for objectiveIndex = 1:numel(objectiveDefinitions)
 
-        targetIndex = find( ...
-            strcmp(cst(:, 2), char(targetObjective.structureName)) & ...
-            strcmp(cst(:, 3), 'TARGET'), 1);
+        definition = objectiveDefinitions(objectiveIndex);
+        structureName = char(definition.structureName);
 
-        if isempty(targetIndex)
-            error('Selected target structure was not found or is not classified as TARGET.');
+        structureIndex = find(strcmp(cst(:, 2), structureName), 1);
+        if isempty(structureIndex)
+            error('Objective %d references unknown structure "%s".', ...
+                objectiveIndex, structureName);
         end
 
-        targetFunction = DoseObjectives.matRad_SquaredDeviation( ...
-            double(targetObjective.penalty), ...
-            double(targetObjective.doseGy));
+        structureRole = char(cst{structureIndex, 3});
+        objectiveType = char(definition.type);
+        penalty = double(definition.penalty);
+        referenceDose = double(definition.doseGy);
 
-        cst{targetIndex, 6} = {struct(targetFunction)};
+        switch objectiveType
+            case 'squaredDeviation'
+                objective = DoseObjectives.matRad_SquaredDeviation( ...
+                    penalty, referenceDose);
+
+            case 'squaredUnderdosing'
+                if ~strcmp(structureRole, 'TARGET')
+                    error('Squared underdosing requires a TARGET structure: %s.', ...
+                        structureName);
+                end
+                objective = DoseObjectives.matRad_SquaredUnderdosing( ...
+                    penalty, referenceDose);
+
+            case 'squaredOverdosing'
+                if ~strcmp(structureRole, 'OAR')
+                    error('Squared overdosing requires an OAR structure: %s.', ...
+                        structureName);
+                end
+                objective = DoseObjectives.matRad_SquaredOverdosing( ...
+                    penalty, referenceDose);
+
+            case 'meanDose'
+                objective = DoseObjectives.matRad_MeanDose( ...
+                    penalty, referenceDose, char(definition.meanDoseFunction));
+
+            case 'eud'
+                objective = DoseObjectives.matRad_EUD( ...
+                    penalty, referenceDose, double(definition.eudExponent));
+
+            otherwise
+                error('Unsupported objective type "%s".', objectiveType);
+        end
+
+        objectiveList = cst{structureIndex, 6};
+        if isempty(objectiveList) || ~iscell(objectiveList)
+            objectiveList = {};
+        end
+        objectiveList{end + 1} = struct(objective);
+        cst{structureIndex, 6} = objectiveList;
     end
 
-    if logical(oarObjective.enabled)
+else
 
-        oarIndex = find( ...
-            strcmp(cst(:, 2), char(oarObjective.structureName)) & ...
-            strcmp(cst(:, 3), 'OAR'), 1);
+    % Backward-compatible TG-119 objective overrides.
+    targetObjective = medicalMathConfig.objectives.target;
+    oarObjective = medicalMathConfig.objectives.oar;
 
-        if isempty(oarIndex)
-            error('Selected OAR structure was not found or is not classified as OAR.');
+    applyCustomObjectives = ...
+        logical(targetObjective.enabled) || logical(oarObjective.enabled);
+
+    if applyCustomObjectives
+
+        for structureIndex = 1:size(cst, 1)
+            cst{structureIndex, 6} = {};
         end
 
-        oarFunction = DoseObjectives.matRad_SquaredOverdosing( ...
-            double(oarObjective.penalty), ...
-            double(oarObjective.doseGy));
+        if logical(targetObjective.enabled)
 
-        cst{oarIndex, 6} = {struct(oarFunction)};
+            targetIndex = find( ...
+                strcmp(cst(:, 2), char(targetObjective.structureName)) & ...
+                strcmp(cst(:, 3), 'TARGET'), 1);
+
+            if isempty(targetIndex)
+                error('Selected target structure was not found or is not classified as TARGET.');
+            end
+
+            targetFunction = DoseObjectives.matRad_SquaredDeviation( ...
+                double(targetObjective.penalty), ...
+                double(targetObjective.doseGy));
+
+            cst{targetIndex, 6} = {struct(targetFunction)};
+        end
+
+        if logical(oarObjective.enabled)
+
+            oarIndex = find( ...
+                strcmp(cst(:, 2), char(oarObjective.structureName)) & ...
+                strcmp(cst(:, 3), 'OAR'), 1);
+
+            if isempty(oarIndex)
+                error('Selected OAR structure was not found or is not classified as OAR.');
+            end
+
+            oarFunction = DoseObjectives.matRad_SquaredOverdosing( ...
+                double(oarObjective.penalty), ...
+                double(oarObjective.doseGy));
+
+            cst{oarIndex, 6} = {struct(oarFunction)};
+        end
     end
 end
 

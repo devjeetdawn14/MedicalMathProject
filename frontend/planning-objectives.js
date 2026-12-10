@@ -58,7 +58,17 @@
         return select;
     }
 
+    function renderEmptyState() {
+        if (root.querySelector(".ta-advanced-objective-empty")) return;
+        const empty = document.createElement("p");
+        empty.className = "ta-advanced-objective-empty";
+        empty.textContent = "No advanced objectives added. The default TG-119 objective settings remain active.";
+        root.appendChild(empty);
+    }
+
     function addObjectiveRow(definition = {}) {
+        root.querySelector(".ta-advanced-objective-empty")?.remove();
+
         const row = document.createElement("article");
         row.className = "ta-advanced-objective-row";
 
@@ -72,7 +82,12 @@
         remove.type = "button";
         remove.className = "ta-advanced-objective-remove";
         remove.textContent = "Remove";
-        remove.addEventListener("click", () => row.remove());
+        remove.addEventListener("click", () => {
+            row.remove();
+            if (!root.querySelector(".ta-advanced-objective-row")) {
+                renderEmptyState();
+            }
+        });
 
         heading.append(title, remove);
 
@@ -201,12 +216,19 @@
     function setDefinitions(definitions) {
         root.replaceChildren();
 
-        if (!Array.isArray(definitions)) return;
+        if (!Array.isArray(definitions) || definitions.length === 0) {
+            renderEmptyState();
+            return;
+        }
+
         definitions.slice(0, 32).forEach(addObjectiveRow);
     }
 
     function init() {
         addButton.addEventListener("click", () => addObjectiveRow());
+        if (!root.querySelector(".ta-advanced-objective-row")) {
+            renderEmptyState();
+        }
     }
 
     window.medicalMathPlanningObjectives = {

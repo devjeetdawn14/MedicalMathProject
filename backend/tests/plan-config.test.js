@@ -502,3 +502,33 @@ test("4D preview export derives axes from native CT geometry when no matching di
     assert.match(source, /matRad_getWorldAxes\(ct\)/);
     assert.match(source, /union of reviewed structure masks/i);
 });
+
+
+test("synthetic 4D motion remains photon-only", () => {
+    const args = makePatientInputs({
+        radiationMode: "carbon",
+        syntheticMotion: {
+            enabled: true,
+            phaseCount: 5,
+            motionPeriodSeconds: 2.5,
+            amplitudeMmXYZ: [5, 0, 0]
+        }
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(args.config, args.roleReview, args.structures),
+        /limited to the photon research workflow/
+    );
+});
+
+test("imported particle workflow selects HongPB physical-dose IMPT without RBE", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const batchPath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
+    const source = fs.readFileSync(batchPath, "utf8");
+
+    assert.match(source, /radiationMode = char\(planConfig\.radiationMode\)/);
+    assert.match(source, /pln\.propDoseCalc\.engine = 'HongPB'/);
+    assert.match(source, /pln\.propOpt\.quantityOpt = 'physicalDose'/);
+    assert.match(source, /pln\.bioModel = 'none'/);
+    assert.match(source, /planConfig\.longitudinalSpotSpacingMm/);
+});

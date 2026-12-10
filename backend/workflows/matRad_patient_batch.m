@@ -334,7 +334,8 @@ if strcmp(radiationMode, 'photons')
 else
     planLabel = [radiationMode ' IMPT'];
 end
-fprintf('MEDICALMATH_STAGE|plan_setup|Preparing %s physical-dose research configuration.\\n', planLabel);
+fprintf('MEDICALMATH_STAGE|plan_setup|Preparing %s with %s / %s.\\n', ...
+    planLabel, char(planConfig.bioModel), char(planConfig.optimizationQuantity));
 fflush(stdout);
 
 pln = struct();
@@ -399,6 +400,74 @@ fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing %s using %s / %s.\\n'
     radiationMode, char(planConfig.bioModel), char(planConfig.optimizationQuantity));
 fflush(stdout);
 resultGUI = matRad_fluenceOptimization(dij, cst, pln);
+
+% matRad's photon SVD engine calculates physical dose. For photon LQ
+% optimization, materialize the derived voxel maps explicitly from the
+% reviewed per-structure alphaX/betaX values used by the optimizer.
+biologicalMetadata = struct();
+biologicalMetadata.available = false;
+biologicalMetadata.model = char(planConfig.bioModel);
+biologicalMetadata.optimizationQuantity = char(planConfig.optimizationQuantity);
+biologicalMetadata.method = 'matRad 3.2.3 biological model / LQ post-processing';
+biologicalMetadata.quantities = {};
+
+if strcmp(radiationMode, 'photons') && ...
+        ~strcmp(char(planConfig.optimizationQuantity), 'physicalDose')
+    fprintf('MEDICALMATH_STAGE|biological_postprocess|Building photon LQ effect, RBE-equivalent dose, alpha, beta and BED maps.\\n');
+    fflush(stdout);
+
+    [alphaCells, betaCells] = matRad_getPhotonLQMParameters( ...
+        cst, numel(resultGUI.physicalDose));
+    alphaX = double(alphaCells{1}(:));
+    betaX = double(betaCells{1}(:));
+    physicalDoseVector = double(resultGUI.physicalDose(:));
+    validBiology = alphaX > 0 & betaX > 0 & isfinite(alphaX) & isfinite(betaX);
+
+    effectVector = zeros(size(physicalDoseVector));
+    effectVector(validBiology) = ...
+        alphaX(validBiology) .* physicalDoseVector(validBiology) + ...
+        betaX(validBiology) .* physicalDoseVector(validBiology).^2;
+
+    bedVector = zeros(size(physicalDoseVector));
+    bedVector(validBiology) = effectVector(validBiology) ./ alphaX(validBiology);
+
+    rbeDoseVector = zeros(size(physicalDoseVector));
+    rbeVector = zeros(size(physicalDoseVector));
+    doseMask = physicalDoseVector > 0 & validBiology;
+    rbeDoseVector(doseMask) = physicalDoseVector(doseMask);
+    rbeVector(doseMask) = 1;
+
+    resultGUI.effect = reshape(effectVector, size(resultGUI.physicalDose));
+    resultGUI.RBExDose = reshape(rbeDoseVector, size(resultGUI.physicalDose));
+    resultGUI.RBE = reshape(rbeVector, size(resultGUI.physicalDose));
+    resultGUI.alpha = reshape(alphaX, size(resultGUI.physicalDose));
+    resultGUI.beta = reshape(betaX, size(resultGUI.physicalDose));
+    resultGUI.BED = reshape(bedVector, size(resultGUI.physicalDose));
+
+    biologicalMetadata.available = true;
+    biologicalMetadata.model = 'Photon LQ tissue parameters';
+    biologicalMetadata.method = 'Per-fraction LQ effect and BED from reviewed alphaX/betaX; photon RBE is defined as 1.0.';
+    biologicalMetadata.quantities = {'effect', 'RBExDose', 'RBE', 'alpha', 'beta', 'BED'};
+    biologicalMetadata.rbeConvention = 'Photon reference RBE=1.0; no variable-RBE claim.';
+elseif ~strcmp(radiationMode, 'photons') && ~strcmp(char(planConfig.bioModel), 'none')
+    requiredOutputs = {'effect', 'RBExDose', 'RBE', 'alpha', 'beta'};
+    for biologicalIndex = 1:numel(requiredOutputs)
+        biologicalName = requiredOutputs{biologicalIndex};
+        if ~isfield(resultGUI, biologicalName) || ...
+                ~isnumeric(resultGUI.(biologicalName)) || ...
+                ~isequal(size(resultGUI.(biologicalName)), size(resultGUI.physicalDose))
+            error('Selected matRad biological model "%s" did not produce the required %s volume.', ...
+                char(planConfig.bioModel), biologicalName);
+        end
+        biologicalMetadata.quantities{end + 1} = biologicalName;
+    end
+    if isfield(resultGUI, 'BED')
+        biologicalMetadata.quantities{end + 1} = 'BED';
+    end
+    biologicalMetadata.available = true;
+    biologicalMetadata.method = 'Native matRad 3.2.3 biological model outputs from the selected Generic particle machine and HongPB engine.';
+    biologicalMetadata.rbeConvention = 'Model-specific matRad RBE output; inspect model and machine provenance.';
+end
 
 % Run matRad's actual 4D dose workflow when synthetic motion is enabled.
 % This remains separate from the static optimization result and its DVH/QIs.
@@ -522,6 +591,7 @@ medicalMathConfig.roleReview = config.roleReview;
 medicalMathConfig.constraintDefinitions = constraintDefinitions;
 medicalMathConfig.syntheticMotion = syntheticMotion;
 medicalMathConfig.fourDMetadata = fourDMetadata;
+medicalMathConfig.biologicalMetadata = biologicalMetadata;
 
 fprintf('MEDICALMATH_STAGE|completed|Imported CT photon research calculation completed.\n');
 fflush(stdout);

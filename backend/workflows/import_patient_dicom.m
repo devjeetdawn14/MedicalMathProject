@@ -77,7 +77,7 @@ ctDimensions = size(ct.cubeHU{1});
 spacingMm = [ct.resolution.x, ct.resolution.y, ct.resolution.z];
 originLpsMm = [ct.x(1), ct.y(1), ct.z(1)];
 
-structures = struct('name', {}, 'type', {}, 'voxelCount', {}, 'volumeMl', {});
+structures = struct('name', {}, 'type', {}, 'voxelCount', {}, 'volumeMl', {}, 'alphaX', {}, 'betaX', {});
 voxelVolumeMl = prod(spacingMm) / 1000;
 
 for structureIndex = 1:size(cst, 1)
@@ -95,6 +95,8 @@ for structureIndex = 1:size(cst, 1)
     item.type = char(cst{structureIndex, 3});
     item.voxelCount = double(voxelCount);
     item.volumeMl = double(voxelCount * voxelVolumeMl);
+    item.alphaX = [];
+    item.betaX = [];
     structureMetadata = cst{structureIndex, 5};
     if isstruct(structureMetadata) && isfield(structureMetadata, 'alphaX') && ...
             isnumeric(structureMetadata.alphaX) && isscalar(structureMetadata.alphaX) && ...

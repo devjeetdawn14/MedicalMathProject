@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { transformDose, transformCurve } = require("../../frontend/biological-dose-core");
+const { transformDose, transformCurve, transformMeanDose } = require("../../frontend/biological-dose-core");
 
 test("BED uses n × d × (1 + d / alpha-beta)", () => {
     assert.equal(transformDose(2, 30, 10, "BED"), 72);
@@ -29,4 +29,8 @@ test("invalid LQ inputs are rejected", () => {
     assert.throws(() => transformDose(2, 0, 10, "BED"), /positive integer/);
     assert.throws(() => transformDose(2, 30, 0, "BED"), /greater than zero/);
     assert.throws(() => transformDose(2, 30, 10, "RBE"), /physical, BED or EQD2/);
+});
+
+test("mean BED is integrated from the cumulative DVH rather than transforming mean physical dose", () => {
+    assert.equal(transformMeanDose([0, 2], [100, 0], 30, 10, "BED"), 36);
 });

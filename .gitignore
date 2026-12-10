@@ -33,3 +33,6 @@ frontend/script-working-backup.js
 # Local Medical Math research workspace data
 backend/data/workspace/
 backend/data/dicom-imports/
+
+# Local Medical Math launcher PID and log files
+.medicalmath-runtime/

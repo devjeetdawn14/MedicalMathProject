@@ -148,18 +148,18 @@ node server.js
 
 The API listens on `http://localhost:5000`.
 
-### 5. Start the frontend
+### 5. Start the frontend and same-origin API proxy
 
 Open a second PowerShell terminal:
 
 ```powershell
-Set-Location C:\MedicalMathProject\frontend
-npx -y http-server -p 8080
+Set-Location C:\MedicalMathProject
+node scripts\frontend-server.js
 ```
 
 Open `http://localhost:8080` in your browser.
 
-Keep the backend terminal open while using the planning calculation.
+Use the project frontend server rather than a generic static server: it serves the UI and proxies browser `/api/*` requests to the backend on loopback. Keep both terminals open while using the application.
 
 For the local one-click browser launcher, run `Start-MedicalMath.bat` from the project root. It starts the backend and a loopback-only static frontend server, performs health checks, and opens the browser. Use `scripts/Stop-MedicalMath.ps1` to stop only the processes it recorded.
 

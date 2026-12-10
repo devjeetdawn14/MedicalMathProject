@@ -78,9 +78,19 @@ if exist('dij', 'var') && isstruct(dij)
     end
 end
 
+if ~exist('fourDAccumulatedDose', 'var')
+    fourDAccumulatedDose = [];
+end
+if ~exist('fourDMetadata', 'var') || ~isstruct(fourDMetadata)
+    fourDMetadata = struct('available', false, ...
+        'method', 'not_requested', ...
+        'note', 'No 4D dose accumulation was exported.');
+end
+
 save('-mat7-binary', matPath, ...
     'physicalDose', 'dvh', 'qi', ...
-    'MU', 'w', 'wSequenced', 'doseGridMetadata', 'ctGridMetadata');
+    'MU', 'w', 'wSequenced', 'doseGridMetadata', 'ctGridMetadata', ...
+    'fourDAccumulatedDose', 'fourDMetadata');
 
 % -------------------------------------------------------
 % JSON metadata
@@ -141,6 +151,20 @@ exportData.dose.unit = 'Gy';
 exportData.dose.convention = 'per_fraction';
 exportData.dose.fractionCount = fractionCount;
 exportData.dose.totalCourseMultiplier = fractionCount;
+
+exportData.fourD = fourDMetadata;
+if ~isfield(exportData.fourD, 'available')
+    exportData.fourD.available = false;
+end
+if ~isfield(exportData.fourD, 'completed')
+    exportData.fourD.completed = false;
+end
+
+exportData.biologicalAnalysis = struct();
+exportData.biologicalAnalysis.available = false;
+exportData.biologicalAnalysis.method = 'linear_quadratic_bed_eqd2';
+exportData.biologicalAnalysis.note = ...
+    'BED and EQD2 are LQ-derived research metrics using user-supplied per-structure AlphaX/BetaX values. They are not variable-RBE calculations or clinical recommendations.';
 
 exportData.provenance = struct();
 exportData.provenance.dataset = exportData.plan.dataset;
@@ -409,6 +433,45 @@ if exist('dij', 'var') && isstruct(dij) && isnumeric(physicalDose) && ...
     end
 end
 
+% Optional accumulated 4D physical-dose preview. It uses the same
+% downsampled CT-grid coordinates as the static preview and never replaces it.
+exportData.dosePreviewFourD = struct();
+exportData.dosePreviewFourD.available = false;
+exportData.dosePreviewFourD.reason = 'No completed 4D dose accumulation was exported.';
+if isfield(exportData.fourD, 'available') && ...
+        logical(exportData.fourD.available) && ...
+        isfield(exportData.fourD, 'completed') && ...
+        logical(exportData.fourD.completed) && ...
+        isnumeric(fourDAccumulatedDose) && ~isempty(fourDAccumulatedDose)
+    if exportData.dosePreview.available && ...
+            isequal(size(fourDAccumulatedDose), size(physicalDose))
+        sampledFourDDose = double(fourDAccumulatedDose(yIndices, xIndices, zIndices));
+        sampledFourDDose(~isfinite(sampledFourDDose)) = 0;
+        exportData.dosePreviewFourD.available = true;
+        exportData.dosePreviewFourD.reason = '';
+        exportData.dosePreviewFourD.coordinateGrid = previewGridName;
+        exportData.dosePreviewFourD.unit = 'Gy';
+        exportData.dosePreviewFourD.convention = 'per_fraction';
+        exportData.dosePreviewFourD.fractionCount = fractionCount;
+        exportData.dosePreviewFourD.gridDimensionsXYZ = ...
+            [double(size(physicalDose, 2)), double(size(physicalDose, 1)), double(size(physicalDose, 3))];
+        exportData.dosePreviewFourD.sampledDimensionsXYZ = ...
+            [double(numel(xIndices)), double(numel(yIndices)), double(numel(zIndices))];
+        exportData.dosePreviewFourD.samplingStride = double(exportData.dosePreview.samplingStride);
+        exportData.dosePreviewFourD.xMm = axisX(xIndices);
+        exportData.dosePreviewFourD.yMm = axisY(yIndices);
+        exportData.dosePreviewFourD.zMm = axisZ(zIndices);
+        exportData.dosePreviewFourD.minGyPerFraction = double(min(sampledFourDDose(:)));
+        exportData.dosePreviewFourD.maxGyPerFraction = double(max(sampledFourDDose(:)));
+        exportData.dosePreviewFourD.physicalDoseGyPerFraction = sampledFourDDose;
+        exportData.dosePreviewFourD.arrayOrder = ...
+            'Y,X,Z; array access is physicalDoseGyPerFraction[y][x][z].';
+    else
+        exportData.dosePreviewFourD.reason = ...
+            'The accumulated 4D dose grid did not match the static CT dose preview grid.';
+    end
+end
+
 doseMetricNames = {
     'mean', 'std', 'max', 'min', ...
     'D_2', 'D_5', 'D_95', 'D_98'
@@ -420,6 +483,30 @@ for i = 1:numel(dvh)
 
     entry = struct();
     entry.name = char(dvh(i).name);
+
+    entry.biologicalParameters = struct();
+    entry.biologicalParameters.available = false;
+    if exist('cst', 'var') && iscell(cst) && size(cst, 2) >= 5
+        cstIndex = find(strcmp(strtrim(cst(:, 2)), strtrim(entry.name)), 1);
+        if ~isempty(cstIndex)
+            tissueMetadata = cst{cstIndex, 5};
+            if isstruct(tissueMetadata) && ...
+                    isfield(tissueMetadata, 'alphaX') && ...
+                    isfield(tissueMetadata, 'betaX')
+                alphaX = double(tissueMetadata.alphaX);
+                betaX = double(tissueMetadata.betaX);
+                if isscalar(alphaX) && isscalar(betaX) && ...
+                        isfinite(alphaX) && isfinite(betaX) && ...
+                        alphaX > 0 && betaX > 0
+                    entry.biologicalParameters.available = true;
+                    entry.biologicalParameters.alphaX = alphaX;
+                    entry.biologicalParameters.betaX = betaX;
+                    entry.biologicalParameters.alphaBetaRatioGy = alphaX / betaX;
+                    exportData.biologicalAnalysis.available = true;
+                end
+            end
+        end
+    end
 
     entry.dvh = struct();
 

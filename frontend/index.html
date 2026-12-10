@@ -1540,8 +1540,100 @@
                         <div class="ta-accumulation-summary" id="taAccumulationSummary" hidden></div>
                     </section>
                 </div>
+
+                <section class="ta-research-tool-card ta-base-data-manager" aria-labelledby="taBaseDataManagerTitle">
+                    <div class="ta-research-tool-heading">
+                        <div>
+                            <h4 id="taBaseDataManagerTitle">Base-data and biological profile manager</h4>
+                            <p>Stage immutable copies of installed matRad machine files and save named AlphaX/BetaX tissue profiles for research review.</p>
+                        </div>
+                        <button type="button" class="ta-button-secondary" id="taBaseDataRefreshButton">Refresh manager</button>
+                    </div>
+
+                    <div class="ta-base-data-manager-grid">
+                        <label>
+                            <span>Machine modality</span>
+                            <select id="taBaseDataModality">
+                                <option value="photons">Photons</option>
+                                <option value="protons">Protons</option>
+                                <option value="carbon">Carbon</option>
+                                <option value="helium">Helium</option>
+                                <option value="oxygen">Oxygen</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span>Machine name</span>
+                            <input id="taBaseDataMachine" type="text" value="Generic" maxlength="64">
+                        </label>
+                        <button type="button" class="ta-button-primary" id="taStageMachineButton">Stage machine file</button>
+                    </div>
+                    <p class="ta-research-tool-status" id="taBaseDataStatus" role="status" aria-live="polite">
+                        No machine files or biological profiles have been staged in this workspace.
+                    </p>
+                    <div class="ta-base-data-lists">
+                        <div>
+                            <h5>Staged machine-file copies</h5>
+                            <div id="taManagedMachineFiles" class="ta-base-data-list" aria-live="polite">
+                                <p class="ta-history-empty">No staged machine files.</p>
+                            </div>
+                        </div>
+                        <div>
+                            <h5>Saved biological tissue profiles</h5>
+                            <div id="taManagedBiologicalProfiles" class="ta-base-data-list" aria-live="polite">
+                                <p class="ta-history-empty">No biological profiles saved.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ta-biological-profile-editor">
+                        <h5>Save a biological tissue-parameter profile</h5>
+                        <div class="ta-base-data-manager-grid">
+                            <label>
+                                <span>Profile name</span>
+                                <input id="taBioProfileName" type="text" maxlength="80" placeholder="e.g. Thorax research LQ profile">
+                            </label>
+                            <label>
+                                <span>Radiation mode</span>
+                                <select id="taBioProfileMode">
+                                    <option value="photons">Photons</option>
+                                    <option value="protons">Protons</option>
+                                    <option value="carbon">Carbon</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>matRad biological model</span>
+                                <select id="taBioProfileModel">
+                                    <option value="none">None / photon LQ reference</option>
+                                    <option value="MCN">MCN — protons</option>
+                                    <option value="WED">WED — protons</option>
+                                    <option value="CAR">CAR — protons</option>
+                                    <option value="LEM">LEM — carbon</option>
+                                    <option value="MKM">MKM — carbon</option>
+                                </select>
+                            </label>
+                        </div>
+                        <label class="ta-base-data-json-label">
+                            <span>Structure / tissue parameters (JSON array)</span>
+                            <textarea id="taBioProfileParameters" rows="4" spellcheck="false">[
+  {"structureName":"PTV_70","alphaX":0.15,"betaX":0.03},
+  {"structureName":"Lung_L","alphaX":0.08,"betaX":0.02}
+]</textarea>
+                        </label>
+                        <div class="ta-research-tool-actions">
+                            <button type="button" class="ta-button-primary" id="taSaveBioProfileButton">Save profile draft</button>
+                            <button type="button" class="ta-button-secondary" id="taApplyBioProfileButton" disabled>Apply to matching imported structures</button>
+                        </div>
+                        <p class="ta-research-tool-note">
+                            Applying a profile fills AlphaX/BetaX fields for exact matching structure names in the imported-structure review. You must review and save those roles separately. A profile is not a commissioned tissue library or a biological-base-data calibration.
+                        </p>
+                    </div>
+                    <p class="ta-research-use-warning">
+                        <strong>Non-destructive boundary:</strong> staging never overwrites bundled matRad files and does not make a machine commissioned. Profile files are drafts; their model compatibility and biological coefficients must be checked against the selected machine data. No machine or biological kernel editor is enabled.
+                    </p>
+                </section>
+
                 <p class="ta-research-use-warning">
-                    <strong>Important:</strong> This tool is not a clinical dose-accumulation or treatment-planning function. It is restricted to bundled, non-patient-specific research datasets and identical CT-grid geometry. Never sum alternative plans or use the result for diagnosis, prescribing, treatment decisions, or dose delivery.
+                    <strong>Important:</strong> The dose-sum tool is arithmetic only. It is not clinical dose accumulation. Never sum alternative plans or use the result for diagnosis, prescribing, treatment decisions, or dose delivery.
                 </p>
             </section>
 

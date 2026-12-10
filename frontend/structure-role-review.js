@@ -142,6 +142,7 @@
         const structures = Array.isArray(summary?.structures)
             ? summary.structures
             : [];
+        syncPatientRadiationModeControls();
 
         if (!sessionId || !structures.length) {
             panel.hidden = true;
@@ -469,15 +470,48 @@
         return biologicalInventoryPromise;
     }
 
-    function syncOptimizationQuantityAvailability(isParticle, modelName) {
-        if (!patientOptimizationQuantity) return;
-        Array.from(patientOptimizationQuantity.options).forEach(option => {
-            const biological = option.value !== "physicalDose";
-            option.disabled = biological && (modelName === "none" || (isParticle && !modelName));
+    function photonTissueParametersAvailable() {
+        const roleSelects = Array.from(list.querySelectorAll(".matrad-role-select"));
+        const required = roleSelects.filter(select =>
+            ["TARGET", "OAR"].includes(String(select.value).toUpperCase())
+        );
+        if (!required.length) return false;
+
+        return required.every(select => {
+            const structureName = select.dataset.structureName;
+            const alpha = Array.from(list.querySelectorAll("[data-tissue-field]")).find(field =>
+                field.dataset.structureName === structureName &&
+                field.dataset.tissueField === "alphaX"
+            );
+            const beta = Array.from(list.querySelectorAll("[data-tissue-field]")).find(field =>
+                field.dataset.structureName === structureName &&
+                field.dataset.tissueField === "betaX"
+            );
+            const alphaValue = Number(alpha?.value);
+            const betaValue = Number(beta?.value);
+            return Number.isFinite(alphaValue) && alphaValue > 0 && alphaValue <= 100 &&
+                Number.isFinite(betaValue) && betaValue > 0 && betaValue <= 100;
         });
-        if (isParticle && modelName === "none") {
-            patientOptimizationQuantity.value = "physicalDose";
-        }
+    }
+
+    function syncOptimizationQuantityAvailability(mode, modelName) {
+        if (!patientOptimizationQuantity) return;
+        const photonLqReady = mode === "photons" && photonTissueParametersAvailable();
+        Array.from(patientOptimizationQuantity.options).forEach(option => {
+            if (option.value === "physicalDose") {
+                option.disabled = false;
+                return;
+            }
+            if (mode === "photons") {
+                option.disabled = !photonLqReady ||
+                    !["effect", "BED"].includes(option.value);
+                return;
+            }
+            option.disabled = !modelName || modelName === "none";
+        });
+
+        const selected = patientOptimizationQuantity.selectedOptions?.[0];
+        if (selected?.disabled) patientOptimizationQuantity.value = "physicalDose";
     }
 
     async function syncPatientRadiationModeControls() {
@@ -503,7 +537,7 @@
 
         if (mode === "photons") {
             patientBioModel.value = "none";
-            syncOptimizationQuantityAvailability(false, "none");
+            syncOptimizationQuantityAvailability("photons", "none");
             if (patientBioModelStatus) {
                 patientBioModelStatus.textContent =
                     "Photon LQ optimization uses the reviewed per-structure AlphaX/BetaX values. RBE is the photon reference (1.0); this is not a variable-RBE photon model.";
@@ -562,13 +596,13 @@
             patientBioModel.disabled = false;
         }
 
-        syncOptimizationQuantityAvailability(isParticle, patientBioModel.value);
+        syncOptimizationQuantityAvailability(mode, patientBioModel.value);
     }
 
     patientRadiationMode?.addEventListener("change", syncPatientRadiationModeControls);
     patientBioModel?.addEventListener("change", () => {
-        const isParticle = ["protons", "carbon"].includes(patientRadiationMode?.value);
-        syncOptimizationQuantityAvailability(isParticle, patientBioModel.value);
+        const mode = patientRadiationMode?.value || "photons";
+        syncOptimizationQuantityAvailability(mode, patientBioModel.value);
     });
     syncPatientRadiationModeControls();
 

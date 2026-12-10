@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="style.css?v=2">
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=3">
+    <link rel="stylesheet" href="research-tools.css?v=1">
     <link rel="stylesheet" href="plan-dose-viewer.css?v=1">
     <link rel="stylesheet" href="plan-dose-3d-viewer.css?v=1">
     <link rel="stylesheet" href="volume3d-viewer.css?v=1">
@@ -61,6 +62,10 @@
             <a class="app-nav-link" href="#taWorkspacePanel">
                 <span class="app-nav-number">02</span>
                 <span>Research Sessions & History</span>
+            </a>
+            <a class="app-nav-link" href="#taResearchTools">
+                <span class="app-nav-number">03</span>
+                <span>Research Support Tools</span>
             </a>
         </div>
     </details>
@@ -1393,6 +1398,73 @@
                     <pre id="taRunLogsOutput"></pre>
                 </div>
             </section>
+
+            <section class="ta-workspace-panel ta-research-tools" id="taResearchTools">
+                <div class="ta-workspace-heading">
+                    <div>
+                        <span class="ta-summary-label">RESEARCH SUPPORT</span>
+                        <h3>Resource inventory & dose research tools</h3>
+                        <p>Inspect installed matRad resources and perform a guarded same-grid arithmetic sum of saved research dose previews.</p>
+                    </div>
+                    <span class="ta-workspace-local">Local · read-only inventory</span>
+                </div>
+
+                <div class="ta-research-tool-grid">
+                    <section class="ta-research-tool-card" aria-labelledby="taResourceTitle">
+                        <div class="ta-research-tool-heading">
+                            <div>
+                                <h4 id="taResourceTitle">Installed engine resources</h4>
+                                <p>Read-only inventory of physical machine files and registered biological models.</p>
+                            </div>
+                            <button type="button" class="ta-button-secondary" id="taInspectResourcesButton">
+                                Inspect resources
+                            </button>
+                        </div>
+                        <p class="ta-research-tool-status" id="taResourceStatus" role="status" aria-live="polite">
+                            Resource inventory has not been loaded.
+                        </p>
+                        <div class="ta-resource-output" id="taResourceOutput" hidden></div>
+                    </section>
+
+                    <section class="ta-research-tool-card" aria-labelledby="taAccumulationTitle">
+                        <div class="ta-research-tool-heading">
+                            <div>
+                                <h4 id="taAccumulationTitle">Same-grid course-dose sum</h4>
+                                <p>Select saved runs from this research session. The operation adds complete-course voxel values and only supports identical CT grids.</p>
+                            </div>
+                            <button type="button" class="ta-button-secondary" id="taAccumulationRefreshButton">
+                                Refresh runs
+                            </button>
+                        </div>
+                        <p class="ta-research-tool-note">
+                            Research arithmetic only. No image registration, deformable mapping, motion modelling, 4D phase accumulation, or DVH recalculation is performed. Only the summed 2D/3D dose volume is displayed.
+                        </p>
+                        <div class="ta-accumulation-run-list" id="taAccumulationRuns" aria-live="polite">
+                            <p class="ta-history-empty">Loading saved calculations...</p>
+                        </div>
+                        <label class="ta-research-acknowledgement">
+                            <input type="checkbox" id="taAccumulationAck">
+                            <span>I confirm these selected calculations represent separate additive dose contributions, not alternative plans being compared.</span>
+                        </label>
+                        <div class="ta-research-tool-actions">
+                            <button type="button" class="ta-button-primary" id="taAccumulateButton" disabled>
+                                Sum and display selected dose volumes
+                            </button>
+                            <button type="button" class="ta-button-secondary" id="taRestoreDoseVolumeButton">
+                                Restore latest calculation
+                            </button>
+                        </div>
+                        <p class="ta-research-tool-status" id="taAccumulationStatus" role="status" aria-live="polite">
+                            Select 2–4 compatible completed calculations to begin.
+                        </p>
+                        <div class="ta-accumulation-summary" id="taAccumulationSummary" hidden></div>
+                    </section>
+                </div>
+                <p class="ta-research-use-warning">
+                    <strong>Important:</strong> This tool is not a clinical dose-accumulation or treatment-planning function. It is restricted to bundled, non-patient-specific research datasets and identical CT-grid geometry. Never sum alternative plans or use the result for diagnosis, prescribing, treatment decisions, or dose delivery.
+                </p>
+            </section>
+
             <div class="ta-toolbar">
                 <div class="ta-dose-switch" role="group" aria-label="Dose display scale">
                     <span class="ta-toolbar-label">DOSE SCALE</span>
@@ -1836,6 +1908,8 @@
     <script src="volume3d-viewer.js?v=1"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>
+    <script src="dose-accumulation-core.js?v=1"></script>
+    <script src="research-tools.js?v=1"></script>
 
 </body>
 </html>

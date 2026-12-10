@@ -107,7 +107,14 @@ else
 end
 
 if isfield(pln, 'propOpt') && isfield(pln.propOpt, 'optimizer')
-    exportData.plan.optimizer = char(pln.propOpt.optimizer);
+    optimizerConfig = pln.propOpt.optimizer;
+    if isstruct(optimizerConfig) && isfield(optimizerConfig, 'name')
+        exportData.plan.optimizer = char(optimizerConfig.name);
+    elseif ischar(optimizerConfig)
+        exportData.plan.optimizer = optimizerConfig;
+    else
+        exportData.plan.optimizer = 'unknown';
+    end
 else
     exportData.plan.optimizer = 'unknown';
 end
@@ -147,6 +154,47 @@ exportData.plan.doseGridResolutionMm = double(pln.propDoseCalc.doseGrid.resoluti
 exportData.plan.runSequencing = logical(pln.propSeq.runSequencing);
 exportData.plan.runDAO = logical(pln.propOpt.runDAO);
 exportData.plan.maxIterations = double(pln.propOpt.maxIter);
+if exist('medicalMathConfig', 'var') && ...
+        isfield(medicalMathConfig, 'convergenceTolerance')
+    exportData.plan.convergenceTolerance = ...
+        double(medicalMathConfig.convergenceTolerance);
+elseif isstruct(pln.propOpt.optimizer) && ...
+        isfield(pln.propOpt.optimizer, 'options') && ...
+        isfield(pln.propOpt.optimizer.options, 'tol')
+    exportData.plan.convergenceTolerance = ...
+        double(pln.propOpt.optimizer.options.tol);
+else
+    exportData.plan.convergenceTolerance = NaN;
+end
+
+% Export solver status and scalar diagnostics where matRad provides them.
+exportData.optimization = struct();
+if isfield(resultGUI, 'info') && isstruct(resultGUI.info)
+    infoNames = fieldnames(resultGUI.info);
+    for infoIndex = 1:numel(infoNames)
+        infoName = infoNames{infoIndex};
+        infoValue = resultGUI.info.(infoName);
+        if isnumeric(infoValue) && isscalar(infoValue) && isfinite(infoValue)
+            exportData.optimization.(infoName) = double(infoValue);
+        elseif islogical(infoValue) && isscalar(infoValue)
+            exportData.optimization.(infoName) = logical(infoValue);
+        elseif ischar(infoValue)
+            exportData.optimization.(infoName) = infoValue;
+        end
+    end
+end
+if isfield(resultGUI, 'usedOptimizer')
+    try
+        [statusMessage, statusFlag] = resultGUI.usedOptimizer.getStatus();
+        exportData.optimization.statusMessage = char(statusMessage);
+        exportData.optimization.statusFlag = double(statusFlag);
+    catch
+        exportData.optimization.statusMessage = 'Optimizer status unavailable';
+    end
+end
+exportData.optimization.maxIterations = double(pln.propOpt.maxIter);
+exportData.optimization.convergenceTolerance = ...
+    exportData.plan.convergenceTolerance;
 
 if isfield(medicalMathConfig, 'objectives')
     exportData.plan.objectives = medicalMathConfig.objectives;

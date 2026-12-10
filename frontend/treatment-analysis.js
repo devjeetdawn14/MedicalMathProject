@@ -166,11 +166,13 @@ busy: false,
         if (!structure || !structure.dvh) return [];
 
         const metric = state.doseMetric || "physical";
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "photons").toLowerCase() === "photons";
         const perFraction = structure.dvh.doseGridPerFractionGy ||
             structure.dvh.doseGrid || [];
         const fractionCount = Number(state.results?.plan?.numOfFractions || 1);
 
         if (metric === "bed" || metric === "eqd2") {
+            if (!isPhotonPlan) return [];
             const ratio = Number(structure.biologicalParameters?.alphaBetaRatioGy);
             if (!structure.biologicalParameters?.available ||
                 !Number.isFinite(ratio) || ratio <= 0 ||
@@ -201,7 +203,9 @@ busy: false,
 
     function getMetrics(structure) {
         const metric = state.doseMetric || "physical";
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "photons").toLowerCase() === "photons";
         if (metric === "bed" || metric === "eqd2") {
+            if (!isPhotonPlan) return {};
             const source = structure.metricsPerFractionGy || {};
             const ratio = Number(structure.biologicalParameters?.alphaBetaRatioGy);
             if (!structure.biologicalParameters?.available ||
@@ -241,21 +245,28 @@ busy: false,
 
     function updateBiologicalDoseNote() {
         const mode = state.doseMetric || "physical";
-        const available = structures().filter(item =>
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "photons").toLowerCase() === "photons";
+        const available = isPhotonPlan ? structures().filter(item =>
             item.biologicalParameters?.available === true &&
             Number(item.biologicalParameters.alphaBetaRatioGy) > 0
-        );
+        ) : [];
 
         if (el.biologicalDoseMode) {
             Array.from(el.biologicalDoseMode.options).forEach(option => {
-                option.disabled = option.value !== "physical" && available.length === 0;
+                option.disabled = option.value !== "physical" &&
+                (!isPhotonPlan || available.length === 0);
             });
         }
 
         if (!el.biologicalDoseNote) return;
+        if (!isPhotonPlan) {
+            el.biologicalDoseNote.textContent =
+                "This is a particle physical-dose result (Gy). BED/EQD2 are disabled because photon AlphaX/BetaX values must not be applied automatically to proton/carbon dose.";
+            return;
+        }
         if (mode === "physical") {
             el.biologicalDoseNote.textContent =
-                "Physical dose is the matRad calculation output. BED/EQD2 require reviewed AlphaX and BetaX values for each structure.";
+                "Physical dose is the matRad calculation output. BED/EQD2 post-processing is available only for photon results with reviewed AlphaX and BetaX values for each structure.";
             return;
         }
 

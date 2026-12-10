@@ -1,0 +1,152 @@
+.plan-dose-3d-panel {
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid #dfe7ee;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.plan-dose-3d-heading,
+.plan-dose-3d-status,
+.plan-dose-3d-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.plan-dose-3d-heading {
+    align-items: flex-start;
+    margin-bottom: 10px;
+}
+
+.plan-dose-3d-heading h4 {
+    margin: 0;
+    color: #2d4356;
+    font-size: 14px;
+}
+
+.plan-dose-3d-heading p {
+    margin: 5px 0 0;
+    color: #718096;
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.plan-dose-3d-stage {
+    position: relative;
+    min-height: 280px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #04101b;
+}
+
+#planDose3DCanvas {
+    display: block;
+    width: 100%;
+    height: min(58vw, 520px);
+    min-height: 280px;
+    touch-action: none;
+    cursor: grab;
+}
+
+#planDose3DCanvas.is-dragging {
+    cursor: grabbing;
+}
+
+#planDose3DCanvas[hidden] {
+    display: none !important;
+}
+
+.plan-dose-3d-empty {
+    display: grid;
+    min-height: 280px;
+    place-items: center;
+    padding: 24px;
+    color: #bdc9d5;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.plan-dose-3d-empty[hidden] {
+    display: none !important;
+}
+
+.plan-dose-3d-controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-top: 12px;
+}
+
+.plan-dose-3d-control {
+    display: grid;
+    grid-template-columns: auto minmax(110px, 180px) 42px;
+    align-items: center;
+    gap: 8px;
+    color: #536779;
+    font-size: 11px;
+}
+
+.plan-dose-3d-control input {
+    width: 100%;
+}
+
+.plan-dose-3d-control output {
+    color: #2d4356;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+#planDose3DReset {
+    padding: 7px 12px;
+    border: 1px solid #cbd5df;
+    border-radius: 7px;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+}
+
+#planDose3DReset:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.plan-dose-3d-status {
+    flex-wrap: wrap;
+    margin-top: 10px;
+    color: #718096;
+    font-size: 10px;
+}
+
+#planDose3DStatus.is-error {
+    color: #b42318;
+}
+
+#planDose3DMaximum {
+    color: #334155;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 650px) {
+    .plan-dose-3d-panel {
+        padding: 10px;
+    }
+
+    .plan-dose-3d-heading,
+    .plan-dose-3d-status {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    #planDose3DCanvas {
+        height: 340px;
+        min-height: 240px;
+    }
+
+    .plan-dose-3d-control {
+        width: 100%;
+        grid-template-columns: 90px minmax(80px, 1fr) 38px;
+    }
+}

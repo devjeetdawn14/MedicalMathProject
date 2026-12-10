@@ -43,6 +43,14 @@ function normalizeBiologicalProfile(input = {}) {
     }
     if (!SAFE_MACHINE.test(machine)) throw new Error("Profile machine name is invalid.");
     if (!BIO_MODELS.has(model)) throw new Error("Select a recognized matRad biological model.");
+    const compatibleModels = radiationMode === "photons"
+        ? new Set(["none"])
+        : radiationMode === "protons"
+            ? new Set(["MCN", "WED", "CAR"])
+            : new Set(["LEM", "MKM", "MKM2", "LEMIV"]);
+    if (!compatibleModels.has(model)) {
+        throw new Error("The selected biological model is not valid for " + radiationMode + ".");
+    }
     if (!Array.isArray(input.tissueParameters) ||
         input.tissueParameters.length < 1 ||
         input.tissueParameters.length > 128) {
@@ -61,8 +69,8 @@ function normalizeBiologicalProfile(input = {}) {
 
         const alphaX = Number(entry.alphaX);
         const betaX = Number(entry.betaX);
-        if (!Number.isFinite(alphaX) || alphaX <= 0 ||
-            !Number.isFinite(betaX) || betaX <= 0) {
+        if (!Number.isFinite(alphaX) || alphaX <= 0 || alphaX > 100 ||
+            !Number.isFinite(betaX) || betaX <= 0 || betaX > 100) {
             throw new Error("AlphaX and BetaX must be finite positive numbers for " + structureName + ".");
         }
         return { structureName, alphaX, betaX };

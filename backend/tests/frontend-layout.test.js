@@ -76,14 +76,21 @@ test("sidebar links follow the actual top-to-bottom website section order", () =
         "mpr-workspace",
         "ct-volume-3d",
         "taPlanningConfig",
-        "taRunButton",
         "taWorkspacePanel",
         "taPlanComparison",
         "taResearchTools",
+        "taRunButton",
         "taDVHAnalysis",
         "taCustomDVHEvaluation",
         "taPlanDoseVisualization"
     ]);
+    const targetPositions = links.map(id => html.indexOf('id="' + id + '"'));
+    assert.ok(targetPositions.every(position => position >= 0), "all navigation destinations exist");
+    assert.deepEqual(
+        targetPositions,
+        [...targetPositions].sort((a, b) => a - b),
+        "navigation destinations follow their order in the page"
+    );
     links.forEach(id => {
         assert.match(html, new RegExp('id="' + id + '"'), "navigation target exists: " + id);
     });

@@ -686,6 +686,10 @@
     font-weight: 600;
 }
 
+.ta-objective-config[hidden] {
+    display: none !important;
+}
+
 .ta-objective-config {
     margin-top: 18px;
     padding-top: 15px;

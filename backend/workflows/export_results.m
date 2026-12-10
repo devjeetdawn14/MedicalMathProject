@@ -121,6 +121,28 @@ else
 end
 exportData.plan.numOfFractions = fractionCount;
 
+if isfield(pln, 'machine')
+    exportData.plan.machine = char(pln.machine);
+else
+    exportData.plan.machine = 'unknown';
+end
+if isfield(pln, 'propDoseCalc') && isfield(pln.propDoseCalc, 'engine')
+    exportData.plan.doseEngine = char(pln.propDoseCalc.engine);
+else
+    exportData.plan.doseEngine = 'matRad default';
+end
+if isfield(pln, 'propStf') && isfield(pln.propStf, 'bixelWidth')
+    exportData.plan.lateralSpotOrBeamletSpacingMm = double(pln.propStf.bixelWidth);
+end
+if isfield(pln, 'propStf') && isfield(pln.propStf, 'longitudinalSpotSpacing')
+    exportData.plan.longitudinalSpotSpacingMm = double(pln.propStf.longitudinalSpotSpacing);
+end
+if isfield(pln, 'propSeq') && isfield(pln.propSeq, 'runSequencing')
+    exportData.plan.mlcSequencing = logical(pln.propSeq.runSequencing);
+else
+    exportData.plan.mlcSequencing = false;
+end
+
 if isfield(pln, 'radiationMode')
     exportData.plan.radiationMode = char(pln.radiationMode);
 else

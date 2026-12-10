@@ -37,16 +37,19 @@ The Target D95 control changes the display reference only. It does not rescale t
 
 ## Proposed website research-support batch (draft PR #21)
 
-The feature branch adds read-only matRad resource inspection, a restricted same-grid preview-dose sum, in-page Octave output copy/download, local browser launch scripts, and research-only extensions to the imported-CT workflow.
+The feature branch expands the **browser website**. Electron remains optional and is not part of the deployable website target.
 
-- Resource inspection loads available machine files and asks matRad which dose engines, steering generators and biological models pass its metadata checks. This is discovery only; it does not run particle plans, commission machine data or manage physical/biological base data.
-- Same-grid dose-preview sum adds compatible non-patient-specific previews only when dataset, CT-grid dimensions and coordinate axes match. It is an arithmetic display helper and does not perform phase-based DVF accumulation or recalculate DVHs.
-- Generic proton/carbon IMPT has been added for imported CT + RTSTRUCT cases using the pinned matRad 3.2.3 Generic machine files, HongPB analytical particle pencil-beam engine, IPOPT and physical-dose optimization only. Lateral spot spacing and longitudinal energy-layer spacing are configurable. Particle MLC sequencing and DAO are rejected. Generic base data are not commissioned machine data; each particle mode still needs local Octave end-to-end acceptance on a de-identified target-containing case.
-- Optional synthetic 4D imported-CT mode uses matRad's `matRad_addMovement`, pull deformation fields, `matRad_multScen` and `matRad_calc4dDose(...,'DDM')`. The present implementation uses a nominal photon fluence optimization and uniformly distributes optimized beamlet weights over synthetic motion phases. It is not robust-motion optimization, measured patient motion, a measured 4D CT workflow or clinical deformable-dose validation. Its preview is on the native CT grid and covers only the union of reviewed TARGET/OAR structure masks. Local Octave acceptance is pending.
-- Optional BED/EQD2 display transforms the physical-dose DVH using the reviewed per-structure AlphaX/BetaX values. Mean BED/EQD2 is derived by integrating the transformed cumulative DVH. It is an LQ research post-processing calculation, not variable RBE, RBE-weighted dose calculation or biological-effect optimization. It needs local comparison against a trusted reference before being marked verified.
-- The Electron shell remains optional development packaging. The product acceptance target is the browser website; Electron packaging is not required for website completion.
+- Read-only matRad resource inspection reports loadable machine files, dose engines, steering generators, biological model availability and per-machine provided/required quantities.
+- A guarded same-grid arithmetic dose-preview sum is available for compatible saved non-patient-specific additive research contributions only. It is not a DVF registration or matRad phase-dose calculation.
+- Completed/failed Octave logs can be viewed in-page, copied and downloaded; output is archived with each local run.
+- The local browser launcher and static frontend server provide loopback-only access and local start/stop controls.
+- Imported CT + RTSTRUCT planning supports Generic photon IMRT (SVDPB) and Generic proton/carbon IMPT (HongPB). The imported plan accepts a biological model and an optimization quantity from matRad 3.2.3. Particle models are shown only when the selected installed machine file reports the required quantities. Proton candidate models include MCN/WED/CAR; carbon candidate models include LEM/MKM. This is a code path, not machine commissioning.
+- Photon LQ optimization supports effect and BED using per-structure AlphaX/BetaX; photon RBExDose optimization is explicitly rejected because the photon reference RBE is 1.0. Particle RBE/effect/BED/alpha/beta outputs are exported only when matRad creates those fields for the selected compatible model.
+- Treatment Analysis can select physical dose, BED/EQD2, effect, RBExDose, RBE, alpha and beta curves when the output quantity exists in the result JSON. Calculated 2D MPR and 3D volume viewers can switch to exported biological volumes, retaining their declared units and keeping target-D95 display normalization restricted to physical dose.
+- The base-data manager stages an installed machine MAT file as a separate immutable copy with SHA-256 and a manifest. It does not replace the installed source file or make staged data active in matRad.
+- The biological profile manager stores named draft tissue AlphaX/BetaX profiles and can populate exact matching structure fields in the imported-structure review. Profiles do not edit the matRad biological kernel library and are not commissioned.
 
-These additions are code-present on a draft PR and must not be marked runtime-verified until local Octave acceptance completes.
+These additions are implemented in the branch and covered by Node/source-contract tests and JS syntax checks. The new Octave/biological workflows still need local end-to-end execution and independent reference checks before runtime acceptance.
 
 
 ## Implemented but requiring local acceptance by scenario
@@ -59,6 +62,13 @@ The following paths require a separate execution/browser check for each option b
 - Manual isocentre overrides.
 - Optional independent forward-dose verification.
 - Optional DAO and different MLC stratification settings.
+- Generic proton IMPT and Generic carbon IMPT separately, using a de-identified target-containing CT + RTSTRUCT.
+- Proton biological model runs (only for models and required quantities reported compatible by the installed Generic proton machine file).
+- Carbon biological model runs (only for models and required quantities reported compatible by the installed Generic carbon machine file).
+- Photon LQ effect/BED optimization with positive AlphaX/BetaX on every TARGET/OAR; compare the output to an independent LQ reference.
+- 2D/3D biological visualizations for effect, RBExDose, RBE, alpha, beta and BED when present in the exported result.
+- Base-data staging: stage a machine file, verify its SHA-256, delete the staged copy, and confirm the installed source file is unchanged.
+- Biological profile manager: save a profile, apply it to exact matching structure names, verify the AlphaX/BetaX form fields, then save the structure-role review.
 - 3D calculated-dose viewing against a completed local calculation.
 - RTDOSE geometry validation and display using the intended datasets.
 
@@ -68,8 +78,9 @@ The standard TG-119 workflow being confirmed does not automatically validate the
 
 The following catalogue capabilities remain disabled until their machine data, engine path, algorithms, tests and validation evidence exist:
 
-- Proton/carbon Generic physical-dose IMPT code is present for imported CT + RTSTRUCT research cases, but full local acceptance on a target-containing dataset is pending. Other particle machines and commissioning are unsupported.
-- Variable RBE models, alpha/beta spatial distributions, LET reporting, RBE-weighted dose calculation/optimization and biological-effect optimization. BED/EQD2 are separate LQ post-processing only.
+- Particle physical-dose and selected biological model paths are code-present for Generic proton/carbon imported cases; local Octave acceptance for each mode/model combination is pending. Other particle machines and commissioning are unsupported.
+- Variable-RBE/LET outputs are model-specific and only enabled when the selected matRad model and machine quantities are compatible. No claim is made that every model in the global matRad registry works with Generic machine data.
+- Editable/commissionable physical machine base-data and biological kernel-data authoring remain unsupported. The new manager stages immutable file copies and separate biological parameter profiles only; neither is installed as commissioned machine data.
 - Robust motion optimization, measured 4D CT import and measured patient DVF registration. The optional synthetic 4D research calculation is not a replacement for these.
 - Editable/commissionable physical or biological machine-base-data management.
 - MATLAB desktop GUI; the main interface is a browser website using GNU Octave.

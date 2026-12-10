@@ -6,7 +6,7 @@
 (() => {
     "use strict";
 
-    const API = "http://localhost:5000/api/matrad";
+    const API = "/api/matrad";
     const $ = id => document.getElementById(id);
     if (!$("taResearchTools")) return;
 

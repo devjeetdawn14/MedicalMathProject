@@ -26,6 +26,7 @@ const RUNTIME_SCRIPTS_ROOT = path.join(
 
 const BATCH_SOURCE = path.join(WORKFLOW_ROOT, "matRad_batch.m");
 const EXPORT_SOURCE = path.join(WORKFLOW_ROOT, "export_results.m");
+const RESOURCE_SOURCE = path.join(WORKFLOW_ROOT, "inspect_engine_resources.m");
 const BATCH_RUNTIME = path.join(RUNTIME_SCRIPTS_ROOT, "matRad_batch.m");
 const EXPORT_RUNTIME = path.join(RUNTIME_SCRIPTS_ROOT, "export_results.m");
 
@@ -284,6 +285,120 @@ function runMatRad(config = {}) {
     return currentExecution;
 }
 
+
+function inspectEngineResourcesProcess() {
+    return new Promise((resolve, reject) => {
+        let child = null;
+        let timer = null;
+        let stdout = "";
+        let stderr = "";
+        let settled = false;
+
+        const appendLog = (current, incoming) => {
+            const next = current + incoming;
+            return next.length > MAX_LOG_BYTES
+                ? next.slice(-MAX_LOG_BYTES)
+                : next;
+        };
+
+        const finish = (error, result) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            if (error) reject(error);
+            else resolve(result);
+        };
+
+        (async () => {
+            try {
+                await fs.access(OCTAVE_PATH);
+                await fs.access(RESOURCE_SOURCE);
+                await fs.mkdir(RUNTIME_SCRIPTS_ROOT, { recursive: true });
+
+                const runtimeSource = path.join(
+                    RUNTIME_SCRIPTS_ROOT,
+                    "inspect_engine_resources.m"
+                );
+                await fs.copyFile(RESOURCE_SOURCE, runtimeSource);
+
+                const matRadPath = MATRAD_ROOT.replace(/\\/g, "/");
+                const octaveCode = [
+                    "cd('" + matRadPath + "')",
+                    "addpath(genpath(pwd))",
+                    "run('userdata/scripts/inspect_engine_resources.m')"
+                ].join("; ");
+
+                child = spawn(
+                    OCTAVE_PATH,
+                    ["--no-gui", "--quiet", "--eval", octaveCode],
+                    {
+                        cwd: MATRAD_ROOT,
+                        windowsHide: true,
+                        shell: false
+                    }
+                );
+
+                timer = setTimeout(() => {
+                    if (child && !settled) {
+                        child.kill();
+                        finish(new Error("matRad resource inspection timed out."));
+                    }
+                }, 120000);
+
+                child.stdout.on("data", data => {
+                    stdout = appendLog(stdout, data.toString());
+                });
+                child.stderr.on("data", data => {
+                    stderr = appendLog(stderr, data.toString());
+                });
+                child.on("error", error => finish(error));
+                child.on("close", code => {
+                    if (settled) return;
+                    if (code !== 0) {
+                        return finish(new Error(
+                            "matRad resource inspection failed with Octave exit code " +
+                            code + ". " + stderr + "\n" + stdout
+                        ));
+                    }
+
+                    const prefix = "MEDICALMATH_RESOURCES_JSON:";
+                    const markerLine = stdout.split(/\r?\n/)
+                        .find(line => line.startsWith(prefix));
+
+                    if (!markerLine) {
+                        return finish(new Error(
+                            "Octave completed but did not return a resource inventory. " +
+                            (stderr || stdout).slice(-4000)
+                        ));
+                    }
+
+                    try {
+                        const resources = JSON.parse(markerLine.slice(prefix.length));
+                        finish(null, {
+                            status: "success",
+                            resources,
+                            logs: stdout.slice(-20000)
+                        });
+                    } catch (error) {
+                        finish(new Error(
+                            "Could not parse the matRad resource inventory: " + error.message
+                        ));
+                    }
+                });
+            } catch (error) {
+                finish(error);
+            }
+        })();
+    });
+}
+
+function inspectEngineResources() {
+    const currentExecution = executionQueue.then(
+        () => inspectEngineResourcesProcess()
+    );
+    executionQueue = currentExecution.catch(() => {});
+    return currentExecution;
+}
 
 function runDicomImportProcess(sessionDirectory) {
     return new Promise((resolve, reject) => {
@@ -649,6 +764,7 @@ module.exports = {
     runMatRad,
     getMatRadResults,
     getExecutionStatus,
+    inspectEngineResources,
     runPatientDicomImport,
     runPatientMatRad
 };

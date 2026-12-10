@@ -358,3 +358,55 @@ test("TG-119 batch protects the matRad_Config root-property regression", () => {
         /isfield\(matRadRuntimeConfig,\s*'matRadRoot'\)/
     );
 });
+
+
+test("imported patient plans disable synthetic 4D motion by default", () => {
+    const args = makePatientInputs();
+    const plan = validatePatientPlanConfig(args.config, args.roleReview, args.structures);
+    assert.deepEqual(plan.syntheticMotion, {
+        enabled: false,
+        phaseCount: 5,
+        motionPeriodSeconds: 2.5,
+        amplitudeMmXYZ: [5, 0, 0]
+    });
+});
+
+test("imported patient plans accept bounded synthetic 4D photon motion settings", () => {
+    const args = makePatientInputs({
+        syntheticMotion: {
+            enabled: true,
+            phaseCount: 6,
+            motionPeriodSeconds: 3,
+            amplitudeMmXYZ: [4, 1, 0]
+        }
+    });
+    const plan = validatePatientPlanConfig(args.config, args.roleReview, args.structures);
+    assert.deepEqual(plan.syntheticMotion, {
+        enabled: true,
+        phaseCount: 6,
+        motionPeriodSeconds: 3,
+        amplitudeMmXYZ: [4, 1, 0]
+    });
+});
+
+test("synthetic 4D motion rejects invalid controls", () => {
+    const args = makePatientInputs();
+    const invalidSettings = [
+        { enabled: "yes" },
+        { enabled: true, phaseCount: 1 },
+        { enabled: true, phaseCount: 9 },
+        { enabled: true, motionPeriodSeconds: 0.1 },
+        { enabled: true, amplitudeMmXYZ: [0, 0] },
+        { enabled: true, amplitudeMmXYZ: [0, 0, 0] },
+        { enabled: true, amplitudeMmXYZ: [21, 0, 0] }
+    ];
+    invalidSettings.forEach(syntheticMotion => {
+        assert.throws(
+            () => validatePatientPlanConfig(
+                { ...args.config, syntheticMotion },
+                args.roleReview,
+                args.structures
+            )
+        );
+    });
+});

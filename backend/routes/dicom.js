@@ -175,11 +175,17 @@ router.put("/sessions/:id/roles", async (req, res) => {
 router.post("/sessions/:id/plan", async (req, res) => {
     try {
         const session = await getSessionSummary(req.params.id);
-        const config = validatePatientPlanConfig(
-            req.body && req.body.config,
-            session.roleReview,
-            session.summary.structures || []
-        );
+        let config;
+        try {
+            config = validatePatientPlanConfig(
+                req.body && req.body.config,
+                session.roleReview,
+                session.summary.structures || []
+            );
+        } catch (validationError) {
+            validationError.statusCode = 400;
+            throw validationError;
+        }
 
         const execution = await runPatientPlan(
             req.params.id,

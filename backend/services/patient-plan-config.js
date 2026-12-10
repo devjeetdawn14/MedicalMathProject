@@ -149,9 +149,36 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     if (body.optimizer !== undefined && body.optimizer !== "IPOPT") {
         throw new Error("Only IPOPT is enabled in the current GNU Octave configuration.");
     }
-    if (body.quantityOpt !== undefined && body.quantityOpt !== "physicalDose") {
-        throw new Error("Only physical-dose optimization is currently enabled.");
+
+    const bioModel = String(body.bioModel || "none").trim();
+    const optimizationQuantity = String(
+        body.optimizationQuantity || body.quantityOpt || "physicalDose"
+    );
+    const supportedQuantities = new Set([
+        "physicalDose", "RBExDose", "effect", "BED"
+    ]);
+    if (!supportedQuantities.has(optimizationQuantity)) {
+        throw new Error("Optimization quantity must be physicalDose, RBExDose, effect or BED.");
     }
+
+    const supportedBiologicalModels = radiationMode === "photons"
+        ? new Set(["none"])
+        : radiationMode === "protons"
+            ? new Set(["none", "MCN", "WED", "CAR"])
+            : new Set(["none", "LEM", "MKM"]);
+
+    if (!supportedBiologicalModels.has(bioModel)) {
+        throw new Error(
+            "Selected biological model is not enabled for " + radiationMode +
+            " in this Generic-machine research workflow."
+        );
+    }
+
+    const usesBiologicalOptimization = optimizationQuantity !== "physicalDose";
+    if (usesBiologicalOptimization && radiationMode !== "photons" && bioModel === "none") {
+        throw new Error("Particle biological optimization requires a compatible biological model.");
+    }
+    if (syntheticMotionEnabledPlaceholder()) {}
 
     if (body.runForwardDoseCheck !== undefined &&
         typeof body.runForwardDoseCheck !== "boolean") {
@@ -206,6 +233,12 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     if (syntheticMotion.enabled && radiationMode !== "photons") {
         throw new Error("Synthetic 4D motion is currently limited to the photon research workflow.");
     }
+    if (syntheticMotion.enabled &&
+        (body.bioModel && String(body.bioModel) !== "none" ||
+         (body.optimizationQuantity && String(body.optimizationQuantity) !== "physicalDose") ||
+         (body.quantityOpt && String(body.quantityOpt) !== "physicalDose"))) {
+        throw new Error("Synthetic 4D mode currently supports physical-dose optimization only; disable synthetic motion for biological calculations.");
+    }
 
     if (!roleReview || !Array.isArray(roleReview.roles) || roleReview.roles.length !== structures.length) {
         throw new Error("Review and save the role of every imported structure before planning.");
@@ -243,6 +276,24 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     }
     if (!roleReview.roles.some(item => String(item.role).toUpperCase() === "OAR")) {
         throw new Error("Assign at least one imported structure as an OAR before planning.");
+    }
+
+    const needsLqParameters = usesBiologicalOptimization || bioModel !== "none";
+    if (needsLqParameters) {
+        const missingParameters = roleReview.roles.filter(item => {
+            const role = String(item.role || "").toUpperCase();
+            if (!["TARGET", "OAR"].includes(role)) return false;
+            const alphaX = Number(item.alphaX);
+            const betaX = Number(item.betaX);
+            return !Number.isFinite(alphaX) || alphaX <= 0 ||
+                !Number.isFinite(betaX) || betaX <= 0;
+        });
+        if (missingParameters.length) {
+            throw new Error(
+                "Biological calculation requires positive AlphaX and BetaX values for every TARGET/OAR. Missing: " +
+                missingParameters.map(item => item.name).join(", ")
+            );
+        }
     }
 
     const targetMaskMissing = targets.find(target => {
@@ -351,7 +402,9 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         doseGridResolutionMm: numberInRange(body.doseGridResolutionMm ?? 5, "Dose-grid resolution", 1, 20),
         isocenterMm,
         optimizer: "IPOPT",
-        quantityOpt: "physicalDose",
+        bioModel,
+        optimizationQuantity,
+        quantityOpt: optimizationQuantity,
         runSequencing,
         sequencingLevel: numberInRange(
             body.sequencingLevel ?? 5,

@@ -158,6 +158,11 @@ if isfield(medicalMathConfig, 'objectiveDefinitions')
 else
     exportData.plan.objectiveDefinitions = [];
 end
+if isfield(medicalMathConfig, 'constraintDefinitions')
+    exportData.plan.constraintDefinitions = medicalMathConfig.constraintDefinitions;
+else
+    exportData.plan.constraintDefinitions = [];
+end
 if isfield(medicalMathConfig, 'roleReview')
     review = medicalMathConfig.roleReview;
     if isfield(review, 'reviewedAt')

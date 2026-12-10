@@ -78,6 +78,9 @@ function installWindowSecurity(window) {
 }
 
 async function startLocalServices() {
+    process.env.FRONTEND_HOST = HOST;
+    process.env.FRONTEND_PORT = String(FRONTEND_PORT);
+
     const { createApp } = require("../backend/server");
     const { createFrontendServer } = require("../scripts/frontend-server");
 

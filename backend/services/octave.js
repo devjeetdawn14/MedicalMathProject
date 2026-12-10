@@ -450,6 +450,193 @@ function runDicomImportProcess(sessionDirectory) {
     });
 }
 
+function runPatientPlanningProcess(sessionDirectory, planConfig, roleReview) {
+    return new Promise((resolve, reject) => {
+        const batchSource = path.join(WORKFLOW_ROOT, "matRad_patient_batch.m");
+        const batchRuntime = path.join(RUNTIME_SCRIPTS_ROOT, "matRad_patient_batch.m");
+        const exporterSource = path.join(WORKFLOW_ROOT, "export_results.m");
+        const exporterRuntime = path.join(RUNTIME_SCRIPTS_ROOT, "export_results.m");
+        const configPath = path.join(sessionDirectory, "patient_plan_config.json");
+        const matPath = path.join(sessionDirectory, "patient_data.mat");
+        const outputDirectory = path.join(sessionDirectory, "patient_plan");
+        const outputJsonPath = path.join(outputDirectory, "matRad_results.json");
+        const outputMatPath = path.join(outputDirectory, "matRad_numeric_results.mat");
+
+        const startedAt = new Date();
+        const startedClock = Date.now();
+
+        executionStatus = {
+            active: true,
+            stage: "preparing",
+            message: "Preparing imported CT photon research calculation.",
+            startedAt: startedAt.toISOString(),
+            updatedAt: startedAt.toISOString(),
+            endedAt: null,
+            durationMs: 0,
+            lastError: null
+        };
+
+        let child = null;
+        let timer = null;
+        let stdout = "";
+        let stderr = "";
+        let progressBuffer = "";
+        let settled = false;
+
+        function appendLog(current, incoming) {
+            const next = current + incoming;
+            return next.length > MAX_LOG_BYTES ? next.slice(-MAX_LOG_BYTES) : next;
+        }
+
+        function parseProgressLine(line) {
+            const match = line.trim().match(/^MEDICALMATH_STAGE\\|([a-z0-9_-]+)\\|(.+)$/i);
+            if (match) updateExecutionStage(match[1], match[2]);
+        }
+
+        function consumeProgress(data) {
+            progressBuffer += data;
+            const lines = progressBuffer.split(/\\r?\\n/);
+            progressBuffer = lines.pop() || "";
+            lines.forEach(parseProgressLine);
+        }
+
+        function finish(error, result) {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+
+            const endedAt = new Date();
+            executionStatus = {
+                ...executionStatus,
+                active: false,
+                stage: error ? "failed" : "completed",
+                message: error
+                    ? "Imported CT research calculation failed."
+                    : "Imported CT research calculation completed.",
+                updatedAt: endedAt.toISOString(),
+                endedAt: endedAt.toISOString(),
+                durationMs: Math.max(0, Date.now() - startedClock),
+                lastError: error ? String(error.message || error) : null
+            };
+
+            if (error) reject(error);
+            else resolve(result);
+        }
+
+        (async () => {
+            try {
+                await fs.access(OCTAVE_PATH);
+                await fs.access(batchSource);
+                await fs.access(exporterSource);
+                await fs.access(matPath);
+
+                await fs.mkdir(RUNTIME_SCRIPTS_ROOT, { recursive: true });
+                await fs.mkdir(outputDirectory, { recursive: true });
+                await fs.copyFile(batchSource, batchRuntime);
+                await fs.copyFile(exporterSource, exporterRuntime);
+                await fs.rm(outputJsonPath, { force: true });
+                await fs.rm(outputMatPath, { force: true });
+
+                await fs.writeFile(configPath, JSON.stringify({
+                    matPath,
+                    outputDirectory,
+                    plan: planConfig,
+                    roleReview
+                }, null, 2), "utf8");
+
+                const matRadPath = MATRAD_ROOT.replace(/\\\\/g, "/");
+                const octaveCode = [
+                    "cd('" + matRadPath + "')",
+                    "addpath(genpath(pwd))",
+                    "run('userdata/scripts/matRad_patient_batch.m')",
+                    "run('userdata/scripts/export_results.m')"
+                ].join("; ");
+
+                child = spawn(
+                    OCTAVE_PATH,
+                    ["--no-gui", "--quiet", "--eval", octaveCode],
+                    {
+                        cwd: MATRAD_ROOT,
+                        windowsHide: true,
+                        shell: false,
+                        env: {
+                            ...process.env,
+                            MEDICALMATH_PATIENT_PLAN_CONFIG: configPath
+                        }
+                    }
+                );
+
+                updateExecutionStage(
+                    "starting",
+                    "GNU Octave started for imported CT research calculation."
+                );
+
+                timer = setTimeout(() => {
+                    if (child && !settled) {
+                        child.kill();
+                        finish(new Error("Octave imported CT calculation timed out."));
+                    }
+                }, EXECUTION_TIMEOUT);
+
+                child.stdout.on("data", data => {
+                    const chunk = data.toString();
+                    stdout = appendLog(stdout, chunk);
+                    if (!settled) consumeProgress(chunk);
+                });
+
+                child.stderr.on("data", data => {
+                    stderr = appendLog(stderr, data.toString());
+                });
+
+                child.on("error", error => finish(error));
+
+                child.on("close", async code => {
+                    if (settled) return;
+
+                    if (progressBuffer) {
+                        parseProgressLine(progressBuffer);
+                        progressBuffer = "";
+                    }
+
+                    if (code !== 0) {
+                        return finish(new Error(
+                            "Imported CT matRad calculation failed with Octave exit code " +
+                            code + ".\\n" + stderr + "\\n" + stdout
+                        ));
+                    }
+
+                    try {
+                        const resultText = await fs.readFile(outputJsonPath, "utf8");
+                        const results = JSON.parse(resultText);
+                        await fs.access(outputMatPath);
+
+                        finish(null, {
+                            status: "success",
+                            results,
+                            logs: stdout,
+                            outputDirectory
+                        });
+                    } catch (error) {
+                        finish(new Error(
+                            "Could not read valid imported CT planning results: " + error.message
+                        ));
+                    }
+                });
+            } catch (error) {
+                finish(error);
+            }
+        })();
+    });
+}
+
+function runPatientMatRad(sessionDirectory, planConfig, roleReview) {
+    const currentExecution = executionQueue.then(
+        () => runPatientPlanningProcess(sessionDirectory, planConfig, roleReview)
+    );
+    executionQueue = currentExecution.catch(() => {});
+    return currentExecution;
+}
+
 function runPatientDicomImport(sessionDirectory) {
     const currentExecution = executionQueue.then(
         () => runDicomImportProcess(sessionDirectory)
@@ -462,5 +649,6 @@ module.exports = {
     runMatRad,
     getMatRadResults,
     getExecutionStatus,
-    runPatientDicomImport
+    runPatientDicomImport,
+    runPatientMatRad
 };

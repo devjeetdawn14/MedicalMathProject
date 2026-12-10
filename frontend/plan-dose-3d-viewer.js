@@ -37,7 +37,7 @@
     let pitch = 0.18;
     const DEFAULT_CAMERA_RADIUS = 2.25;
     const MIN_ZOOM_PERCENT = 50;
-    const MAX_ZOOM_PERCENT = 350;
+    const MAX_ZOOM_PERCENT = 400;
     const MIN_CAMERA_RADIUS = DEFAULT_CAMERA_RADIUS * 100 / MAX_ZOOM_PERCENT;
     const MAX_CAMERA_RADIUS = DEFAULT_CAMERA_RADIUS * 100 / MIN_ZOOM_PERCENT;
     let radius = DEFAULT_CAMERA_RADIUS;
@@ -331,13 +331,13 @@
         canvas.hidden = false;
         loaded = true;
 
-        [controls.threshold, controls.opacity, controls.reset].forEach(control => {
+        [controls.threshold, controls.opacity, controls.zoom, controls.reset].forEach(control => {
             if (control) control.disabled = false;
         });
 
         setStatus(
             "Calculated matRad physical dose · " + dimensions.join(" × ") +
-            " sampled voxels · rotate with drag; zoom with the mouse wheel."
+            " sampled voxels · rotate with drag; zoom with the slider or mouse wheel."
         );
         updateControlLabels();
         resetView();

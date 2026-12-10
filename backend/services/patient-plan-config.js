@@ -263,6 +263,12 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         machine: "Generic",
         numOfFractions: numberInRange(body.numOfFractions ?? 30, "Number of fractions", 1, 100, true),
         maxIterations: numberInRange(body.maxIterations ?? 500, "Maximum optimizer iterations", 1, 10000, true),
+        convergenceTolerance: numberInRange(
+            body.convergenceTolerance ?? 1e-10,
+            "IPOPT convergence tolerance",
+            1e-12,
+            1e-2
+        ),
         gantryAngles,
         couchAngles,
         beamletWidthMm: numberInRange(body.beamletWidthMm ?? 5, "Beamlet width", 1, 20),

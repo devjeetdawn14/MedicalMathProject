@@ -1,0 +1,279 @@
+% Medical Math - imported CT + RTSTRUCT photon research planning workflow
+% Educational/research use only. This script is separate from the TG-119 demo.
+% It loads a session-local patient_data.mat, applies reviewed structure roles
+% to an in-memory cst copy, and never modifies the original imported MAT file.
+
+fprintf('MEDICALMATH_STAGE|initialization|Preparing imported CT research planning workflow.\n');
+fflush(stdout);
+
+matRad_rc;
+matRad_cfg = MatRad_Config.instance();
+matRad_cfg.disableGUI = true;
+
+configPath = getenv('MEDICALMATH_PATIENT_PLAN_CONFIG');
+if isempty(configPath) || exist(configPath, 'file') ~= 2
+    error('Imported CT planning configuration was not found.');
+end
+
+config = jsondecode(fileread(configPath));
+matPath = char(config.matPath);
+outputDirectory = char(config.outputDirectory);
+roleEntries = config.roleReview.roles;
+planConfig = config.plan;
+
+if exist(matPath, 'file') ~= 2
+    error('The imported patient_data.mat file was not found.');
+end
+if exist(outputDirectory, 'dir') ~= 7
+    mkdir(outputDirectory);
+end
+
+fprintf('MEDICALMATH_STAGE|loading_dataset|Loading imported CT and native structure masks.\n');
+fflush(stdout);
+
+loadedData = load(matPath, 'ct', 'cst');
+if ~isfield(loadedData, 'ct') || ~isfield(loadedData, 'cst')
+    error('The imported MAT file must contain ct and cst variables.');
+end
+
+ct = loadedData.ct;
+cst = loadedData.cst;
+
+if isempty(ct) || ~isfield(ct, 'cubeHU') || isempty(ct.cubeHU) || isempty(ct.cubeHU{1})
+    error('The imported CT volume is invalid or empty.');
+end
+if isempty(cst) || size(cst, 2) < 6
+    error('The imported matRad structure set is invalid.');
+end
+
+% Normalize role names only by trimming surrounding whitespace. The
+% original structure names in the MAT file are not changed.
+reviewNames = cell(1, numel(roleEntries));
+reviewRoles = cell(1, numel(roleEntries));
+for i = 1:numel(roleEntries)
+    reviewNames{i} = strtrim(char(roleEntries(i).name));
+    reviewRoles{i} = upper(strtrim(char(roleEntries(i).role)));
+end
+
+for i = 1:size(cst, 1)
+    structureName = strtrim(char(cst{i, 2}));
+    roleIndex = find(strcmp(reviewNames, structureName), 1);
+
+    if isempty(roleIndex)
+        error('No saved role review exists for imported structure "%s".', structureName);
+    end
+
+    reviewedRole = reviewRoles{roleIndex};
+    if strcmp(reviewedRole, 'IGNORE')
+        continue;
+    elseif ~any(strcmp(reviewedRole, {'TARGET', 'OAR'}))
+        error('Invalid reviewed role for structure "%s".', structureName);
+    end
+
+    indices = cst{i, 4};
+    if iscell(indices)
+        if isempty(indices)
+            voxelIndices = [];
+        else
+            voxelIndices = indices{1};
+        end
+    else
+        voxelIndices = indices;
+    end
+
+    if strcmp(reviewedRole, 'TARGET') && isempty(voxelIndices)
+        error('TARGET structure "%s" has no imported contour voxels.', structureName);
+    end
+
+    % Explicit review overrides matRad's initial ROI-name heuristic.
+    cst{i, 3} = reviewedRole;
+
+    metadata = cst{i, 5};
+    if isempty(metadata) || ~isstruct(metadata)
+        metadata = struct();
+    end
+    if strcmp(reviewedRole, 'TARGET')
+        metadata.Priority = 1;
+    else
+        metadata.Priority = 2;
+    end
+    cst{i, 5} = metadata;
+
+    % Build objectives from the submitted plan configuration below.
+    cst{i, 6} = {};
+end
+
+% Exclude structures explicitly marked IGNORE from this working planning
+% copy only. The original patient_data.mat remains unchanged.
+keepStructure = true(size(cst, 1), 1);
+for i = 1:size(cst, 1)
+    roleIndex = find(strcmp(reviewNames, strtrim(char(cst{i, 2}))), 1);
+    if isempty(roleIndex)
+        error('Missing role review for structure "%s".', char(cst{i, 2}));
+    end
+    if strcmp(reviewRoles{roleIndex}, 'IGNORE')
+        keepStructure(i) = false;
+    end
+end
+cst = cst(keepStructure, :);
+
+targetIndices = find(strcmp(cst(:, 3), 'TARGET'));
+if isempty(targetIndices)
+    error('At least one TARGET structure is required for imported-dataset planning.');
+end
+
+fprintf('MEDICALMATH_STAGE|structure_roles|Applying explicitly reviewed TARGET/OAR roles.\n');
+fflush(stdout);
+
+% Apply multiple structure-specific matRad dose objectives.
+objectiveDefinitions = planConfig.objectiveDefinitions;
+if isempty(objectiveDefinitions)
+    error('At least one dose objective is required for imported-dataset planning.');
+end
+
+for objectiveIndex = 1:numel(objectiveDefinitions)
+    definition = objectiveDefinitions(objectiveIndex);
+    requestedName = strtrim(char(definition.structureName));
+
+    structureIndex = [];
+    for structureCursor = 1:size(cst, 1)
+        if strcmp(strtrim(char(cst{structureCursor, 2})), requestedName)
+            structureIndex = structureCursor;
+            break;
+        end
+    end
+
+    if isempty(structureIndex)
+        error('Objective %d references an unknown or ignored structure "%s".', ...
+            objectiveIndex, requestedName);
+    end
+
+    role = char(cst{structureIndex, 3});
+    objectiveType = char(definition.type);
+    penalty = double(definition.penalty);
+    referenceDose = double(definition.doseGy);
+
+    switch objectiveType
+        case 'squaredDeviation'
+            objective = DoseObjectives.matRad_SquaredDeviation( ...
+                penalty, referenceDose);
+
+        case 'squaredUnderdosing'
+            if ~strcmp(role, 'TARGET')
+                error('Squared underdosing requires a TARGET structure: %s.', requestedName);
+            end
+            objective = DoseObjectives.matRad_SquaredUnderdosing( ...
+                penalty, referenceDose);
+
+        case 'squaredOverdosing'
+            if ~strcmp(role, 'OAR')
+                error('Squared overdosing requires an OAR structure: %s.', requestedName);
+            end
+            objective = DoseObjectives.matRad_SquaredOverdosing( ...
+                penalty, referenceDose);
+
+        case 'meanDose'
+            objective = DoseObjectives.matRad_MeanDose( ...
+                penalty, referenceDose, char(definition.meanDoseFunction));
+
+        case 'eud'
+            objective = DoseObjectives.matRad_EUD( ...
+                penalty, referenceDose, double(definition.eudExponent));
+
+        otherwise
+            error('Unsupported objective type "%s".', objectiveType);
+    end
+
+    currentObjectives = cst{structureIndex, 6};
+    if isempty(currentObjectives) || ~iscell(currentObjectives)
+        currentObjectives = {};
+    end
+    currentObjectives{end + 1} = struct(objective);
+    cst{structureIndex, 6} = currentObjectives;
+end
+
+% Every TARGET must have at least one target-directed objective.
+for i = 1:numel(targetIndices)
+    structureIndex = targetIndices(i);
+    name = strtrim(char(cst{structureIndex, 2}));
+    objectiveList = cst{structureIndex, 6};
+
+    if isempty(objectiveList)
+        error('TARGET structure "%s" has no optimization objective.', name);
+    end
+end
+
+fprintf('MEDICALMATH_STAGE|plan_setup|Preparing photon IMRT configuration.\n');
+fflush(stdout);
+
+pln = struct();
+pln.numOfFractions = double(planConfig.numOfFractions);
+pln.radiationMode = 'photons';
+pln.machine = 'Generic';
+pln.bioModel = 'none';
+pln.multScen = 'nomScen';
+
+pln.propStf.bixelWidth = double(planConfig.beamletWidthMm);
+pln.propStf.gantryAngles = double(planConfig.gantryAngles(:)');
+pln.propStf.couchAngles = double(planConfig.couchAngles(:)');
+pln.propStf.isoCenter = matRad_getIsoCenter(cst, ct, 0);
+
+gridResolution = double(planConfig.doseGridResolutionMm);
+pln.propDoseCalc.doseGrid.resolution.x = gridResolution;
+pln.propDoseCalc.doseGrid.resolution.y = gridResolution;
+pln.propDoseCalc.doseGrid.resolution.z = gridResolution;
+
+pln.propOpt.quantityOpt = 'physicalDose';
+pln.propOpt.optimizer = 'IPOPT';
+pln.propOpt.maxIter = double(planConfig.maxIterations);
+pln.propOpt.runDAO = logical(planConfig.runDAO);
+pln.propSeq.runSequencing = logical(planConfig.runSequencing);
+
+fprintf('MEDICALMATH_STAGE|steering|Generating beam geometry and steering file.\n');
+fflush(stdout);
+stf = matRad_generateStf(ct, cst, pln);
+
+fprintf('MEDICALMATH_STAGE|dose_influence|Calculating the dose influence matrix from the imported CT.\n');
+fflush(stdout);
+dij = matRad_calcDoseInfluence(ct, cst, stf, pln);
+
+fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing photon fluence for the imported dataset.\n');
+fflush(stdout);
+resultGUI = matRad_fluenceOptimization(dij, cst, pln);
+
+if logical(planConfig.runSequencing)
+    fprintf('MEDICALMATH_STAGE|sequencing|Running MLC sequencing.\n');
+    fflush(stdout);
+    resultGUI = matRad_sequencing(resultGUI, stf, dij, pln);
+else
+    fprintf('MEDICALMATH_STAGE|sequencing_skipped|MLC sequencing was disabled.\n');
+    fflush(stdout);
+end
+
+if logical(planConfig.runDAO)
+    if ~logical(planConfig.runSequencing)
+        error('DAO requires sequencing to be enabled.');
+    end
+    fprintf('MEDICALMATH_STAGE|dao|Running direct aperture optimization.\n');
+    fflush(stdout);
+    resultGUI = matRad_directApertureOptimization( ...
+        dij, cst, resultGUI.apertureInfo, resultGUI, pln);
+    matRad_visApertureInfo(resultGUI.apertureInfo);
+end
+
+fprintf('MEDICALMATH_STAGE|plan_analysis|Calculating DVHs and quality indicators.\n');
+fflush(stdout);
+resultGUI = matRad_planAnalysis(resultGUI, ct, cst, stf, pln);
+
+% The shared exporter reads this metadata and writes results into the
+% session-local plan directory, separate from the TG-119 demonstration.
+medicalMathConfig = planConfig;
+medicalMathConfig.objectives = struct();
+medicalMathConfig.dataset = 'User-supplied CT + RTSTRUCT';
+medicalMathConfig.planName = 'Imported CT research plan';
+medicalMathConfig.outputDirectory = outputDirectory;
+medicalMathConfig.patientSpecific = true;
+medicalMathConfig.roleReview = config.roleReview;
+
+fprintf('MEDICALMATH_STAGE|completed|Imported CT photon research calculation completed.\n');
+fflush(stdout);

@@ -1114,13 +1114,16 @@ footer {
 #dashboard,
 #platform-overview,
 #ct-viewer,
-#mpr-workspace,
 #dose-workspace,
+#mpr-workspace,
+#ct-volume-3d,
 #taPlanningConfig,
 #taWorkspacePanel,
+#taPlanComparison,
+#taResearchTools,
 #taDVHAnalysis,
 #taCustomDVHEvaluation,
-#taPlanComparison {
+#taPlanDoseVisualization {
     scroll-margin-top: 82px;
 }
 

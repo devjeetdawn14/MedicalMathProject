@@ -1542,20 +1542,34 @@ footer {
 
 @media (min-width: 851px) {
     .app-sidebar {
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
         height: 100vh;
+        height: 100dvh;
         min-height: 0;
         overflow: hidden;
     }
 
+    .app-brand,
+    .app-sidebar > .app-nav-label {
+        flex: 0 0 auto;
+    }
+
     .app-nav {
-        flex: 1 1 auto;
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
         min-height: 0;
         overflow-x: hidden;
         overflow-y: auto;
-        overscroll-behavior: contain;
+        overscroll-behavior-y: contain;
+        scrollbar-gutter: stable;
         scrollbar-width: thin;
         scrollbar-color: #c3cdd4 transparent;
-        padding-bottom: 14px;
+        padding: 2px 0 18px;
+        scroll-behavior: auto;
     }
 
     .app-nav::-webkit-scrollbar {
@@ -1571,12 +1585,9 @@ footer {
         background: #c3cdd4;
     }
 
+    /* This footer is intentionally omitted from the sidebar markup. */
     .app-sidebar-bottom {
-        flex: 0 0 auto;
-        margin-top: 12px;
-        position: relative;
-        z-index: 2;
-        background: var(--app-sidebar);
+        display: none !important;
     }
 }
 

@@ -1053,6 +1053,24 @@
                         <input id="taConfigCouch" type="text"
                             value="0, 0, 0, 0, 0">
                     </label>
+                    <div class="ta-config-wide ta-isocenter-config">
+                        <span>Manual treatment isocentre override (LPS coordinates, mm; optional)</span>
+                        <div class="ta-isocenter-fields">
+                            <label for="taConfigIsoX">
+                                <span>X (L)</span>
+                                <input id="taConfigIsoX" type="number" min="-2000" max="2000" step="0.1" placeholder="Automatic">
+                            </label>
+                            <label for="taConfigIsoY">
+                                <span>Y (P)</span>
+                                <input id="taConfigIsoY" type="number" min="-2000" max="2000" step="0.1" placeholder="Automatic">
+                            </label>
+                            <label for="taConfigIsoZ">
+                                <span>Z (S)</span>
+                                <input id="taConfigIsoZ" type="number" min="-2000" max="2000" step="0.1" placeholder="Automatic">
+                            </label>
+                        </div>
+                        <small>Leave all three fields blank to use matRad's automatically calculated isocentre. Enter all three coordinates together to override it.</small>
+                    </div>
                 </div>
 
                 <div class="ta-config-switches">

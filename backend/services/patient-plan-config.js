@@ -250,6 +250,16 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         throw new Error("Add at least one OAR objective or an OAR maximum-dose constraint.");
     }
 
+    let isocenterMm = null;
+    if (body.isocenterMm !== undefined && body.isocenterMm !== null) {
+        if (!Array.isArray(body.isocenterMm) || body.isocenterMm.length !== 3) {
+            throw new Error("isocenterMm must contain exactly three LPS coordinates in millimetres.");
+        }
+        isocenterMm = body.isocenterMm.map((value, index) =>
+            numberInRange(value, "Isocentre coordinate " + ["X", "Y", "Z"][index], -2000, 2000)
+        );
+    }
+
     const gantryAngles = validateAngles(
         body.gantryAngles || [0, 72, 144, 216, 288],
         "Gantry angles"
@@ -278,6 +288,7 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         couchAngles,
         beamletWidthMm: numberInRange(body.beamletWidthMm ?? 5, "Beamlet width", 1, 20),
         doseGridResolutionMm: numberInRange(body.doseGridResolutionMm ?? 5, "Dose-grid resolution", 1, 20),
+        isocenterMm,
         optimizer: "IPOPT",
         quantityOpt: "physicalDose",
         runSequencing,

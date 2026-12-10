@@ -1148,6 +1148,22 @@ busy: false,
             throw new Error("Gantry angles cannot contain duplicates.");
         }
 
+        const isoIds = ["taConfigIsoX", "taConfigIsoY", "taConfigIsoZ"];
+        const isoValues = isoIds.map(id => $(id).value.trim());
+        const anyIsocenterValue = isoValues.some(value => value !== "");
+        const allIsocenterValues = isoValues.every(value => value !== "");
+        if (anyIsocenterValue && !allIsocenterValues) {
+            throw new Error("Enter all three isocentre coordinates or leave all three blank.");
+        }
+        const isocenterMm = allIsocenterValues
+            ? isoIds.map((id, index) => readNumber(
+                id,
+                ["Isocentre X (LPS mm)", "Isocentre Y (LPS mm)", "Isocentre Z (LPS mm)"][index],
+                -2000,
+                2000
+            ))
+            : null;
+
         const targetEnabled = $("taTargetObjectiveEnabled").checked;
         const oarEnabled = $("taOarObjectiveEnabled").checked;
 
@@ -1171,6 +1187,7 @@ busy: false,
                 : [],
             gantryAngles,
             couchAngles,
+            isocenterMm,
             beamletWidthMm: readNumber(
                 "taConfigBeamlet", "Beamlet width", 1, 20
             ),

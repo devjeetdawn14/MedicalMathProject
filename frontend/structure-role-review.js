@@ -18,7 +18,7 @@
     if (!panel || !list || !saveButton || !status || !message ||
         !runPlanButton || !planStatus || !planSummary) return;
 
-    const API_BASE = "http://localhost:5000/api/matrad/dicom/sessions";
+    const API_BASE = "/api/matrad/dicom/sessions";
     let activeSessionId = null;
     let activeSummary = null;
     let activeRoleReview = null;
@@ -457,7 +457,7 @@
 
     async function getBiologicalInventory() {
         if (!biologicalInventoryPromise) {
-            biologicalInventoryPromise = fetch("http://localhost:5000/api/matrad/resources")
+            biologicalInventoryPromise = fetch("/api/matrad/resources")
                 .then(async response => {
                     const payload = await readResponse(response);
                     return payload.resources || {};

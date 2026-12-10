@@ -290,7 +290,12 @@ pln.multScen = 'nomScen';
 pln.propStf.bixelWidth = double(planConfig.beamletWidthMm);
 pln.propStf.gantryAngles = double(planConfig.gantryAngles(:)');
 pln.propStf.couchAngles = double(planConfig.couchAngles(:)');
-pln.propStf.isoCenter = matRad_getIsoCenter(cst, ct, 0);
+if isfield(planConfig, 'isocenterMm') && ...
+        numel(planConfig.isocenterMm) == 3
+    pln.propStf.isoCenter = double(planConfig.isocenterMm(:)');
+else
+    pln.propStf.isoCenter = matRad_getIsoCenter(cst, ct, 0);
+end
 
 gridResolution = double(planConfig.doseGridResolutionMm);
 % Explicit matRad photon SVD pencil-beam dose engine.

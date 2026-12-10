@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="style.css?v=2">
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=3">
+    <link rel="stylesheet" href="plan-dose-viewer.css?v=1">
     <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=2">
@@ -1520,6 +1521,106 @@
                 </div>
             </div>
 
+            <section class="plan-dose-panel" id="taPlanDoseVisualization" aria-labelledby="taPlanDoseTitle">
+                <div class="ta-panel-heading">
+                    <div>
+                        <h3 id="taPlanDoseTitle">Calculated Physical-Dose Visualization</h3>
+                        <p>Interactive axial, coronal and sagittal views from the latest matRad physical-dose result.</p>
+                    </div>
+                    <label class="plan-dose-scale-control" for="taPlanDoseScale">
+                        Dose scale
+                        <select id="taPlanDoseScale">
+                            <option value="total_course">Total course (Gy)</option>
+                            <option value="per_fraction">Per fraction (Gy)</option>
+                        </select>
+                    </label>
+                </div>
+
+                <p class="plan-dose-provenance">
+                    This view uses the calculated matRad dose grid. It is distinct from the separately imported DICOM RTDOSE viewer.
+                    The browser preview is downsampled for responsive display; full numerical results remain in the MAT export.
+                </p>
+
+                <div class="plan-dose-empty" id="planDoseEmpty" role="status">
+                    Run or load a matRad calculation whose export contains dose-grid preview data to display the calculated dose distribution.
+                </div>
+
+                <div class="plan-dose-views" id="planDoseViews" hidden>
+                    <article class="plan-dose-view-card">
+                        <div class="plan-dose-view-heading">
+                            <h4>Axial</h4>
+                            <output id="planDoseAxialPosition">--</output>
+                        </div>
+                        <canvas id="planDoseAxialCanvas" width="256" height="256" aria-label="Axial calculated physical-dose distribution"></canvas>
+                        <label class="plan-dose-slice-control" for="planDoseAxialSlice">
+                            Axial position
+                            <input id="planDoseAxialSlice" type="range" min="0" max="0" value="0" disabled>
+                        </label>
+                    </article>
+
+                    <article class="plan-dose-view-card">
+                        <div class="plan-dose-view-heading">
+                            <h4>Coronal</h4>
+                            <output id="planDoseCoronalPosition">--</output>
+                        </div>
+                        <canvas id="planDoseCoronalCanvas" width="256" height="256" aria-label="Coronal calculated physical-dose distribution"></canvas>
+                        <label class="plan-dose-slice-control" for="planDoseCoronalSlice">
+                            Coronal position
+                            <input id="planDoseCoronalSlice" type="range" min="0" max="0" value="0" disabled>
+                        </label>
+                    </article>
+
+                    <article class="plan-dose-view-card">
+                        <div class="plan-dose-view-heading">
+                            <h4>Sagittal</h4>
+                            <output id="planDoseSagittalPosition">--</output>
+                        </div>
+                        <canvas id="planDoseSagittalCanvas" width="256" height="256" aria-label="Sagittal calculated physical-dose distribution"></canvas>
+                        <label class="plan-dose-slice-control" for="planDoseSagittalSlice">
+                            Sagittal position
+                            <input id="planDoseSagittalSlice" type="range" min="0" max="0" value="0" disabled>
+                        </label>
+                    </article>
+                </div>
+
+                <div class="plan-dose-legend" id="planDoseLegend" hidden>
+                    <span>0 Gy</span>
+                    <div class="plan-dose-gradient" aria-hidden="true"></div>
+                    <span id="planDoseMaximumLabel">-- Gy</span>
+                    <span id="planDoseGridInfo">--</span>
+                </div>
+
+                <section class="plan-role-dose-analysis" aria-labelledby="taPlanRoleDoseTitle">
+                    <div>
+                        <h4 id="taPlanRoleDoseTitle">Target and OAR Dose Analysis</h4>
+                        <p>Structure dose statistics grouped by the manually assigned roles in Custom Dose–Volume Evaluation or the imported-case role review.</p>
+                    </div>
+                    <div class="plan-role-dose-table-wrap">
+                        <table class="ta-comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>Structure</th>
+                                    <th>Role</th>
+                                    <th>Mean (Gy)</th>
+                                    <th>Min (Gy)</th>
+                                    <th>Max (Gy)</th>
+                                    <th>D2 (Gy)</th>
+                                    <th>D5 (Gy)</th>
+                                    <th>D95 (Gy)</th>
+                                    <th>D98 (Gy)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="taPlanRoleDoseMetricsBody">
+                                <tr><td colspan="9">Load dose results and assign Target/OAR roles to review these groups.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="plan-dose-note">
+                        These are descriptive values from the current exported dose-volume analysis. The application does not determine prescription adequacy, clinical constraints, or treatment acceptability.
+                    </p>
+                </section>
+            </section>
+
             <div class="ta-provenance">
                 <strong>Data provenance and interpretation</strong>
                 <p id="taProvenance">
@@ -1588,6 +1689,7 @@
     <script src="planning-objectives.js?v=1"></script>
     <script src="planning-constraints.js?v=1"></script>
     <script src="treatment-analysis.js?v=6"></script>
+    <script src="plan-dose-viewer.js?v=1"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>
 

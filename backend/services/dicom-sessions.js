@@ -394,7 +394,30 @@ async function saveStructureRoles(sessionId, submittedRoles) {
             throw error;
         }
 
-        submittedByName.set(name, role);
+        const alphaRaw = item.alphaX;
+        const betaRaw = item.betaX;
+        const alphaBlank = alphaRaw === undefined || alphaRaw === null || alphaRaw === "";
+        const betaBlank = betaRaw === undefined || betaRaw === null || betaRaw === "";
+        if (alphaBlank !== betaBlank) {
+            const error = new Error("Enter both AlphaX and BetaX for " + name + ", or leave both blank.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        let alphaX = null;
+        let betaX = null;
+        if (!alphaBlank) {
+            alphaX = Number(alphaRaw);
+            betaX = Number(betaRaw);
+            if (!Number.isFinite(alphaX) || alphaX < 0.000001 || alphaX > 100 ||
+                !Number.isFinite(betaX) || betaX < 0.000001 || betaX > 100) {
+                const error = new Error("AlphaX and BetaX for " + name + " must both be between 0.000001 and 100.");
+                error.statusCode = 400;
+                throw error;
+            }
+        }
+
+        submittedByName.set(name, { role, alphaX, betaX });
     }
 
     const roles = structures.map(structure => {
@@ -405,10 +428,13 @@ async function saveStructureRoles(sessionId, submittedRoles) {
             throw error;
         }
 
+        const submitted = submittedByName.get(name);
         return {
             name,
             inferredType: String(structure.type || "Unclassified"),
-            role: submittedByName.get(name)
+            role: submitted.role,
+            alphaX: submitted.alphaX,
+            betaX: submitted.betaX
         };
     });
 

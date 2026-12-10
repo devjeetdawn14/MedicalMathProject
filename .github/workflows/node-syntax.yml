@@ -35,6 +35,7 @@ jobs:
           node --check frontend/structure-role-review.js
           node --check frontend/treatment-analysis.js
           node --check frontend/plan-dose-viewer.js
+          node --check frontend/plan-dose-3d-viewer.js
           node --check frontend/volume3d-viewer.js
           node --check frontend/planning-objectives.js
           node --check frontend/planning-constraints.js

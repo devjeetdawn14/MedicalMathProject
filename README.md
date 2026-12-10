@@ -18,7 +18,9 @@ Medical Math is an educational and research-oriented prototype for exploring med
 - **Imported CT research planning (experimental):** A separate photon/Generic/IPOPT/physical-dose workflow uses imported CT + RTSTRUCT data, explicit TARGET/OAR/IGNORE review, named-target safeguards, structure-specific objectives, optional hard dose constraints, optional manual isocentre override, and an optional independent forward-dose verification pass. The source imported MAT file is not overwritten.
 - **Saved research cases:** De-identified local case labels, saved import sessions, reopening of imported cases and restoration of stored analysis results.
 - **Treatment analysis:** DVH display, dose statistics, quality indicators where exported, custom Dₓ/Vₓ evaluation, full cumulative DVH-curve CSV export, target/OAR dose summaries, interactive axial/coronal/sagittal and WebGL2 3D volume views of the calculated physical-dose grid, display-only Target D95 scaling, session history, saved presets, run logs and saved-plan comparison.
-- **Research workspace:** Local sessions, planning presets and calculation history stored by the backend.
+- **Research workspace:** Local sessions, planning presets and calculation history stored by the backend; captured Octave output can be copied or downloaded from the in-page execution panel.
+- **Research support tools:** Read-only inventory of installed matRad machine files, discoverable dose engines, steering generators and biological model compatibility. A restricted same-grid arithmetic dose-preview sum is available for separate additive, non-patient-specific research contributions only; it does not perform matRad's 4D deformation-vector-field accumulation or recalculate DVHs.
+- **Desktop packaging (experimental):** Windows Electron shell with local-only frontend/API servers, a writable matRad source copy and startup checks for a separately installed GNU Octave 8.4.x runtime.
 
 GNU Octave and matRad support two separate calculation paths: the TG-119 demonstration workflow and an experimental imported CT + RTSTRUCT research workflow. The imported-case path has not completed end-to-end validation on a target-containing dataset.
 
@@ -159,6 +161,8 @@ Open `http://localhost:8080` in your browser.
 
 Keep the backend terminal open while using the planning calculation.
 
+For the local one-click browser launcher, run `Start-MedicalMath.bat` from the project root. It starts the backend and a loopback-only static frontend server, performs health checks, and opens the browser. Use `scripts/Stop-MedicalMath.ps1` to stop only the processes it recorded.
+
 ## Tracked matRad workflow scripts
 
 matRad excludes its `userdata/` directory from version control. To keep the Medical Math-specific batch and exporter scripts reproducible, their source files are stored in:
@@ -181,6 +185,7 @@ The planning configuration is written to the same runtime scripts directory. Num
 | GET | `/api/matrad/progress` | Current execution stage and elapsed time |
 | POST | `/api/matrad/run` | Execute the configured TG-119 matRad workflow |
 | GET | `/api/matrad/results` | Read the latest exported results |
+| GET | `/api/matrad/resources` | Read-only inventory of matRad machine, dose-engine, steering-generator and biological-model availability |
 | GET / POST | `/api/matrad/workspace/sessions` | List or create research sessions |
 | GET / POST | `/api/matrad/workspace/presets` | List or save planning presets |
 | DELETE | `/api/matrad/workspace/presets/:id` | Delete a planning preset |
@@ -190,6 +195,29 @@ The planning configuration is written to the same runtime scripts directory. Num
 
 Workspace records are stored locally under `backend/data/workspace/` and are excluded from Git.
 
+
+## Experimental Windows desktop application
+
+The repository includes an Electron wrapper for the same local research workstation. It is an optional desktop shell; it does not replace GNU Octave or the matRad computation engine.
+
+Requirements: Windows x64, Node.js/npm for building, GNU Octave 8.4.x installed locally, and the matRad submodule. The installer bundles the application and matRad source but **does not bundle GNU Octave**. At launch, the app checks the Octave executable and copies matRad source into Electron's writable user-data folder, leaving matRad's generated `userdata/` results outside the packaged application.
+
+Development from the repository root:
+
+~~~powershell
+git submodule update --init --recursive
+npm install
+npm run desktop:dev
+~~~
+
+Build the Windows NSIS installer on a Windows x64 machine:
+
+~~~powershell
+npm run desktop:build:win
+~~~
+
+The installer is written to `release/`. See [desktop/README.md](desktop/README.md) for runtime, security and data-location details. The desktop build still requires local acceptance testing before distribution.
+
 ## Validation and limitations
 
 - The TG-119 demonstration calculation has been run in the configured local Octave/matRad environment.
@@ -197,6 +225,10 @@ Workspace records are stored locally under `backend/data/workspace/` and are exc
 - RTDOSE visualization has been tested with a synthetic aligned RTDOSE sample.
 - These separate tests do not establish an end-to-end patient-specific calculation workflow.
 - Optional custom optimization objective configurations should be independently tested for each enabled combination.
+- The read-only capability inventory reports which installed machine files, dose engines, steering generators and biological models are discoverable; discovery is not proof of successful full-plan execution.
+- Same-grid course-dose sum is a display-only arithmetic helper for separate additive research contributions. It is not a replacement for matRad's multi-phase CT and deformation-vector-field-based 4D dose accumulation pipeline.
+- Proton/carbon-ion planning and biological/RBE computation remain disabled in the Medical Math API until machine-specific end-to-end execution and validation are completed.
+- The Electron desktop wrapper and PowerShell launcher are experimental and require local Windows acceptance testing.
 - Functionality depends on the local Octave installation, matRad version, installed dependencies and supported input data.
 
 Medical Math is **not a certified or clinically validated medical device**. It must not be used for diagnosis, clinical treatment planning, treatment decisions or actual patient treatment. All outputs require independent scientific and dosimetric validation before any clinical interpretation.

@@ -1392,10 +1392,19 @@
                 <div class="ta-run-logs" id="taRunLogsPanel" hidden>
                     <div class="ta-history-heading">
                         <h4 id="taRunLogsTitle">Execution log</h4>
-                        <button type="button" class="ta-button-secondary"
-                            id="taCloseLogsButton">Close log</button>
+                        <div class="ta-workspace-actions">
+                            <button type="button" class="ta-button-secondary"
+                                id="taCopyLogsButton">Copy output</button>
+                            <button type="button" class="ta-button-secondary"
+                                id="taDownloadLogsButton">Download .txt</button>
+                            <button type="button" class="ta-button-secondary"
+                                id="taCloseLogsButton">Close log</button>
+                        </div>
                     </div>
-                    <pre id="taRunLogsOutput"></pre>
+                    <p class="ta-research-tool-note">
+                        Captured GNU Octave stdout/stderr from the selected calculation. Output is shown after the process completes; the panel does not provide a live terminal.
+                    </p>
+                    <pre id="taRunLogsOutput" tabindex="0" aria-label="Captured GNU Octave execution output"></pre>
                 </div>
             </section>
 

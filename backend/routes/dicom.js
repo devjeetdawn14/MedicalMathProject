@@ -28,6 +28,7 @@ const {
     storeDicomFile,
     importSession,
     getSessionSummary,
+    saveStructureRoles,
     deleteSession
 } = require("../services/dicom-sessions");
 
@@ -105,10 +106,31 @@ router.post("/sessions/:id/import", async (req, res) => {
 
 router.get("/sessions/:id", async (req, res) => {
     try {
-        const summary = await getSessionSummary(req.params.id);
+        const session = await getSessionSummary(req.params.id);
         res.json({
             status: "success",
-            summary
+            summary: session.summary,
+            roleReview: session.roleReview
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.put("/sessions/:id/roles", async (req, res) => {
+    try {
+        const session = await saveStructureRoles(
+            req.params.id,
+            req.body && req.body.roles
+        );
+
+        res.json({
+            status: "success",
+            message: session.roleReview.planningReady
+                ? "Structure roles saved. Target-directed planning prerequisites still require review."
+                : "Structure roles saved. A TARGET structure is still required before target-directed planning.",
+            summary: session.summary,
+            roleReview: session.roleReview
         });
     } catch (error) {
         sendError(res, error);

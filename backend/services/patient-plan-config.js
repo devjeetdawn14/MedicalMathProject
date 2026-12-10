@@ -139,22 +139,107 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         ? input
         : {};
 
-    if (body.radiationMode !== undefined && body.radiationMode !== "photons") {
-        throw new Error("The imported-dataset planning workflow currently supports photons only.");
+    const radiationMode = String(body.radiationMode || "photons").toLowerCase();
+    if (!["photons", "protons", "carbon"].includes(radiationMode)) {
+        throw new Error("Imported research planning supports photons, protons or carbon with Generic matRad base data only.");
     }
     if (body.machine !== undefined && body.machine !== "Generic") {
-        throw new Error("The imported-dataset planning workflow currently supports the Generic photon machine only.");
+        throw new Error("Imported research planning currently supports matRad Generic base data only.");
     }
     if (body.optimizer !== undefined && body.optimizer !== "IPOPT") {
         throw new Error("Only IPOPT is enabled in the current GNU Octave configuration.");
     }
-    if (body.quantityOpt !== undefined && body.quantityOpt !== "physicalDose") {
-        throw new Error("Only physical-dose optimization is currently enabled.");
+
+    const bioModel = String(body.bioModel || "none").trim();
+    const optimizationQuantity = String(
+        body.optimizationQuantity || body.quantityOpt || "physicalDose"
+    );
+    const supportedQuantities = new Set([
+        "physicalDose", "RBExDose", "effect", "BED"
+    ]);
+    if (!supportedQuantities.has(optimizationQuantity)) {
+        throw new Error("Optimization quantity must be physicalDose, RBExDose, effect or BED.");
+    }
+    if (radiationMode === "photons" && optimizationQuantity === "RBExDose") {
+        throw new Error("Photon plans use RBE=1.0; photon RBE-weighted optimization is not enabled.");
+    }
+
+    const supportedBiologicalModels = radiationMode === "photons"
+        ? new Set(["none"])
+        : radiationMode === "protons"
+            ? new Set(["none", "MCN", "WED", "CAR"])
+            : new Set(["none", "LEM", "MKM"]);
+
+    if (!supportedBiologicalModels.has(bioModel)) {
+        throw new Error(
+            "Selected biological model is not enabled for " + radiationMode +
+            " in this Generic-machine research workflow."
+        );
+    }
+
+    const usesBiologicalOptimization = optimizationQuantity !== "physicalDose";
+    if (usesBiologicalOptimization && radiationMode !== "photons" && bioModel === "none") {
+        throw new Error("Particle biological optimization requires a compatible biological model.");
     }
 
     if (body.runForwardDoseCheck !== undefined &&
         typeof body.runForwardDoseCheck !== "boolean") {
         throw new Error("runForwardDoseCheck must be true or false.");
+    }
+
+    const syntheticMotionInput = body.syntheticMotion === undefined
+        ? {}
+        : body.syntheticMotion;
+    if (!syntheticMotionInput || typeof syntheticMotionInput !== "object" ||
+        Array.isArray(syntheticMotionInput)) {
+        throw new Error("syntheticMotion must be an object.");
+    }
+    const syntheticMotionEnabled = syntheticMotionInput.enabled ?? false;
+    if (typeof syntheticMotionEnabled !== "boolean") {
+        throw new Error("Synthetic 4D motion enabled must be true or false.");
+    }
+    const syntheticMotion = {
+        enabled: syntheticMotionEnabled,
+        phaseCount: numberInRange(
+            syntheticMotionInput.phaseCount ?? 5,
+            "Synthetic 4D phase count",
+            2,
+            8,
+            true
+        ),
+        motionPeriodSeconds: numberInRange(
+            syntheticMotionInput.motionPeriodSeconds ?? 2.5,
+            "Synthetic respiratory motion period",
+            0.5,
+            10
+        ),
+        amplitudeMmXYZ: (() => {
+            const amplitude = syntheticMotionInput.amplitudeMmXYZ ?? [5, 0, 0];
+            if (!Array.isArray(amplitude) || amplitude.length !== 3) {
+                throw new Error("Synthetic 4D amplitude must contain X, Y and Z millimetres.");
+            }
+            return amplitude.map((value, index) =>
+                numberInRange(
+                    value,
+                    "Synthetic 4D amplitude " + ["X", "Y", "Z"][index],
+                    -20,
+                    20
+                )
+            );
+        })()
+    };
+    if (syntheticMotion.enabled &&
+        syntheticMotion.amplitudeMmXYZ.every(value => value === 0)) {
+        throw new Error("Synthetic 4D motion requires a non-zero displacement amplitude.");
+    }
+    if (syntheticMotion.enabled && radiationMode !== "photons") {
+        throw new Error("Synthetic 4D motion is currently limited to the photon research workflow.");
+    }
+    if (syntheticMotion.enabled &&
+        (body.bioModel && String(body.bioModel) !== "none" ||
+         (body.optimizationQuantity && String(body.optimizationQuantity) !== "physicalDose") ||
+         (body.quantityOpt && String(body.quantityOpt) !== "physicalDose"))) {
+        throw new Error("Synthetic 4D mode currently supports physical-dose optimization only; disable synthetic motion for biological calculations.");
     }
 
     if (!roleReview || !Array.isArray(roleReview.roles) || roleReview.roles.length !== structures.length) {
@@ -195,6 +280,24 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         throw new Error("Assign at least one imported structure as an OAR before planning.");
     }
 
+    const needsLqParameters = usesBiologicalOptimization || bioModel !== "none";
+    if (needsLqParameters) {
+        const missingParameters = roleReview.roles.filter(item => {
+            const role = String(item.role || "").toUpperCase();
+            if (!["TARGET", "OAR"].includes(role)) return false;
+            const alphaX = Number(item.alphaX);
+            const betaX = Number(item.betaX);
+            return !Number.isFinite(alphaX) || alphaX <= 0 ||
+                !Number.isFinite(betaX) || betaX <= 0;
+        });
+        if (missingParameters.length) {
+            throw new Error(
+                "Biological calculation requires positive AlphaX and BetaX values for every TARGET/OAR. Missing: " +
+                missingParameters.map(item => item.name).join(", ")
+            );
+        }
+    }
+
     const targetMaskMissing = targets.find(target => {
         const structure = structures.find(item => String(item.name || "").trim() === String(target.name || "").trim());
         return !structure || !(Number(structure.voxelCount) > 0);
@@ -203,11 +306,16 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         throw new Error("The selected TARGET structure has no imported voxels: " + targetMaskMissing.name + ".");
     }
 
-    const runSequencing = body.runSequencing ?? true;
-    const runDAO = body.runDAO ?? false;
-    if (typeof runSequencing !== "boolean" || typeof runDAO !== "boolean") {
+    const requestedSequencing = body.runSequencing ?? (radiationMode === "photons");
+    const requestedDAO = body.runDAO ?? false;
+    if (typeof requestedSequencing !== "boolean" || typeof requestedDAO !== "boolean") {
         throw new Error("runSequencing and runDAO must be true or false.");
     }
+    if (radiationMode !== "photons" && (requestedSequencing || requestedDAO)) {
+        throw new Error("Particle IMPT uses pencil-beam spots and does not support photon MLC sequencing or DAO.");
+    }
+    const runSequencing = radiationMode === "photons" && requestedSequencing;
+    const runDAO = radiationMode === "photons" && requestedDAO;
     if (runDAO && !runSequencing) {
         throw new Error("Direct Aperture Optimization requires MLC sequencing to be enabled.");
     }
@@ -274,7 +382,7 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     }
 
     return {
-        radiationMode: "photons",
+        radiationMode,
         machine: "Generic",
         numOfFractions: numberInRange(body.numOfFractions ?? 30, "Number of fractions", 1, 100, true),
         maxIterations: numberInRange(body.maxIterations ?? 500, "Maximum optimizer iterations", 1, 10000, true),
@@ -286,11 +394,19 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         ),
         gantryAngles,
         couchAngles,
-        beamletWidthMm: numberInRange(body.beamletWidthMm ?? 5, "Beamlet width", 1, 20),
+        beamletWidthMm: numberInRange(body.beamletWidthMm ?? 5, "Beamlet width / lateral spot spacing", 1, 20),
+        longitudinalSpotSpacingMm: numberInRange(
+            body.longitudinalSpotSpacingMm ?? 5,
+            "Longitudinal particle spot spacing",
+            1,
+            20
+        ),
         doseGridResolutionMm: numberInRange(body.doseGridResolutionMm ?? 5, "Dose-grid resolution", 1, 20),
         isocenterMm,
         optimizer: "IPOPT",
-        quantityOpt: "physicalDose",
+        bioModel,
+        optimizationQuantity,
+        quantityOpt: optimizationQuantity,
         runSequencing,
         sequencingLevel: numberInRange(
             body.sequencingLevel ?? 5,
@@ -301,6 +417,7 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         ),
         runDAO,
         runForwardDoseCheck: body.runForwardDoseCheck ?? false,
+        syntheticMotion,
         objectiveDefinitions,
         constraintDefinitions
     };

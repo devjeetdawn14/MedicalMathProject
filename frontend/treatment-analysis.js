@@ -28,6 +28,7 @@
         results: null,
         selectedNames: new Set(),
         doseMode: "total_course",
+        doseMetric: "physical",
 busy: false,
         hasRunThisPage: false, 
         activeSessionId: " ".trim()
@@ -49,6 +50,9 @@ busy: false,
         chartEmpty: $("taChartEmpty"),
         chartLegend: $("taChartLegend"),
         chartUnit: $("taChartUnit"),
+        biologicalDoseMode: $("taBiologicalDoseMode"),
+        biologicalDoseNote: $("taBiologicalDoseNote"),
+        doseAxisLabel: $("taDvhDoseAxisLabel"),
         metricsBody: $("taMetricsBody"),
         provenance: $("taProvenance"),
         runButton: $("taRunButton"),
@@ -158,37 +162,181 @@ busy: false,
         return palette[index % palette.length];
     }
 
+    function getBiologicalQuantityKey(metric) {
+        return metric === "bed" ? "BED" : metric;
+    }
+
     function getDoseGrid(structure) {
         if (!structure || !structure.dvh) return [];
+
+        const metric = state.doseMetric || "physical";
+        const fractionCount = Number(state.results?.plan?.numOfFractions || 1);
+
+        if (metric !== "physical" && metric !== "eqd2") {
+            const key = getBiologicalQuantityKey(metric);
+            const biological = structure.biologicalDvh?.[key];
+            if (biological && Array.isArray(biological.doseGrid)) {
+                const values = biological.doseGrid.map(Number);
+                if (state.doseMode === "total_course" && biological.isDoseQuantity === true) {
+                    return values.map(value => value * fractionCount);
+                }
+                return values;
+            }
+        }
+
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
+        const perFraction = structure.dvh.doseGridPerFractionGy ||
+            structure.dvh.doseGrid || [];
+
+        if (metric === "bed" || metric === "eqd2") {
+            if (!isPhotonPlan) return [];
+            const ratio = Number(structure.biologicalParameters?.alphaBetaRatioGy);
+            if (!structure.biologicalParameters?.available ||
+                !Number.isFinite(ratio) || ratio <= 0 ||
+                !window.medicalMathBiologicalDose) {
+                return [];
+            }
+            return window.medicalMathBiologicalDose.transformCurve(
+                perFraction,
+                fractionCount,
+                ratio,
+                metric
+            );
+        }
 
         if (state.doseMode === "total_course") {
             if (Array.isArray(structure.dvh.doseGridTotalCourseGy)) {
                 return structure.dvh.doseGridTotalCourseGy;
             }
-
-            const perFraction = structure.dvh.doseGridPerFractionGy ||
-                structure.dvh.doseGrid || [];
-
-            const count = Number(state.results?.plan?.numOfFractions || 1);
-            return perFraction.map(value => Number(value) * count);
+            return perFraction.map(value => Number(value) * fractionCount);
         }
-
-        return structure.dvh.doseGridPerFractionGy ||
-            structure.dvh.doseGrid || [];
+        return perFraction;
     }
 
     function getVolumeGrid(structure) {
+        const metric = state.doseMetric || "physical";
+        if (metric !== "physical" && metric !== "eqd2") {
+            const biological = structure?.biologicalDvh?.[getBiologicalQuantityKey(metric)];
+            if (Array.isArray(biological?.volumePoints)) return biological.volumePoints;
+        }
         return structure?.dvh?.volumePoints || [];
     }
 
     function getMetrics(structure) {
-        if (state.doseMode === "total_course") {
-            return structure.metricsTotalCourseGy ||
-                structure.metrics || {};
+        const metric = state.doseMetric || "physical";
+        const fractionCount = Number(state.results?.plan?.numOfFractions || 1);
+
+        if (metric !== "physical" && metric !== "eqd2") {
+            const key = getBiologicalQuantityKey(metric);
+            const biological = structure.biologicalMetrics?.[key];
+            if (biological) {
+                const display = { ...biological };
+                const isDoseQuantity = structure.biologicalDvh?.[key]?.isDoseQuantity === true;
+                if (state.doseMode === "total_course" && isDoseQuantity) {
+                    ["mean", "min", "max", "D_2", "D_5", "D_95", "D_98"].forEach(field => {
+                        if (Number.isFinite(Number(display[field]))) {
+                            display[field] = Number(display[field]) * fractionCount;
+                        }
+                    });
+                }
+                return display;
+            }
         }
 
-        return structure.metricsPerFractionGy ||
-            structure.metrics || {};
+        if (metric === "bed" || metric === "eqd2") {
+            const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
+            if (!isPhotonPlan) return {};
+            const source = structure.metricsPerFractionGy || {};
+            const ratio = Number(structure.biologicalParameters?.alphaBetaRatioGy);
+            if (!structure.biologicalParameters?.available ||
+                !Number.isFinite(ratio) || ratio <= 0 ||
+                !window.medicalMathBiologicalDose) {
+                return {};
+            }
+
+            const transformed = {};
+            ["mean", "min", "max", "D_2", "D_5", "D_95", "D_98"].forEach(field => {
+                if (field === "mean") {
+                    transformed[field] = window.medicalMathBiologicalDose.transformMeanDose(
+                        structure.dvh.doseGridPerFractionGy || structure.dvh.doseGrid || [],
+                        structure.dvh.volumePoints || [],
+                        fractionCount,
+                        ratio,
+                        metric
+                    );
+                } else if (Number.isFinite(Number(source[field]))) {
+                    transformed[field] = window.medicalMathBiologicalDose.transformDose(
+                        Number(source[field]), fractionCount, ratio, metric
+                    );
+                }
+            });
+            return transformed;
+        }
+
+        if (state.doseMode === "total_course") {
+            return structure.metricsTotalCourseGy || structure.metrics || {};
+        }
+        return structure.metricsPerFractionGy || structure.metrics || {};
+    }
+
+    function updateBiologicalDoseNote() {
+        const mode = state.doseMetric || "physical";
+        const isPhotonPlan = String(state.results?.plan?.radiationMode || "").toLowerCase() === "photons";
+        const model = String(state.results?.biologicalAnalysis?.model || "none");
+        const exported = new Set(state.results?.biologicalAnalysis?.quantities || []);
+        const photonLqAvailable = isPhotonPlan && structures().some(item =>
+            item.biologicalParameters?.available === true &&
+            Number(item.biologicalParameters.alphaBetaRatioGy) > 0
+        );
+
+        if (el.biologicalDoseMode) {
+            Array.from(el.biologicalDoseMode.options).forEach(option => {
+                if (option.value === "physical") option.disabled = false;
+                else if (option.value === "bed") option.disabled = !(exported.has("BED") || photonLqAvailable);
+                else if (option.value === "eqd2") option.disabled = !photonLqAvailable;
+                else option.disabled = !exported.has(option.value);
+            });
+            const selected = el.biologicalDoseMode.selectedOptions?.[0];
+            if (selected?.disabled) {
+                state.doseMetric = "physical";
+                el.biologicalDoseMode.value = "physical";
+            }
+        }
+
+        if (!el.biologicalDoseNote) return;
+        if (mode === "physical") {
+            const summary = state.results?.biologicalAnalysis?.available
+                ? " Native matRad biological outputs are available from model " + model + "."
+                : "";
+            el.biologicalDoseNote.textContent =
+                "Physical dose is the matRad calculation output. Other dose quantities are enabled only when they were generated by a compatible biological model." +
+                summary;
+            return;
+        }
+
+        if (mode === "bed" || mode === "eqd2") {
+            if (exported.has("BED") && mode === "bed") {
+                el.biologicalDoseNote.textContent =
+                    "BED is exported from the selected matRad biological model and is shown separately from physical dose. Values depend on the selected model and tissue parameters.";
+            } else {
+                el.biologicalDoseNote.textContent =
+                    "Photon LQ-derived " + (mode === "bed" ? "BED" : "EQD2") +
+                    " uses the reviewed per-structure AlphaX/BetaX values. Research post-processing only.";
+            }
+            return;
+        }
+
+        const units = {
+            effect: "LQ effect (model units)",
+            RBExDose: "Gy(RBE)",
+            RBE: "dimensionless",
+            alpha: "Gy^-1",
+            beta: "Gy^-2"
+        };
+        el.biologicalDoseNote.textContent =
+            "Showing native matRad " + mode + " output (" + (units[mode] || "model units") +
+            ") from biological model " + model +
+            ". Confirm the installed machine/model compatibility and parameter provenance; research use only.";
     }
 
     function formatNumber(value) {
@@ -205,6 +353,27 @@ busy: false,
         el.fractionCount.textContent = plan.numOfFractions ?? "â€”";
         el.radiationMode.textContent = plan.radiationMode || "â€”";
         el.optimizer.textContent = plan.optimizer || "â€”";
+
+        const machine = $("taMachine");
+        const doseEngine = $("taDoseEngine");
+        const spotSpacing = $("taSpotSpacing");
+        if (machine) machine.textContent = plan.machine || "—";
+        if (doseEngine) doseEngine.textContent = plan.doseEngine || "—";
+        if (spotSpacing) {
+            const lateralLabel = String(plan.radiationMode || "").toLowerCase() === "photons"
+                ? "Beamlet"
+                : "Lateral spot";
+            const lateral = Number(plan.lateralSpotOrBeamletSpacingMm);
+            const longitudinal = Number(plan.longitudinalSpotSpacingMm);
+            const spacingParts = [];
+            if (Number.isFinite(lateral) && lateral > 0) {
+                spacingParts.push(lateralLabel + " " + lateral.toFixed(1) + " mm");
+            }
+            if (Number.isFinite(longitudinal) && longitudinal > 0) {
+                spacingParts.push("Longitudinal " + longitudinal.toFixed(1) + " mm");
+            }
+            spotSpacing.textContent = spacingParts.join(" / ") || "—";
+        }
 
         if (provenance.patientSpecific === false) {
             el.provenance.textContent =
@@ -403,10 +572,15 @@ busy: false,
         context.fillStyle = "#66747e";
         context.font = "11px Segoe UI, Arial, sans-serif";
         context.textAlign = "center";
+        const doseAxisLabel = state.doseMetric === "bed"
+            ? "BED (Gy)"
+            : state.doseMetric === "eqd2"
+                ? "EQD2 (Gy)"
+                : state.doseMode === "total_course"
+                    ? "Total-course dose (Gy)"
+                    : "Per-fraction dose (Gy)";
         context.fillText(
-            state.doseMode === "total_course"
-                ? "Total-course dose (Gy)"
-                : "Per-fraction dose (Gy)",
+            doseAxisLabel,
             margin.left + plotWidth / 2,
             height - 8
         );
@@ -843,7 +1017,9 @@ busy: false,
             ["Dataset", currentResults.plan?.dataset || currentResults.provenance?.dataset || "Not specified"],
             ["Plan", currentResults.plan?.name || "Not specified"],
             ["Fractions", fractions],
-            ["Dose columns", "Both per-fraction and total-course dose are included"],
+            ["Dose columns", "Physical dose per fraction and total-course dose are included"],
+            ["Display metric", state.doseMetric === "bed" ? "BED selected; CSV retains physical dose" :
+                state.doseMetric === "eqd2" ? "EQD2 selected; CSV retains physical dose" : "Physical dose"],
             [],
             [
                 "Structure",
@@ -985,20 +1161,54 @@ busy: false,
         const label = $("taCustomDoseUnit");
         if (!label) return;
 
-        label.textContent = state.doseMode === "total_course"
-            ? "Dose threshold in Gy (total course)."
-            : "Dose threshold in Gy per fraction.";
+        if (state.doseMetric === "bed") {
+            label.textContent = "Dose threshold in Gy BED (total course).";
+        } else if (state.doseMetric === "eqd2") {
+            label.textContent = "Dose threshold in Gy EQD2 (total course).";
+        } else {
+            label.textContent = state.doseMode === "total_course"
+                ? "Dose threshold in Gy (total course)."
+                : "Dose threshold in Gy per fraction.";
+        }
     }
     function renderAnalysis() {
-        el.chartUnit.textContent = state.doseMode === "total_course"
-            ? `Total course Â· ${state.results?.dose?.unit || "Gy"}`
-            : `Per fraction Â· ${state.results?.dose?.unit || "Gy"}`;
+        if (el.biologicalDoseMode && el.biologicalDoseMode.value !== state.doseMetric) {
+            el.biologicalDoseMode.value = state.doseMetric;
+        }
+        updateBiologicalDoseNote();
+
+        const metricLabels = {
+            physical: { label: "Physical dose", unit: "Gy" },
+            bed: { label: "BED", unit: "Gy BED" },
+            eqd2: { label: "EQD2", unit: "Gy EQD2" },
+            effect: { label: "Biological effect", unit: "LQ model units" },
+            RBExDose: { label: "RBE-weighted dose", unit: "Gy(RBE)" },
+            RBE: { label: "RBE", unit: "dimensionless" },
+            alpha: { label: "Alpha", unit: "Gy^-1" },
+            beta: { label: "Beta", unit: "Gy^-2" }
+        };
+        const info = metricLabels[state.doseMetric] || metricLabels.physical;
+        const isDoseQuantity = ["physical", "bed", "eqd2", "RBExDose"].includes(state.doseMetric);
+        if (state.doseMetric === "physical" || state.doseMetric === "eqd2") {
+            el.chartUnit.textContent = state.doseMode === "total_course"
+                ? "Total course · " + info.unit
+                : "Per fraction · " + info.unit;
+        } else if (isDoseQuantity && state.doseMode === "total_course") {
+            el.chartUnit.textContent = "Total course · " + info.unit;
+        } else {
+            el.chartUnit.textContent = info.unit;
+        }
+        if (el.doseAxisLabel) {
+            el.doseAxisLabel.textContent = info.label + " (" + info.unit + ")";
+        }
 
         document.querySelectorAll("[data-dose-mode]").forEach(button => {
             const active = button.dataset.doseMode === state.doseMode;
+            button.disabled = !isDoseQuantity || state.doseMetric !== "physical";
             button.classList.toggle("is-active", active);
             button.setAttribute("aria-pressed", String(active));
         });
+        updateCustomDoseUnit();
 
         renderStructureList();
         renderChart();
@@ -1031,6 +1241,7 @@ busy: false,
 
         // Reset the analysis view to its default state on every reload.
         state.doseMode = "total_course";
+        state.doseMetric = "physical";
 
         // Select every available structure.
         state.selectedNames = new Set(
@@ -1446,18 +1657,24 @@ busy: false,
                 results = refreshed.results;
             }
 
+            showExecutionLog(
+                "Latest calculation output",
+                payload.logs || payload.message || "matRad completed without captured console output."
+            );
             useResults(results);
             state.hasRunThisPage = true;
             setStatus(
                 `Calculation completed. ${structures().length} structures are now available for analysis.`,
                 "success"
-            );            try {
+            );
+            try {
                 await refreshWorkspaceHistory();
             } catch (_) {
                 // Calculation succeeded; history refresh can be retried separately.
             }
         } catch (error) {
             setStatus(`Calculation failed: ${error.message}`, "error");
+            showExecutionLog("Failed calculation output", error.message);
 
             $("taExecutionStage").textContent = "Calculation failed.";
             $("taExecutionDiagnostics").hidden = false;
@@ -2394,20 +2611,53 @@ busy: false,
         }
     }
 
-    async function showRunLogs(id) {
+    function showExecutionLog(title, content) {
         const panel = $("taRunLogsPanel");
         const output = $("taRunLogsOutput");
-        const title = $("taRunLogsTitle");
+        if (!panel || !output) return;
 
+        $("taRunLogsTitle").textContent = title || "Execution output";
+        output.textContent = String(content || "No execution output was recorded.");
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    async function copyExecutionLog() {
+        const content = $("taRunLogsOutput").textContent || "";
+        try {
+            if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+                throw new Error("Clipboard access is unavailable in this browser context.");
+            }
+            await navigator.clipboard.writeText(content);
+            setStatus("Execution output copied to the clipboard.", "success");
+        } catch (error) {
+            setStatus("Could not copy execution output: " + error.message, "error");
+        }
+    }
+
+    function downloadExecutionLog() {
+        const content = $("taRunLogsOutput").textContent || "";
+        const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        link.href = url;
+        link.download = "medical-math-execution-" + stamp + ".txt";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function showRunLogs(id) {
         try {
             const payload = await workspaceRequest(
                 `/history/${encodeURIComponent(id)}/logs`
             );
-
-            title.textContent = "Execution log";
-            output.textContent = payload.logs || "No execution output was recorded.";
-            panel.hidden = false;
-            panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            showExecutionLog(
+                "Archived calculation output",
+                payload.logs || "No execution output was recorded."
+            );
         } catch (error) {
             setStatus(`Could not load execution log: ${error.message}`, "error");
         }
@@ -2428,6 +2678,11 @@ busy: false,
 
         el.clearAll.addEventListener("click", () => {
             state.selectedNames.clear();
+            renderAnalysis();
+        });
+
+        el.biologicalDoseMode?.addEventListener("change", () => {
+            state.doseMetric = el.biologicalDoseMode.value || "physical";
             renderAnalysis();
         });
 
@@ -2464,6 +2719,8 @@ busy: false,
         $("taCloseLogsButton").addEventListener("click", () => {
             $("taRunLogsPanel").hidden = true;
         });
+        $("taCopyLogsButton").addEventListener("click", copyExecutionLog);
+        $("taDownloadLogsButton").addEventListener("click", downloadExecutionLog);
         $("taCompareButton").addEventListener("click", compareSavedPlans);
         $("taCompareStructure").addEventListener("change", drawComparisonDVH);
         $("taCompareDoseScale").addEventListener("change", () => {
@@ -2512,6 +2769,8 @@ busy: false,
         state.results = null;
         state.selectedNames.clear();
         state.doseMode = "total_course";
+        state.doseMetric = "physical";
+        if (el.biologicalDoseMode) el.biologicalDoseMode.value = "physical";
         state.hasRunThisPage = false;
 
         setChartLoading(false);

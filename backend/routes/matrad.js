@@ -11,8 +11,10 @@
 const express = require("express");
 const router = express.Router();
 
-const { runMatRad, getMatRadResults, getExecutionStatus } = require("../services/octave");
+const { runMatRad, getMatRadResults, getExecutionStatus, inspectEngineResources } = require("../services/octave");
 const workspaceStore = require("../services/workspace-store");
+const { createBaseDataManager } = require("../services/base-data-manager");
+const baseDataManager = createBaseDataManager();
 
 const DEFAULT_PLAN = {
     dataset: "TG119",
@@ -385,6 +387,99 @@ router.get("/status", (req, res) => {
             dataset: "TG-119"
         }
     });
+});
+
+router.get("/resources", async (req, res) => {
+    try {
+        const inventory = await inspectEngineResources();
+        res.json({
+            status: "success",
+            message: "Read-only matRad resource inventory completed.",
+            resources: inventory.resources,
+            logs: inventory.logs
+        });
+    } catch (error) {
+        res.status(500).json({
+            status: "error",
+            message: "Could not inspect installed matRad resources.",
+            error: error.message
+        });
+    }
+});
+
+router.get("/base-data/managed", async (req, res) => {
+    try {
+        const items = await baseDataManager.listManagedMachineFiles();
+        res.json({
+            status: "success",
+            items,
+            sourceDirectory: "matRad/matRad/basedata",
+            stagedDirectory: "backend/data/base-data-management/staged-machine-files",
+            warning: "Staged copies only. The original matRad machine files are not modified or commissioned."
+        });
+    } catch (error) {
+        res.status(500).json({ status: "error", message: "Could not list staged machine files.", error: error.message });
+    }
+});
+
+router.post("/base-data/managed", async (req, res) => {
+    try {
+        const item = await baseDataManager.stageMachineFile(req.body || {});
+        res.status(201).json({
+            status: "success",
+            message: "Machine base-data file staged as an immutable review copy.",
+            item
+        });
+    } catch (error) {
+        res.status(error.statusCode || 400).json({
+            status: "error",
+            message: error.message
+        });
+    }
+});
+
+router.delete("/base-data/managed/:id", async (req, res) => {
+    try {
+        const result = await baseDataManager.deleteManagedMachineFile(req.params.id);
+        res.json({ status: "success", message: "Staged copy deleted; original matRad source preserved.", result });
+    } catch (error) {
+        res.status(error.code === "ENOENT" ? 404 : 400).json({ status: "error", message: error.message });
+    }
+});
+
+router.get("/base-data/biological-profiles", async (req, res) => {
+    try {
+        const profiles = await baseDataManager.listBiologicalProfiles();
+        res.json({
+            status: "success",
+            profiles,
+            warning: "Profiles are research drafts. They do not edit machine kernel/base data and are not validated for clinical use."
+        });
+    } catch (error) {
+        res.status(500).json({ status: "error", message: "Could not list biological parameter profiles.", error: error.message });
+    }
+});
+
+router.post("/base-data/biological-profiles", async (req, res) => {
+    try {
+        const profile = await baseDataManager.saveBiologicalProfile(req.body || {});
+        res.status(201).json({
+            status: "success",
+            message: "Biological tissue-parameter profile saved as a draft.",
+            profile
+        });
+    } catch (error) {
+        res.status(400).json({ status: "error", message: error.message });
+    }
+});
+
+router.delete("/base-data/biological-profiles/:id", async (req, res) => {
+    try {
+        const result = await baseDataManager.deleteBiologicalProfile(req.params.id);
+        res.json({ status: "success", message: "Biological profile deleted.", result });
+    } catch (error) {
+        res.status(error.code === "ENOENT" ? 404 : 400).json({ status: "error", message: error.message });
+    }
 });
 
 router.get("/results", async (req, res) => {

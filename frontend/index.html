@@ -19,15 +19,16 @@
 
     <title>Medical Math | Research Workstation</title>
     <link rel="stylesheet" href="style.css?v=2">
-    <link rel="stylesheet" href="app-shell.css?v=2">
-    <link rel="stylesheet" href="treatment-analysis.css?v=3">
+    <link rel="stylesheet" href="app-shell.css?v=3">
+    <link rel="stylesheet" href="treatment-analysis.css?v=4">
+    <link rel="stylesheet" href="research-tools.css?v=3">
     <link rel="stylesheet" href="plan-dose-viewer.css?v=1">
     <link rel="stylesheet" href="plan-dose-3d-viewer.css?v=1">
     <link rel="stylesheet" href="volume3d-viewer.css?v=1">
     <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=2">
-    <link rel="stylesheet" href="structure-role-review.css?v=2">
+    <link rel="stylesheet" href="structure-role-review.css?v=3">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
 
@@ -43,10 +44,7 @@
                 </span>
             </a>
 
-            <div class="app-nav-label">WORKSPACE</div>
-
             <nav class="app-nav" aria-label="Primary navigation">
-    <div class="app-nav-label">NAVIGATION</div>
 
     <a class="app-nav-link" href="#dashboard">
         <span class="app-nav-number">01</span>
@@ -61,6 +59,10 @@
             <a class="app-nav-link" href="#taWorkspacePanel">
                 <span class="app-nav-number">02</span>
                 <span>Research Sessions & History</span>
+            </a>
+            <a class="app-nav-link" href="#taResearchTools">
+                <span class="app-nav-number">03</span>
+                <span>Research Support Tools</span>
             </a>
         </div>
     </details>
@@ -122,18 +124,6 @@
     </details>
 </nav>
 
-            <div class="app-sidebar-bottom">
-                <div class="app-environment">
-                    <span class="app-environment-indicator"></span>
-                    <span>
-                        <strong>Research environment</strong>
-                        <small>GNU Octave + matRad</small>
-                    </span>
-                </div>
-                <div class="app-sidebar-caption">
-                    Educational and research prototype
-                </div>
-            </div>
         </aside>
 
         <div class="app-main">
@@ -546,12 +536,86 @@
                         <span id="matRadRoleReviewMessage" role="status" aria-live="polite"></span>
                     </div>
                     <p class="matrad-role-review-note">
-                        The initial role is inferred by matRad from the ROI name. Confirm every role manually. Optional AlphaX/BetaX tissue parameters are saved as research metadata on the working structure copy; the current planning workflow remains physical-dose only and does not calculate biological effect. The source DICOM and imported MAT file are never modified.
+                        The initial role is inferred by matRad from the ROI name. Confirm every role manually. Optional AlphaX/BetaX values enable LQ-derived BED/EQD2 research analysis after a calculation; they are not a variable-RBE model. The source DICOM and imported MAT file are never modified.
                     </p>
+                    <div class="matrad-synthetic-4d-controls">
+                        <label class="matrad-role-review-toggle" for="taSyntheticFourDEnabled">
+                            <input type="checkbox" id="taSyntheticFourDEnabled">
+                            <span>Run synthetic 4D respiratory-motion dose accumulation</span>
+                        </label>
+                        <div class="matrad-synthetic-4d-grid">
+                            <label>
+                                <span>Motion phases (2–8)</span>
+                                <input id="taSyntheticFourDPhases" type="number" min="2" max="8" step="1" value="5">
+                            </label>
+                            <label>
+                                <span>Breathing period (seconds)</span>
+                                <input id="taSyntheticFourDPeriod" type="number" min="0.5" max="10" step="0.1" value="2.5">
+                            </label>
+                            <label>
+                                <span>Amplitude X (mm)</span>
+                                <input id="taSyntheticFourDAmplitudeX" type="number" min="-20" max="20" step="0.5" value="5">
+                            </label>
+                            <label>
+                                <span>Amplitude Y (mm)</span>
+                                <input id="taSyntheticFourDAmplitudeY" type="number" min="-20" max="20" step="0.5" value="0">
+                            </label>
+                            <label>
+                                <span>Amplitude Z (mm)</span>
+                                <input id="taSyntheticFourDAmplitudeZ" type="number" min="-20" max="20" step="0.5" value="0">
+                            </label>
+                        </div>
+                        <p class="matrad-role-review-note">
+                            Optional research mode. matRad generates synthetic sinusoidal pull deformation fields and calculates accumulated dose with DDM. The nominal photon plan is not motion-robust optimized; the motion is not measured patient 4D CT, and accumulation covers only reviewed TARGET/OAR mask voxels. Not for clinical use.
+                        </p>
+                    </div>
+                    <div class="matrad-particle-controls">
+                        <div class="matrad-particle-grid">
+                            <label>
+                                <span>Imported-case radiation mode</span>
+                                <select id="taPatientRadiationMode">
+                                    <option value="photons">Photons (IMRT)</option>
+                                    <option value="protons">Protons (IMPT)</option>
+                                    <option value="carbon">Carbon ions (IMPT)</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Longitudinal spot spacing (mm)</span>
+                                <input id="taPatientLongitudinalSpotSpacing" type="number"
+                                    min="1" max="20" step="0.5" value="5" disabled>
+                            </label>
+                            <label>
+                                <span>Biological model</span>
+                                <select id="taPatientBioModel">
+                                    <option value="none">None (physical dose only)</option>
+                                    <option value="MCN" hidden disabled>MCN — McNamara (protons)</option>
+                                    <option value="WED" hidden disabled>WED — Wedenberg (protons)</option>
+                                    <option value="CAR" hidden disabled>CAR — Carabe (protons)</option>
+                                    <option value="LEM" hidden disabled>LEM — Local Effect Model (carbon)</option>
+                                    <option value="MKM" hidden disabled>MKM — Microdosimetric Kinetic Model</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Optimization quantity</span>
+                                <select id="taPatientOptimizationQuantity">
+                                    <option value="physicalDose">Physical dose</option>
+                                    <option value="RBExDose">RBE-weighted dose</option>
+                                    <option value="effect">Biological effect</option>
+                                    <option value="BED">Biologically effective dose (BED)</option>
+                                </select>
+                            </label>
+                        </div>
+                        <p id="taPatientBioModelStatus" class="matrad-role-review-note" role="status" aria-live="polite">
+                            The Research Support inventory determines which biological models are compatible with the installed Generic machine data. For photons, LQ calculations use the reviewed AlphaX/BetaX tissue values.
+                        </p>
+                        <p class="matrad-role-review-note">
+                            Proton/carbon modes use matRad's HongPB analytical particle pencil-beam engine. Variable RBE and effect calculations use the selected matRad biological model only when its machine quantities are available. Generic research base data are not commissioned machine data. Results are educational/research only.
+                        </p>
+                    </div>
                     <div class="matrad-patient-plan-actions">
                         <div>
                             <h4>Imported CT research calculation</h4>
-                            <p>Uses the photon planning parameters and advanced structure objectives in the Treatment Analysis section below. Every TARGET must have at least one target-directed objective.</p>
+                            <p>Uses the selected imported-case radiation mode, shared beam/dose-grid parameters and advanced structure objectives in Treatment Analysis below. Every TARGET needs a target-directed objective.</p>
                         </div>
                         <button id="runImportedCtPlan" type="button" disabled>
                             Run imported CT research calculation
@@ -977,7 +1041,7 @@
 
             <div class="ta-plan-summary">
                 <div class="ta-plan-main">
-                    <span class="ta-summary-label">CURRENT DEMONSTRATION PLAN</span>
+                    <span class="ta-summary-label">CURRENT PLAN</span>
                     <strong id="taPlanName">No results loaded</strong>
                     <span id="taPlanDataset">Dataset information unavailable</span>
                 </div>
@@ -992,6 +1056,18 @@
                 <div class="ta-plan-fact">
                     <span>Optimizer</span>
                     <strong id="taOptimizer">--</strong>
+                </div>
+                <div class="ta-plan-fact">
+                    <span>Machine</span>
+                    <strong id="taMachine">--</strong>
+                </div>
+                <div class="ta-plan-fact">
+                    <span>Dose engine</span>
+                    <strong id="taDoseEngine">--</strong>
+                </div>
+                <div class="ta-plan-fact ta-plan-fact-wide">
+                    <span>Spot / beamlet spacing</span>
+                    <strong id="taSpotSpacing">--</strong>
                 </div>
             </div>
 
@@ -1387,12 +1463,186 @@
                 <div class="ta-run-logs" id="taRunLogsPanel" hidden>
                     <div class="ta-history-heading">
                         <h4 id="taRunLogsTitle">Execution log</h4>
-                        <button type="button" class="ta-button-secondary"
-                            id="taCloseLogsButton">Close log</button>
+                        <div class="ta-workspace-actions">
+                            <button type="button" class="ta-button-secondary"
+                                id="taCopyLogsButton">Copy output</button>
+                            <button type="button" class="ta-button-secondary"
+                                id="taDownloadLogsButton">Download .txt</button>
+                            <button type="button" class="ta-button-secondary"
+                                id="taCloseLogsButton">Close log</button>
+                        </div>
                     </div>
-                    <pre id="taRunLogsOutput"></pre>
+                    <p class="ta-research-tool-note">
+                        Captured GNU Octave stdout/stderr from the selected calculation. Output is shown after the process completes; the panel does not provide a live terminal.
+                    </p>
+                    <pre id="taRunLogsOutput" tabindex="0" aria-label="Captured GNU Octave execution output"></pre>
                 </div>
             </section>
+
+            <section class="ta-workspace-panel ta-research-tools" id="taResearchTools">
+                <div class="ta-workspace-heading">
+                    <div>
+                        <span class="ta-summary-label">RESEARCH SUPPORT</span>
+                        <h3>Resource inventory & dose research tools</h3>
+                        <p>Inspect installed matRad resources and perform a guarded same-grid arithmetic sum of saved research dose previews.</p>
+                    </div>
+                    <span class="ta-workspace-local">Local · read-only inventory</span>
+                </div>
+
+                <div class="ta-research-tool-grid">
+                    <section class="ta-research-tool-card" aria-labelledby="taResourceTitle">
+                        <div class="ta-research-tool-heading">
+                            <div>
+                                <h4 id="taResourceTitle">Installed engine resources</h4>
+                                <p>Read-only inventory of physical machine files and registered biological models.</p>
+                            </div>
+                            <button type="button" class="ta-button-secondary" id="taInspectResourcesButton">
+                                Inspect resources
+                            </button>
+                        </div>
+                        <p class="ta-research-tool-status" id="taResourceStatus" role="status" aria-live="polite">
+                            Resource inventory has not been loaded.
+                        </p>
+                        <div class="ta-resource-output" id="taResourceOutput" hidden></div>
+                    </section>
+
+                    <section class="ta-research-tool-card" aria-labelledby="taAccumulationTitle">
+                        <div class="ta-research-tool-heading">
+                            <div>
+                                <h4 id="taAccumulationTitle">Same-grid course-dose sum</h4>
+                                <p>Select saved runs from this research session. The operation adds complete-course voxel values and only supports identical CT grids.</p>
+                            </div>
+                            <button type="button" class="ta-button-secondary" id="taAccumulationRefreshButton">
+                                Refresh runs
+                            </button>
+                        </div>
+                        <p class="ta-research-tool-note">
+                            Research arithmetic only. No image registration, deformable mapping, motion modelling, 4D phase accumulation, or DVH recalculation is performed. Only the summed 2D/3D dose volume is displayed.
+                        </p>
+                        <div class="ta-accumulation-run-list" id="taAccumulationRuns" aria-live="polite">
+                            <p class="ta-history-empty">Loading saved calculations...</p>
+                        </div>
+                        <label class="ta-research-acknowledgement">
+                            <input type="checkbox" id="taAccumulationAck">
+                            <span>I confirm these selected calculations represent separate additive dose contributions, not alternative plans being compared.</span>
+                        </label>
+                        <div class="ta-research-tool-actions">
+                            <button type="button" class="ta-button-primary" id="taAccumulateButton" disabled>
+                                Sum and display selected dose volumes
+                            </button>
+                            <button type="button" class="ta-button-secondary" id="taRestoreDoseVolumeButton">
+                                Restore latest calculation
+                            </button>
+                        </div>
+                        <p class="ta-research-tool-status" id="taAccumulationStatus" role="status" aria-live="polite">
+                            Select 2–4 compatible completed calculations to begin.
+                        </p>
+                        <div class="ta-accumulation-summary" id="taAccumulationSummary" hidden></div>
+                    </section>
+                </div>
+
+                <section class="ta-research-tool-card ta-base-data-manager" aria-labelledby="taBaseDataManagerTitle">
+                    <div class="ta-research-tool-heading">
+                        <div>
+                            <h4 id="taBaseDataManagerTitle">Base-data and biological profile manager</h4>
+                            <p>Stage immutable copies of installed matRad machine files and save named AlphaX/BetaX tissue profiles for research review.</p>
+                        </div>
+                        <button type="button" class="ta-button-secondary" id="taBaseDataRefreshButton">Refresh manager</button>
+                    </div>
+
+                    <div class="ta-base-data-manager-grid">
+                        <label>
+                            <span>Machine modality</span>
+                            <select id="taBaseDataModality">
+                                <option value="photons">Photons</option>
+                                <option value="protons">Protons</option>
+                                <option value="carbon">Carbon</option>
+                                <option value="helium">Helium</option>
+                                <option value="oxygen">Oxygen</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span>Machine name</span>
+                            <input id="taBaseDataMachine" type="text" value="Generic" maxlength="64">
+                        </label>
+                        <button type="button" class="ta-button-primary" id="taStageMachineButton">Stage machine file</button>
+                    </div>
+                    <p class="ta-research-tool-status" id="taBaseDataStatus" role="status" aria-live="polite">
+                        No machine files or biological profiles have been staged in this workspace.
+                    </p>
+                    <div class="ta-base-data-lists">
+                        <div>
+                            <h5>Staged machine-file copies</h5>
+                            <div id="taManagedMachineFiles" class="ta-base-data-list" aria-live="polite">
+                                <p class="ta-history-empty">No staged machine files.</p>
+                            </div>
+                        </div>
+                        <div>
+                            <h5>Saved biological tissue profiles</h5>
+                            <div id="taManagedBiologicalProfiles" class="ta-base-data-list" aria-live="polite">
+                                <p class="ta-history-empty">No biological profiles saved.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ta-biological-profile-editor">
+                        <h5>Save a biological tissue-parameter profile</h5>
+                        <div class="ta-base-data-manager-grid">
+                            <label>
+                                <span>Profile name</span>
+                                <input id="taBioProfileName" type="text" maxlength="80" placeholder="e.g. Thorax research LQ profile">
+                            </label>
+                            <label>
+                                <span>Radiation mode</span>
+                                <select id="taBioProfileMode">
+                                    <option value="photons">Photons</option>
+                                    <option value="protons">Protons</option>
+                                    <option value="carbon">Carbon</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>matRad biological model</span>
+                                <select id="taBioProfileModel">
+                                    <option value="none">None / photon LQ reference</option>
+                                    <option value="MCN">MCN — protons</option>
+                                    <option value="WED">WED — protons</option>
+                                    <option value="CAR">CAR — protons</option>
+                                    <option value="LEM">LEM — carbon</option>
+                                    <option value="MKM">MKM — carbon</option>
+                                </select>
+                            </label>
+                        </div>
+                        <label class="ta-base-data-json-label">
+                            <span>Structure / tissue parameters (JSON array)</span>
+                            <textarea id="taBioProfileParameters" rows="4" spellcheck="false">[
+  {"structureName":"PTV_70","alphaX":0.15,"betaX":0.03},
+  {"structureName":"Lung_L","alphaX":0.08,"betaX":0.02}
+]</textarea>
+                        </label>
+                        <label class="ta-base-data-profile-select" for="taBioProfileSelect">
+                            <span>Saved profile to apply</span>
+                            <select id="taBioProfileSelect">
+                                <option value="">Select a saved profile</option>
+                            </select>
+                        </label>
+                        <div class="ta-research-tool-actions">
+                            <button type="button" class="ta-button-primary" id="taSaveBioProfileButton">Save profile draft</button>
+                            <button type="button" class="ta-button-secondary" id="taApplyBioProfileButton" disabled>Apply to matching imported structures</button>
+                        </div>
+                        <p class="ta-research-tool-note">
+                            Applying a profile fills AlphaX/BetaX fields for exact matching structure names in the imported-structure review. You must review and save those roles separately. A profile is not a commissioned tissue library or a biological-base-data calibration.
+                        </p>
+                    </div>
+                    <p class="ta-research-use-warning">
+                        <strong>Non-destructive boundary:</strong> staging never overwrites bundled matRad files and does not make a machine commissioned. Profile files are drafts; their model compatibility and biological coefficients must be checked against the selected machine data. No machine or biological kernel editor is enabled.
+                    </p>
+                </section>
+
+                <p class="ta-research-use-warning">
+                    <strong>Important:</strong> The dose-sum tool is arithmetic only. It is not clinical dose accumulation. Never sum alternative plans or use the result for diagnosis, prescribing, treatment decisions, or dose delivery.
+                </p>
+            </section>
+
             <div class="ta-toolbar">
                 <div class="ta-dose-switch" role="group" aria-label="Dose display scale">
                     <span class="ta-toolbar-label">DOSE SCALE</span>
@@ -1455,9 +1705,25 @@
                                     id="taExportDvhCSVButton" disabled>
                                     Export DVH CSV
                                 </button>
+                                <label class="ta-dose-metric-control" for="taBiologicalDoseMode">
+                                    Dose metric
+                                    <select id="taBiologicalDoseMode">
+                                        <option value="physical">Physical dose (Gy)</option>
+                                        <option value="bed" disabled>BED</option>
+                                        <option value="eqd2" disabled>EQD2 (photon LQ)</option>
+                                        <option value="effect" disabled>Biological effect</option>
+                                        <option value="RBExDose" disabled>RBE-weighted dose</option>
+                                        <option value="RBE" disabled>RBE distribution</option>
+                                        <option value="alpha" disabled>Alpha distribution</option>
+                                        <option value="beta" disabled>Beta distribution</option>
+                                    </select>
+                                </label>
                                 <span class="ta-unit-label" id="taChartUnit">Total course Â· Gy</span>
                             </div>
                         </div>
+                        <p id="taBiologicalDoseNote" class="ta-panel-note">
+                            Physical dose is the matRad calculation output. BED/EQD2 require reviewed AlphaX and BetaX values for each structure.
+                        </p>
 
                         <div class="ta-chart-container">
                 <div class="ta-chart-loading" id="taChartLoading"
@@ -1495,7 +1761,7 @@
 
                         <div class="ta-chart-legend" id="taChartLegend"></div>
                         <div class="ta-axis-caption">
-                            <span>Dose (Gy)</span>
+                            <span id="taDvhDoseAxisLabel">Dose (Gy, total course)</span>
                             <span>Volume (%)</span>
                         </div>
                     </section>
@@ -1618,6 +1884,19 @@
                             <option value="per_fraction">Per fraction (Gy)</option>
                         </select>
                     </label>
+                    <label class="plan-dose-scale-control" for="planDosePreviewSource">
+                        Dose source
+                        <select id="planDosePreviewSource">
+                            <option value="physical">Optimized static physical dose</option>
+                            <option value="four_d" disabled>4D accumulated physical dose</option>
+                            <option value="biological:effect" hidden disabled>Biological effect</option>
+                            <option value="biological:RBExDose" hidden disabled>RBE-weighted dose</option>
+                            <option value="biological:RBE" hidden disabled>RBE distribution</option>
+                            <option value="biological:alpha" hidden disabled>Alpha distribution</option>
+                            <option value="biological:beta" hidden disabled>Beta distribution</option>
+                            <option value="biological:BED" hidden disabled>BED distribution</option>
+                        </select>
+                    </label>
                 </div>
 
                 <div class="plan-dose-normalization" id="planDoseNormalization">
@@ -1648,6 +1927,9 @@
                 <p class="plan-dose-provenance">
                     This view uses the calculated matRad dose grid. It is distinct from the separately imported DICOM RTDOSE viewer.
                     The browser preview is downsampled for responsive display; full numerical results remain in the MAT export.
+                </p>
+                <p class="plan-dose-research-info" id="planDoseFourDInfo" role="status" aria-live="polite">
+                    Synthetic 4D accumulation metadata will appear here when a completed imported-CT 4D result is loaded.
                 </p>
 
                 <div class="plan-dose-empty" id="planDoseEmpty" role="status">
@@ -1696,7 +1978,7 @@
                     <div class="plan-dose-3d-heading">
                         <div>
                             <h4 id="planDose3DTitle">3D Calculated Dose Volume</h4>
-                            <p>Explore the downsampled matRad physical-dose grid. Drag to rotate, use the mouse wheel to zoom, and adjust the displayed dose threshold and opacity.</p>
+                            <p>Explore the downsampled matRad physical-dose grid. Drag to rotate, use the mouse wheel or zoom slider to zoom, and adjust the displayed dose threshold and opacity.</p>
                         </div>
                     </div>
                     <div class="plan-dose-3d-stage">
@@ -1716,6 +1998,11 @@
                             Opacity
                             <input id="planDose3DOpacity" type="range" min="5" max="100" step="1" value="75" disabled>
                             <output id="planDose3DOpacityValue">75%</output>
+                        </label>
+                        <label class="plan-dose-3d-control" for="planDose3DZoom">
+                            Zoom
+                            <input id="planDose3DZoom" type="range" min="50" max="350" step="5" value="100" disabled>
+                            <output id="planDose3DZoomValue">100%</output>
                         </label>
                         <button type="button" id="planDose3DReset" disabled>Reset 3D view</button>
                     </div>
@@ -1825,17 +2112,20 @@
         </div>
     </div>
 
-    <script src="structure-role-review.js?v=2"></script>
-    <script src="script.js?v=5"></script>
+    <script src="structure-role-review.js?v=6"></script>
+    <script src="script.js?v=6"></script>
     <script src="matrad-reference.js"></script>
     <script src="planning-objectives.js?v=1"></script>
     <script src="planning-constraints.js?v=1"></script>
-    <script src="treatment-analysis.js?v=6"></script>
-    <script src="plan-dose-viewer.js?v=1"></script>
-    <script src="plan-dose-3d-viewer.js?v=1"></script>
+    <script src="biological-dose-core.js?v=1"></script>
+    <script src="treatment-analysis.js?v=9"></script>
+    <script src="plan-dose-viewer.js?v=4"></script>
+    <script src="plan-dose-3d-viewer.js?v=5"></script>
     <script src="volume3d-viewer.js?v=1"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>
+    <script src="dose-accumulation-core.js?v=1"></script>
+    <script src="research-tools.js?v=4"></script>
 
 </body>
 </html>

@@ -273,3 +273,55 @@
         flex-direction: column;
     }
 }
+
+
+.matrad-synthetic-4d-controls {
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px solid var(--border-color, #d8e0e5);
+    border-radius: 12px;
+    background: var(--surface-muted, #f7f9fa);
+}
+.matrad-synthetic-4d-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+.matrad-synthetic-4d-grid label,
+.matrad-synthetic-4d-grid span {
+    display: block;
+}
+.matrad-synthetic-4d-grid label span {
+    margin-bottom: 0.35rem;
+    font-size: 0.82rem;
+    color: var(--muted-text, #66747e);
+}
+.matrad-synthetic-4d-grid input {
+    width: 100%;
+    min-width: 0;
+}
+
+.matrad-particle-controls {
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px solid var(--border-color, #d8e0e5);
+    border-radius: 12px;
+    background: var(--surface-muted, #f7f9fa);
+}
+.matrad-particle-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.75rem;
+}
+.matrad-particle-grid label span {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: 0.82rem;
+    color: var(--muted-text, #66747e);
+}
+.matrad-particle-grid input,
+.matrad-particle-grid select {
+    width: 100%;
+    min-width: 0;
+}

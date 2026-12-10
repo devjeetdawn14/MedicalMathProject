@@ -78,9 +78,30 @@ if exist('dij', 'var') && isstruct(dij)
     end
 end
 
+if ~exist('fourDAccumulatedDose', 'var')
+    fourDAccumulatedDose = [];
+end
+if ~exist('fourDMetadata', 'var') || ~isstruct(fourDMetadata)
+    fourDMetadata = struct('available', false, ...
+        'method', 'not_requested', ...
+        'note', 'No 4D dose accumulation was exported.');
+end
+
+biologicalQuantityNames = {'effect', 'RBExDose', 'RBE', 'alpha', 'beta', 'BED'};
+biologicalQuantities = struct();
+for biologicalIndex = 1:numel(biologicalQuantityNames)
+    biologicalName = biologicalQuantityNames{biologicalIndex};
+    if isfield(resultGUI, biologicalName) && ...
+            isnumeric(resultGUI.(biologicalName)) && ...
+            isequal(size(resultGUI.(biologicalName)), size(physicalDose))
+        biologicalQuantities.(biologicalName) = double(resultGUI.(biologicalName));
+    end
+end
+
 save('-mat7-binary', matPath, ...
     'physicalDose', 'dvh', 'qi', ...
-    'MU', 'w', 'wSequenced', 'doseGridMetadata', 'ctGridMetadata');
+    'MU', 'w', 'wSequenced', 'doseGridMetadata', 'ctGridMetadata', ...
+    'fourDAccumulatedDose', 'fourDMetadata', 'biologicalQuantities');
 
 % -------------------------------------------------------
 % JSON metadata
@@ -110,6 +131,28 @@ else
     exportData.plan.datasetId = 'TG119';
 end
 exportData.plan.numOfFractions = fractionCount;
+
+if isfield(pln, 'machine')
+    exportData.plan.machine = char(pln.machine);
+else
+    exportData.plan.machine = 'unknown';
+end
+if isfield(pln, 'propDoseCalc') && isfield(pln.propDoseCalc, 'engine')
+    exportData.plan.doseEngine = char(pln.propDoseCalc.engine);
+else
+    exportData.plan.doseEngine = 'matRad default';
+end
+if isfield(pln, 'propStf') && isfield(pln.propStf, 'bixelWidth')
+    exportData.plan.lateralSpotOrBeamletSpacingMm = double(pln.propStf.bixelWidth);
+end
+if isfield(pln, 'propStf') && isfield(pln.propStf, 'longitudinalSpotSpacing')
+    exportData.plan.longitudinalSpotSpacingMm = double(pln.propStf.longitudinalSpotSpacing);
+end
+if isfield(pln, 'propSeq') && isfield(pln.propSeq, 'runSequencing')
+    exportData.plan.mlcSequencing = logical(pln.propSeq.runSequencing);
+else
+    exportData.plan.mlcSequencing = false;
+end
 
 if isfield(pln, 'radiationMode')
     exportData.plan.radiationMode = char(pln.radiationMode);
@@ -141,6 +184,100 @@ exportData.dose.unit = 'Gy';
 exportData.dose.convention = 'per_fraction';
 exportData.dose.fractionCount = fractionCount;
 exportData.dose.totalCourseMultiplier = fractionCount;
+
+exportData.fourD = fourDMetadata;
+if ~isfield(exportData.fourD, 'available')
+    exportData.fourD.available = false;
+end
+if ~isfield(exportData.fourD, 'completed')
+    exportData.fourD.completed = false;
+end
+
+exportData.biologicalAnalysis = struct();
+exportData.biologicalAnalysis.available = ~isempty(fieldnames(biologicalQuantities));
+exportData.biologicalAnalysis.model = 'none';
+exportData.biologicalAnalysis.optimizationQuantity = 'physicalDose';
+exportData.biologicalAnalysis.method = 'matRad biological model outputs and/or voxelwise linear-quadratic post-processing';
+exportData.biologicalAnalysis.quantities = fieldnames(biologicalQuantities)';
+exportData.biologicalAnalysis.note = ...
+    'Biological and RBE quantities are model-specific research outputs. Verify selected machine/model compatibility and parameter provenance; not for clinical decisions.';
+if exist('medicalMathConfig', 'var') && isfield(medicalMathConfig, 'biologicalMetadata')
+    bioMeta = medicalMathConfig.biologicalMetadata;
+    if isfield(bioMeta, 'available')
+        exportData.biologicalAnalysis.available = logical(bioMeta.available) || ...
+            exportData.biologicalAnalysis.available;
+    end
+    if isfield(bioMeta, 'model')
+        exportData.biologicalAnalysis.model = char(bioMeta.model);
+    end
+    if isfield(bioMeta, 'optimizationQuantity')
+        exportData.biologicalAnalysis.optimizationQuantity = char(bioMeta.optimizationQuantity);
+    end
+    if isfield(bioMeta, 'method')
+        exportData.biologicalAnalysis.method = char(bioMeta.method);
+    end
+    if isfield(bioMeta, 'rbeConvention')
+        exportData.biologicalAnalysis.rbeConvention = char(bioMeta.rbeConvention);
+    end
+end
+
+exportData.dosePreviewBiological = struct();
+bioUnits = struct();
+bioUnits.effect = 'LQ effect (model units)';
+bioUnits.RBExDose = 'Gy(RBE)';
+bioUnits.RBE = 'dimensionless';
+bioUnits.alpha = 'Gy^-1';
+bioUnits.beta = 'Gy^-2';
+bioUnits.BED = 'Gy BED';
+bioIsDose = struct();
+bioIsDose.effect = false;
+bioIsDose.RBExDose = true;
+bioIsDose.RBE = false;
+bioIsDose.alpha = false;
+bioIsDose.beta = false;
+bioIsDose.BED = true;
+
+if exportData.dosePreview.available
+    bioNames = fieldnames(biologicalQuantities);
+    for biologicalIndex = 1:numel(bioNames)
+        biologicalName = bioNames{biologicalIndex};
+        bioCube = biologicalQuantities.(biologicalName);
+        sampledBio = double(bioCube(yIndices, xIndices, zIndices));
+        sampledBio(~isfinite(sampledBio)) = 0;
+
+        bioPreview = struct();
+        bioPreview.available = true;
+        bioPreview.reason = '';
+        bioPreview.quantity = biologicalName;
+        bioPreview.label = biologicalName;
+        bioPreview.unit = bioUnits.(biologicalName);
+        bioPreview.label = biologicalName;
+        bioPreview.isDoseQuantity = logical(bioIsDose.(biologicalName));
+        bioPreview.convention = 'per_fraction';
+        bioPreview.fractionCount = fractionCount;
+        if ~bioPreview.isDoseQuantity
+            bioPreview.fractionCount = 1;
+        end
+        bioPreview.minGyPerFraction = double(min(sampledBio(:)));
+        bioPreview.maxGyPerFraction = double(max(sampledBio(:)));
+        bioPreview.physicalDoseGyPerFraction = sampledBio;
+        bioPreview.coordinateGrid = previewGridName;
+        bioPreview.gridDimensionsXYZ = ...
+            [double(size(bioCube, 2)), double(size(bioCube, 1)), double(size(bioCube, 3))];
+        bioPreview.sampledDimensionsXYZ = ...
+            [double(numel(xIndices)), double(numel(yIndices)), double(numel(zIndices))];
+        bioPreview.samplingStride = double(stride);
+        bioPreview.xMm = axisX(xIndices);
+        bioPreview.yMm = axisY(yIndices);
+        bioPreview.zMm = axisZ(zIndices);
+        finiteValues = sampledBio(isfinite(sampledBio));
+        bioPreview.minimum = double(min(finiteValues));
+        bioPreview.maximum = double(max(finiteValues));
+        bioPreview.valuesYXZ = sampledBio;
+        bioPreview.arrayOrder = 'Y,X,Z; valuesYXZ[y][x][z].';
+        exportData.dosePreviewBiological.(biologicalName) = bioPreview;
+    end
+end
 
 exportData.provenance = struct();
 exportData.provenance.dataset = exportData.plan.dataset;
@@ -409,6 +546,118 @@ if exist('dij', 'var') && isstruct(dij) && isnumeric(physicalDose) && ...
     end
 end
 
+% Optional accumulated 4D physical-dose preview. matRad returns this
+% dose on the native CT voxel grid, which may differ from the optimized dose grid.
+exportData.dosePreviewFourD = struct();
+exportData.dosePreviewFourD.available = false;
+exportData.dosePreviewFourD.reason = 'No completed 4D dose accumulation was exported.';
+if isfield(exportData.fourD, 'available') && ...
+        logical(exportData.fourD.available) && ...
+        isfield(exportData.fourD, 'completed') && ...
+        logical(exportData.fourD.completed) && ...
+        isnumeric(fourDAccumulatedDose) && ~isempty(fourDAccumulatedDose)
+    fourDY = size(fourDAccumulatedDose, 1);
+    fourDX = size(fourDAccumulatedDose, 2);
+    fourDZ = size(fourDAccumulatedDose, 3);
+    fourDAxisX = [];
+    fourDAxisY = [];
+    fourDAxisZ = [];
+    fourDGridName = '';
+
+    candidateGridNames = {'ctGrid', 'doseGrid'};
+    for fourDGridIndex = 1:numel(candidateGridNames)
+        candidateName = candidateGridNames{fourDGridIndex};
+        if ~exist('dij', 'var') || ~isfield(dij, candidateName)
+            continue;
+        end
+        candidateGrid = dij.(candidateName);
+        if ~isstruct(candidateGrid) || ...
+                ~all(isfield(candidateGrid, {'x', 'y', 'z'}))
+            continue;
+        end
+
+        candidateX = double(candidateGrid.x(:)');
+        candidateY = double(candidateGrid.y(:)');
+        candidateZ = double(candidateGrid.z(:)');
+        if numel(candidateX) == fourDX && ...
+                numel(candidateY) == fourDY && ...
+                numel(candidateZ) == fourDZ && ...
+                all(isfinite(candidateX)) && ...
+                all(isfinite(candidateY)) && ...
+                all(isfinite(candidateZ))
+            fourDAxisX = candidateX;
+            fourDAxisY = candidateY;
+            fourDAxisZ = candidateZ;
+            fourDGridName = candidateName;
+            break;
+        end
+    end
+
+    if isempty(fourDGridName) && exist('ct', 'var') && isstruct(ct)
+        % The accumulated dose is on the native CT grid. Build its world
+        % axes from the original CT metadata when dij does not expose them.
+        try
+            nativeCtGrid = matRad_getWorldAxes(ct);
+            if all(isfield(nativeCtGrid, {'x', 'y', 'z'}))
+                candidateX = double(nativeCtGrid.x(:)');
+                candidateY = double(nativeCtGrid.y(:)');
+                candidateZ = double(nativeCtGrid.z(:)');
+                if numel(candidateX) == fourDX && ...
+                        numel(candidateY) == fourDY && ...
+                        numel(candidateZ) == fourDZ && ...
+                        all(isfinite(candidateX)) && ...
+                        all(isfinite(candidateY)) && ...
+                        all(isfinite(candidateZ))
+                    fourDAxisX = candidateX;
+                    fourDAxisY = candidateY;
+                    fourDAxisZ = candidateZ;
+                    fourDGridName = 'nativeCT';
+                end
+            end
+        catch
+            % Report an unavailable preview below; do not guess the grid.
+        end
+    end
+
+    if isempty(fourDGridName)
+        exportData.dosePreviewFourD.reason = ...
+            'The native CT grid axes were not available for the accumulated 4D dose preview.';
+    else
+        fourDSampleLimit = 750000;
+        fourDStride = max(1, ceil((double(fourDX) * double(fourDY) * double(fourDZ) / ...
+            fourDSampleLimit) ^ (1 / 3)));
+        fourDXIndices = unique([1:fourDStride:fourDX, fourDX]);
+        fourDYIndices = unique([1:fourDStride:fourDY, fourDY]);
+        fourDZIndices = unique([1:fourDStride:fourDZ, fourDZ]);
+
+        sampledFourDDose = double(fourDAccumulatedDose( ...
+            fourDYIndices, fourDXIndices, fourDZIndices));
+        sampledFourDDose(~isfinite(sampledFourDDose)) = 0;
+        exportData.dosePreviewFourD.available = true;
+        exportData.dosePreviewFourD.reason = '';
+        exportData.dosePreviewFourD.coordinateGrid = fourDGridName;
+        exportData.dosePreviewFourD.unit = 'Gy';
+        exportData.dosePreviewFourD.convention = 'per_fraction';
+        exportData.dosePreviewFourD.fractionCount = fractionCount;
+        exportData.dosePreviewFourD.gridDimensionsXYZ = ...
+            [double(fourDX), double(fourDY), double(fourDZ)];
+        exportData.dosePreviewFourD.sampledDimensionsXYZ = ...
+            [double(numel(fourDXIndices)), double(numel(fourDYIndices)), ...
+             double(numel(fourDZIndices))];
+        exportData.dosePreviewFourD.samplingStride = double(fourDStride);
+        exportData.dosePreviewFourD.xMm = fourDAxisX(fourDXIndices);
+        exportData.dosePreviewFourD.yMm = fourDAxisY(fourDYIndices);
+        exportData.dosePreviewFourD.zMm = fourDAxisZ(fourDZIndices);
+        exportData.dosePreviewFourD.minGyPerFraction = double(min(sampledFourDDose(:)));
+        exportData.dosePreviewFourD.maxGyPerFraction = double(max(sampledFourDDose(:)));
+        exportData.dosePreviewFourD.physicalDoseGyPerFraction = sampledFourDDose;
+        exportData.dosePreviewFourD.arrayOrder = ...
+            'Y,X,Z; array access is physicalDoseGyPerFraction[y][x][z].';
+        exportData.dosePreviewFourD.coverage = ...
+            'Dose values are accumulated on the union of reviewed structure masks.';
+    end
+end
+
 doseMetricNames = {
     'mean', 'std', 'max', 'min', ...
     'D_2', 'D_5', 'D_95', 'D_98'
@@ -420,6 +669,36 @@ for i = 1:numel(dvh)
 
     entry = struct();
     entry.name = char(dvh(i).name);
+
+    entry.biologicalParameters = struct();
+    entry.biologicalParameters.available = false;
+    if exist('cst', 'var') && iscell(cst) && size(cst, 2) >= 5
+        cstIndex = [];
+        for cstCursor = 1:size(cst, 1)
+            if strcmp(strtrim(char(cst{cstCursor, 2})), strtrim(entry.name))
+                cstIndex = cstCursor;
+                break;
+            end
+        end
+        if ~isempty(cstIndex)
+            tissueMetadata = cst{cstIndex, 5};
+            if isstruct(tissueMetadata) && ...
+                    isfield(tissueMetadata, 'alphaX') && ...
+                    isfield(tissueMetadata, 'betaX')
+                alphaX = double(tissueMetadata.alphaX);
+                betaX = double(tissueMetadata.betaX);
+                if isscalar(alphaX) && isscalar(betaX) && ...
+                        isfinite(alphaX) && isfinite(betaX) && ...
+                        alphaX > 0 && betaX > 0
+                    entry.biologicalParameters.available = true;
+                    entry.biologicalParameters.alphaX = alphaX;
+                    entry.biologicalParameters.betaX = betaX;
+                    entry.biologicalParameters.alphaBetaRatioGy = alphaX / betaX;
+                    exportData.biologicalAnalysis.available = true;
+                end
+            end
+        end
+    end
 
     entry.dvh = struct();
 
@@ -436,6 +715,74 @@ for i = 1:numel(dvh)
     entry.dvh.doseGridTotalCourseGy = ...
         doseGridPerFraction .* fractionCount;
     entry.dvh.volumePoints = volumePoints;
+
+    entry.biologicalDvh = struct();
+    entry.biologicalMetrics = struct();
+    if exist('cst', 'var') && iscell(cst) && size(cst, 2) >= 4
+        structureMaskIndex = [];
+        for maskCursor = 1:size(cst, 1)
+            if strcmp(strtrim(char(cst{maskCursor, 2})), strtrim(entry.name))
+                structureMaskIndex = maskCursor;
+                break;
+            end
+        end
+
+        if ~isempty(structureMaskIndex)
+            voxelIndices = cst{structureMaskIndex, 4};
+            if iscell(voxelIndices) && ~isempty(voxelIndices)
+                voxelIndices = voxelIndices{1};
+            end
+            voxelIndices = double(voxelIndices(:));
+            voxelIndices = voxelIndices( ...
+                isfinite(voxelIndices) & voxelIndices >= 1 & ...
+                voxelIndices <= numel(physicalDose) & ...
+                voxelIndices == floor(voxelIndices));
+
+            bioNames = fieldnames(biologicalQuantities);
+            for biologicalIndex = 1:numel(bioNames)
+                biologicalName = bioNames{biologicalIndex};
+                bioCube = biologicalQuantities.(biologicalName);
+                bioValues = double(bioCube(voxelIndices));
+                bioValues = bioValues(isfinite(bioValues));
+                if isempty(bioValues)
+                    continue;
+                end
+
+                bioSorted = sort(bioValues(:));
+                bioMin = double(bioSorted(1));
+                bioMax = double(bioSorted(end));
+                if bioMax == bioMin
+                    bioGrid = [bioMin, bioMax + max(abs(bioMax), 1) * 1e-9];
+                else
+                    bioGrid = linspace(bioMin, bioMax, numel(doseGridPerFraction));
+                end
+                bioVolume = zeros(size(bioGrid));
+                for bioPointIndex = 1:numel(bioGrid)
+                    bioVolume(bioPointIndex) = ...
+                        100 * sum(bioValues >= bioGrid(bioPointIndex)) / numel(bioValues);
+                end
+
+                entry.biologicalDvh.(biologicalName) = struct( ...
+                    'doseGrid', double(bioGrid(:)'), ...
+                    'volumePoints', double(bioVolume(:)'), ...
+                    'unit', bioUnits.(biologicalName), ...
+                    'isDoseQuantity', logical(bioIsDose.(biologicalName)), ...
+                    'fractionCount', fractionCount);
+
+                bioMetric = struct();
+                bioMetric.mean = double(mean(bioValues));
+                bioMetric.min = double(min(bioValues));
+                bioMetric.max = double(max(bioValues));
+                bioMetric.std = double(std(bioValues));
+                bioMetric.D_2 = double(bioSorted(max(1, ceil(0.98 * numel(bioSorted)))));
+                bioMetric.D_5 = double(bioSorted(max(1, ceil(0.95 * numel(bioSorted)))));
+                bioMetric.D_95 = double(bioSorted(max(1, ceil(0.05 * numel(bioSorted)))));
+                bioMetric.D_98 = double(bioSorted(max(1, ceil(0.02 * numel(bioSorted)))));
+                bioMetric.unit = bioUnits.(biologicalName);
+                entry.biologicalMetrics.(biologicalName) = bioMetric;
+            end
+        end
+    end
 
     % Retain all original quality indicators.
     entry.metrics = struct();

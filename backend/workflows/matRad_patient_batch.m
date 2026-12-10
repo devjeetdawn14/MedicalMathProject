@@ -1,7 +1,8 @@
-% Medical Math - imported CT + RTSTRUCT photon research planning workflow
+% Medical Math - imported CT + RTSTRUCT research planning workflow
 % Educational/research use only. This script is separate from the TG-119 demo.
-% It loads a session-local patient_data.mat, applies reviewed structure roles
-% to an in-memory cst copy, and never modifies the original imported MAT file.
+% It supports photons, protons and carbon with Generic matRad base data,
+% plus only the biology models/quantities exposed by matRad 3.2.3 and
+% compatible with the selected engine. It never edits the imported MAT file.
 
 fprintf('MEDICALMATH_STAGE|initialization|Preparing imported CT research planning workflow.\n');
 fflush(stdout);
@@ -20,6 +21,15 @@ matPath = char(config.matPath);
 outputDirectory = char(config.outputDirectory);
 roleEntries = config.roleReview.roles;
 planConfig = config.plan;
+
+% Optional synthetic respiratory motion for an explicit 4D research calculation.
+% The supplied amplitude is in millimetres; matRad_addMovement expects voxels.
+syntheticMotion = planConfig.syntheticMotion;
+fourDAccumulatedDose = [];
+fourDMetadata = struct();
+fourDMetadata.available = false;
+fourDMetadata.method = 'not_requested';
+fourDMetadata.note = 'No synthetic 4D motion accumulation was requested.';
 
 if exist(matPath, 'file') ~= 2
     error('The imported patient_data.mat file was not found.');
@@ -130,6 +140,47 @@ for i = 1:size(cst, 1)
     end
 end
 cst = cst(keepStructure, :);
+
+if syntheticMotion.enabled
+    if ~all(isfield(ct, {'resolution', 'cubeDim'})) || ...
+            ~all(isfield(ct.resolution, {'x', 'y', 'z'}))
+        error('Synthetic 4D motion requires CT voxel spacing metadata.');
+    end
+
+    voxelSpacingMm = [double(ct.resolution.x), ...
+        double(ct.resolution.y), double(ct.resolution.z)];
+    if any(~isfinite(voxelSpacingMm)) || any(voxelSpacingMm <= 0)
+        error('Synthetic 4D motion requires positive finite CT spacing in millimetres.');
+    end
+
+    amplitudeMm = double(syntheticMotion.amplitudeMmXYZ(:)');
+    amplitudeVoxels = amplitudeMm ./ voxelSpacingMm;
+
+    fprintf('MEDICALMATH_STAGE|synthetic_4d_motion|Creating %d synthetic motion phases using a %.3f second period.\n', ...
+        double(syntheticMotion.phaseCount), double(syntheticMotion.motionPeriodSeconds));
+    fflush(stdout);
+
+    [ct, cst] = matRad_addMovement( ...
+        ct, cst, ...
+        double(syntheticMotion.motionPeriodSeconds), ...
+        double(syntheticMotion.phaseCount), ...
+        amplitudeVoxels, ...
+        'dvfType', 'pull');
+
+    fourDMetadata.available = true;
+    fourDMetadata.method = 'matRad_addMovement + matRad_calc4dDose + DDM pull-DVF mapping';
+    fourDMetadata.phaseCount = double(syntheticMotion.phaseCount);
+    fourDMetadata.motionPeriodSeconds = double(syntheticMotion.motionPeriodSeconds);
+    fourDMetadata.amplitudeMmXYZ = amplitudeMm;
+    fourDMetadata.dvftype = 'pull';
+    fourDMetadata.deliveryModel = 'Uniform distribution of optimized beamlet weights over synthetic motion phases.';
+    fourDMetadata.optimizationModel = ...
+        'Nominal photon fluence optimization; this is not robust-motion optimization.';
+    fourDMetadata.accumulationDomain = ...
+        'Union of the reviewed TARGET/OAR structure masks; voxels outside that union are not accumulated.';
+    fourDMetadata.note = ...
+        'Synthetic sinusoidal motion only. This is not measured patient motion, measured 4D CT, robust-motion optimization or a clinical dose assessment.';
+end
 
 targetIndices = find(strcmp(cst(:, 3), 'TARGET'));
 if isempty(targetIndices)
@@ -277,15 +328,26 @@ for i = 1:numel(targetIndices)
     end
 end
 
-fprintf('MEDICALMATH_STAGE|plan_setup|Preparing photon IMRT configuration.\n');
+radiationMode = char(planConfig.radiationMode);
+if strcmp(radiationMode, 'photons')
+    planLabel = 'photon IMRT';
+else
+    planLabel = [radiationMode ' IMPT'];
+end
+fprintf('MEDICALMATH_STAGE|plan_setup|Preparing %s with %s / %s.\\n', ...
+    planLabel, char(planConfig.bioModel), char(planConfig.optimizationQuantity));
 fflush(stdout);
 
 pln = struct();
 pln.numOfFractions = double(planConfig.numOfFractions);
-pln.radiationMode = 'photons';
+pln.radiationMode = radiationMode;
 pln.machine = 'Generic';
-pln.bioModel = 'none';
-pln.multScen = 'nomScen';
+pln.bioModel = char(planConfig.bioModel);
+if syntheticMotion.enabled
+    pln.multScen = matRad_multScen(ct, 'nomScen');
+else
+    pln.multScen = 'nomScen';
+end
 
 pln.propStf.bixelWidth = double(planConfig.beamletWidthMm);
 pln.propStf.gantryAngles = double(planConfig.gantryAngles(:)');
@@ -298,13 +360,23 @@ else
 end
 
 gridResolution = double(planConfig.doseGridResolutionMm);
-% Explicit matRad photon SVD pencil-beam dose engine.
-pln.propDoseCalc.engine = 'SVDPB';
+if strcmp(radiationMode, 'photons')
+    % Photon IMRT uses the supported SVD pencil-beam dose engine.
+    pln.propDoseCalc.engine = 'SVDPB';
+else
+    % Particle IMPT uses the bundled Generic proton/carbon machine data
+    % and matRad's analytical Hong particle pencil-beam engine. Biological
+    % model and LET requirements are validated by the dose-engine factory.
+    pln.propDoseCalc.engine = 'HongPB';
+    pln.propDoseCalc.calcLET = false;
+    pln.propStf.longitudinalSpotSpacing = ...
+        double(planConfig.longitudinalSpotSpacingMm);
+end
 pln.propDoseCalc.doseGrid.resolution.x = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.y = gridResolution;
 pln.propDoseCalc.doseGrid.resolution.z = gridResolution;
 
-pln.propOpt.quantityOpt = 'physicalDose';
+pln.propOpt.quantityOpt = char(planConfig.optimizationQuantity);
 pln.propOpt.maxIter = double(planConfig.maxIterations);
 pln.propOpt.optimizer = struct( ...
     'name', 'IPOPT', ...
@@ -324,9 +396,113 @@ fprintf('MEDICALMATH_STAGE|dose_influence|Calculating the dose influence matrix 
 fflush(stdout);
 dij = matRad_calcDoseInfluence(ct, cst, stf, pln);
 
-fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing photon fluence for the imported dataset.\n');
+fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing %s using %s / %s.\\n', ...
+    radiationMode, char(planConfig.bioModel), char(planConfig.optimizationQuantity));
 fflush(stdout);
 resultGUI = matRad_fluenceOptimization(dij, cst, pln);
+
+% matRad's photon SVD engine calculates physical dose. For photon LQ
+% optimization, materialize the derived voxel maps explicitly from the
+% reviewed per-structure alphaX/betaX values used by the optimizer.
+biologicalMetadata = struct();
+biologicalMetadata.available = false;
+biologicalMetadata.model = char(planConfig.bioModel);
+biologicalMetadata.optimizationQuantity = char(planConfig.optimizationQuantity);
+biologicalMetadata.method = 'matRad 3.2.3 biological model / LQ post-processing';
+biologicalMetadata.quantities = {};
+
+if strcmp(radiationMode, 'photons') && ...
+        ~strcmp(char(planConfig.optimizationQuantity), 'physicalDose')
+    fprintf('MEDICALMATH_STAGE|biological_postprocess|Building photon LQ effect, RBE-equivalent dose, alpha, beta and BED maps.\\n');
+    fflush(stdout);
+
+    [alphaCells, betaCells] = matRad_getPhotonLQMParameters( ...
+        cst, numel(resultGUI.physicalDose));
+    alphaX = double(alphaCells{1}(:));
+    betaX = double(betaCells{1}(:));
+    physicalDoseVector = double(resultGUI.physicalDose(:));
+    validBiology = alphaX > 0 & betaX > 0 & isfinite(alphaX) & isfinite(betaX);
+
+    effectVector = zeros(size(physicalDoseVector));
+    effectVector(validBiology) = ...
+        alphaX(validBiology) .* physicalDoseVector(validBiology) + ...
+        betaX(validBiology) .* physicalDoseVector(validBiology).^2;
+
+    bedVector = zeros(size(physicalDoseVector));
+    bedVector(validBiology) = effectVector(validBiology) ./ alphaX(validBiology);
+
+    rbeDoseVector = zeros(size(physicalDoseVector));
+    rbeVector = zeros(size(physicalDoseVector));
+    doseMask = physicalDoseVector > 0 & validBiology;
+    rbeDoseVector(doseMask) = physicalDoseVector(doseMask);
+    rbeVector(doseMask) = 1;
+
+    resultGUI.effect = reshape(effectVector, size(resultGUI.physicalDose));
+    resultGUI.RBExDose = reshape(rbeDoseVector, size(resultGUI.physicalDose));
+    resultGUI.RBE = reshape(rbeVector, size(resultGUI.physicalDose));
+    resultGUI.alpha = reshape(alphaX, size(resultGUI.physicalDose));
+    resultGUI.beta = reshape(betaX, size(resultGUI.physicalDose));
+    resultGUI.BED = reshape(bedVector, size(resultGUI.physicalDose));
+
+    biologicalMetadata.available = true;
+    biologicalMetadata.model = 'Photon LQ tissue parameters';
+    biologicalMetadata.method = 'Per-fraction LQ effect and BED from reviewed alphaX/betaX; photon RBE is defined as 1.0.';
+    biologicalMetadata.quantities = {'effect', 'RBExDose', 'RBE', 'alpha', 'beta', 'BED'};
+    biologicalMetadata.rbeConvention = 'Photon reference RBE=1.0; no variable-RBE claim.';
+elseif ~strcmp(radiationMode, 'photons') && ~strcmp(char(planConfig.bioModel), 'none')
+    requiredOutputs = {'effect', 'RBExDose', 'RBE', 'alpha', 'beta'};
+    for biologicalIndex = 1:numel(requiredOutputs)
+        biologicalName = requiredOutputs{biologicalIndex};
+        if ~isfield(resultGUI, biologicalName) || ...
+                ~isnumeric(resultGUI.(biologicalName)) || ...
+                ~isequal(size(resultGUI.(biologicalName)), size(resultGUI.physicalDose))
+            error('Selected matRad biological model "%s" did not produce the required %s volume.', ...
+                char(planConfig.bioModel), biologicalName);
+        end
+        biologicalMetadata.quantities{end + 1} = biologicalName;
+    end
+    if isfield(resultGUI, 'BED')
+        biologicalMetadata.quantities{end + 1} = 'BED';
+    end
+    biologicalMetadata.available = true;
+    biologicalMetadata.method = 'Native matRad 3.2.3 biological model outputs from the selected Generic particle machine and HongPB engine.';
+    biologicalMetadata.rbeConvention = 'Model-specific matRad RBE output; inspect model and machine provenance.';
+end
+
+% Run matRad's actual 4D dose workflow when synthetic motion is enabled.
+% This remains separate from the static optimization result and its DVH/QIs.
+if syntheticMotion.enabled
+    fprintf('MEDICALMATH_STAGE|four_d_accumulation|Calculating phase dose and accumulating it through pull deformation fields.\\n');
+    fflush(stdout);
+
+    if ~isfield(resultGUI, 'w') || isempty(resultGUI.w) || ...
+            ~isfield(dij, 'totalNumOfBixels') || ...
+            numel(resultGUI.w) ~= double(dij.totalNumOfBixels)
+        error('The optimized fluence vector is incompatible with the 4D bixel phase matrix.');
+    end
+
+    totalPhaseMatrix = ones( ...
+        double(dij.totalNumOfBixels), double(ct.numOfCtScen)) ./ double(ct.numOfCtScen);
+    totalPhaseMatrix = bsxfun(@times, totalPhaseMatrix, double(resultGUI.w(:)));
+
+    fourDResultGUI = matRad_calc4dDose( ...
+        ct, pln, dij, stf, cst, resultGUI, totalPhaseMatrix, 'DDM');
+
+    if ~isfield(fourDResultGUI, 'accPhysicalDose') || ...
+            ~isequal(size(fourDResultGUI.accPhysicalDose), double(ct.cubeDim))
+        error('matRad 4D accumulation did not return a dose cube matching the original CT voxel grid.');
+    end
+
+    fourDAccumulatedDose = double(fourDResultGUI.accPhysicalDose);
+    if any(~isfinite(fourDAccumulatedDose(:)))
+        error('matRad 4D accumulation returned non-finite dose values.');
+    end
+    fourDMetadata.completed = true;
+    fourDMetadata.minimumDoseGyPerFraction = double(min(fourDAccumulatedDose(:)));
+    fourDMetadata.maximumDoseGyPerFraction = double(max(fourDAccumulatedDose(:)));
+    fprintf('MEDICALMATH_STAGE|four_d_complete|Synthetic 4D dose accumulation completed using matRad DDM.\\n');
+    fflush(stdout);
+end
 
 % Optional independent forward-dose pass from the optimized fluence weights.
 % This recalculates physical dose through the selected dose engine rather
@@ -340,12 +516,16 @@ if forwardDoseVerification.requested
     fprintf('MEDICALMATH_STAGE|forward_dose|Recalculating imported-case dose directly from optimized fluence weights.\\n');
     fflush(stdout);
 
-    if ~isfield(resultGUI, 'wUnsequenced') || isempty(resultGUI.wUnsequenced)
+    if isfield(resultGUI, 'wUnsequenced') && ~isempty(resultGUI.wUnsequenced)
+        forwardWeights = resultGUI.wUnsequenced;
+    elseif isfield(resultGUI, 'w') && ~isempty(resultGUI.w)
+        forwardWeights = resultGUI.w;
+    else
         error('Forward-dose verification requested, but optimized fluence weights are unavailable.');
     end
 
     forwardEngine = DoseEngines.matRad_DoseEngineBase.getEngineFromPln(pln);
-    forwardResult = forwardEngine.calcDoseForward(ct, cst, stf, resultGUI.wUnsequenced);
+    forwardResult = forwardEngine.calcDoseForward(ct, cst, stf, forwardWeights);
 
     if ~isfield(forwardResult, 'physicalDose') || ...
             ~isequal(size(forwardResult.physicalDose), size(resultGUI.physicalDose))
@@ -409,6 +589,9 @@ medicalMathConfig.outputDirectory = outputDirectory;
 medicalMathConfig.patientSpecific = true;
 medicalMathConfig.roleReview = config.roleReview;
 medicalMathConfig.constraintDefinitions = constraintDefinitions;
+medicalMathConfig.syntheticMotion = syntheticMotion;
+medicalMathConfig.fourDMetadata = fourDMetadata;
+medicalMathConfig.biologicalMetadata = biologicalMetadata;
 
 fprintf('MEDICALMATH_STAGE|completed|Imported CT photon research calculation completed.\n');
 fflush(stdout);

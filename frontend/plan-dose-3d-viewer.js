@@ -13,8 +13,11 @@
         thresholdValue: $("planDose3DThresholdValue"),
         opacity: $("planDose3DOpacity"),
         opacityValue: $("planDose3DOpacityValue"),
+        zoom: $("planDose3DZoom"),
+        zoomValue: $("planDose3DZoomValue"),
         reset: $("planDose3DReset"),
         scale: $("taPlanDoseScale"),
+        source: $("planDosePreviewSource"),
         normalizeEnabled: $("planDoseNormalizeEnabled"),
         normalizeTarget: $("planDoseNormalizeTarget"),
         normalizeReference: $("planDoseNormalizeReference")
@@ -33,12 +36,18 @@
     let halfSize = [0.5, 0.5, 0.5];
     let yaw = 0.55;
     let pitch = 0.18;
-    let radius = 2.25;
+    const DEFAULT_CAMERA_RADIUS = 2.25;
+    const MIN_ZOOM_PERCENT = 50;
+    const MAX_ZOOM_PERCENT = 400;
+    const MIN_CAMERA_RADIUS = DEFAULT_CAMERA_RADIUS * 100 / MAX_ZOOM_PERCENT;
+    const MAX_CAMERA_RADIUS = DEFAULT_CAMERA_RADIUS * 100 / MIN_ZOOM_PERCENT;
+    let radius = DEFAULT_CAMERA_RADIUS;
     let dragging = false;
     let pointerX = 0;
     let pointerY = 0;
     let loaded = false;
     let currentResults = null;
+    let currentPreview = null;
     let dimensions = [0, 0, 0];
     let maxDosePerFraction = 0;
     let fractionCount = 1;
@@ -123,7 +132,7 @@
         }
         canvas.hidden = true;
         loaded = false;
-        [controls.threshold, controls.opacity, controls.reset].forEach(control => {
+        [controls.threshold, controls.opacity, controls.zoom, controls.reset].forEach(control => {
             if (control) control.disabled = true;
         });
         setStatus(message, isError);
@@ -310,11 +319,21 @@
         );
 
         dimensions = normalized.dimensions;
+        currentPreview = preview;
         maxDosePerFraction = normalized.maximum;
         fractionCount = Math.max(
             1,
             Number(preview.fractionCount || currentResults?.plan?.numOfFractions || 1)
         );
+        if (preview.isDoseQuantity === false) fractionCount = 1;
+        if (controls.scale) {
+            controls.scale.disabled = preview.isDoseQuantity === false;
+            if (preview.isDoseQuantity === false) controls.scale.value = "per_fraction";
+        }
+        if (controls.normalizeEnabled) {
+            controls.normalizeEnabled.disabled = controls.source?.value !== "physical";
+            if (controls.source?.value !== "physical") controls.normalizeEnabled.checked = false;
+        }
         halfSize = normalized.halfSize;
 
         gl.useProgram(program);
@@ -324,36 +343,44 @@
         canvas.hidden = false;
         loaded = true;
 
-        [controls.threshold, controls.opacity, controls.reset].forEach(control => {
+        [controls.threshold, controls.opacity, controls.zoom, controls.reset].forEach(control => {
             if (control) control.disabled = false;
         });
 
+        const selectedSource = controls.source?.value || "physical";
+        const sourceLabel = selectedSource === "four_d"
+            ? "Synthetic 4D accumulated physical dose"
+            : selectedSource.startsWith("biological:")
+                ? "matRad biological quantity: " + (preview.label || selectedSource.split(":")[1]) +
+                    " (" + (preview.unit || "model units") + ")"
+                : "Optimized static physical dose";
         setStatus(
-            "Calculated matRad physical dose · " + dimensions.join(" × ") +
-            " sampled voxels · rotate with drag; zoom with the mouse wheel."
+            sourceLabel + " · " + dimensions.join(" × ") +
+            " sampled voxels · rotate with drag; zoom with the slider or mouse wheel."
         );
         updateControlLabels();
         resetView();
     }
 
     function getDisplayScale() {
-        const scale = controls.scale?.value === "per_fraction" ? 1 : fractionCount;
+        const isDoseQuantity = currentPreview?.isDoseQuantity !== false;
+        const scale = isDoseQuantity
+            ? (controls.scale?.value === "per_fraction" ? 1 : fractionCount)
+            : 1;
         let normalization = 1;
 
-        if (controls.normalizeEnabled?.checked) {
+        if (controls.source?.value === "physical" && controls.normalizeEnabled?.checked) {
             const targetName = String(controls.normalizeTarget?.value || "");
             const referenceDose = Number(controls.normalizeReference?.value);
             const target = (currentResults?.structures || []).find(
                 structure => structure.name === targetName
             );
             const observedD95 = Number(target?.metricsTotalCourseGy?.D_95);
-
             if (targetName && Number.isFinite(referenceDose) && referenceDose > 0 &&
                 Number.isFinite(observedD95) && observedD95 > 0) {
                 normalization = referenceDose / observedD95;
             }
         }
-
         return scale * normalization;
     }
 
@@ -364,13 +391,20 @@
         if (controls.opacityValue && controls.opacity) {
             controls.opacityValue.textContent = controls.opacity.value + "%";
         }
+        if (controls.zoomValue && controls.zoom) {
+            controls.zoomValue.textContent = Math.round(Number(controls.zoom.value)) + "%";
+        }
 
         if (maximumLabel) {
             const maximum = maxDosePerFraction * getDisplayScale();
-            const unit = controls.scale?.value === "per_fraction" ? "Gy/fx" : "Gy course";
+            const isDoseQuantity = currentPreview?.isDoseQuantity !== false;
+            const baseUnit = currentPreview?.unit || "Gy";
+            const unit = isDoseQuantity
+                ? (controls.scale?.value === "per_fraction" ? baseUnit + " / fraction" : baseUnit + " total course")
+                : baseUnit;
             maximumLabel.textContent = Number.isFinite(maximum)
-                ? maximum.toFixed(2) + " " + unit
-                : "Dose scale unavailable";
+                ? maximum.toFixed(3) + " " + unit
+                : "Quantity scale unavailable";
         }
     }
 
@@ -446,25 +480,73 @@
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
+    function setZoomPercent(value) {
+        const requested = Number(value);
+        const zoomPercent = Number.isFinite(requested)
+            ? Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, requested))
+            : 100;
+
+        radius = DEFAULT_CAMERA_RADIUS * 100 / zoomPercent;
+        if (controls.zoom) controls.zoom.value = String(Math.round(zoomPercent));
+        updateControlLabels();
+        draw();
+    }
+
+    function syncZoomSliderFromRadius() {
+        const zoomPercent = DEFAULT_CAMERA_RADIUS * 100 / radius;
+        if (controls.zoom) {
+            controls.zoom.value = String(Math.round(
+                Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, zoomPercent))
+            ));
+        }
+        updateControlLabels();
+    }
+
     function resetView() {
         yaw = 0.55;
         pitch = 0.18;
-        radius = 2.25;
+        radius = DEFAULT_CAMERA_RADIUS;
         if (controls.threshold) controls.threshold.value = "5";
         if (controls.opacity) controls.opacity.value = "75";
+        if (controls.zoom) controls.zoom.value = "100";
         updateControlLabels();
         draw();
     }
 
     function handleResults(event) {
         const detail = event?.detail || {};
-        currentResults = detail.results || null;
-        const preview = currentResults?.dosePreview;
+        if (detail.results) currentResults = detail.results;
+        const source = controls.source;
+        if (!currentResults || !source) return;
 
-        if (!currentResults || !preview || preview.available !== true) {
+        const fourDOption = Array.from(source.options).find(option => option.value === "four_d");
+        const fourDAvailable = currentResults?.dosePreviewFourD?.available === true;
+        if (fourDOption) {
+            fourDOption.disabled = !fourDAvailable;
+            fourDOption.hidden = !fourDAvailable;
+        }
+
+        const biological = currentResults?.dosePreviewBiological || {};
+        Array.from(source.options).filter(option => option.value.startsWith("biological:")).forEach(option => {
+            const key = option.value.slice("biological:".length);
+            const available = biological[key]?.available === true;
+            option.disabled = !available;
+            option.hidden = !available;
+        });
+
+        const selected = Array.from(source.options).find(option => option.value === source.value);
+        if (!selected || selected.disabled || selected.hidden) source.value = "physical";
+
+        const preview = source.value === "four_d"
+            ? currentResults.dosePreviewFourD
+            : source.value.startsWith("biological:")
+                ? biological[source.value.slice("biological:".length)]
+                : currentResults.dosePreview;
+
+        if (!preview || preview.available !== true) {
             showEmpty(
                 preview?.reason ||
-                "Run or load a calculation with an exported dose-grid preview to display the 3D physical-dose volume."
+                "Run or load a calculation with the selected dose/biological quantity preview."
             );
             return;
         }
@@ -472,7 +554,7 @@
         try {
             uploadPreview(preview);
         } catch (error) {
-            showEmpty("The calculated dose volume could not be rendered in 3D: " + error.message, true);
+            showEmpty("The selected volume could not be rendered in 3D: " + error.message, true);
             console.error("Medical Math 3D dose viewer:", error);
         }
     }
@@ -497,7 +579,15 @@
                 });
             });
 
+        controls.zoom?.addEventListener("input", () => {
+            setZoomPercent(controls.zoom.value);
+        });
+
         controls.reset?.addEventListener("click", resetView);
+
+        controls.source?.addEventListener("change", () => {
+            if (currentResults) handleResults({ detail: { results: currentResults } });
+        });
 
         canvas.addEventListener("pointerdown", event => {
             if (!loaded) return;
@@ -530,7 +620,11 @@
         canvas.addEventListener("wheel", event => {
             if (!loaded) return;
             event.preventDefault();
-            radius = Math.max(1.25, Math.min(4.5, radius + event.deltaY * 0.002));
+            radius = Math.max(
+                MIN_CAMERA_RADIUS,
+                Math.min(MAX_CAMERA_RADIUS, radius + event.deltaY * 0.002)
+            );
+            syncZoomSliderFromRadius();
             draw();
         }, { passive: false });
 

@@ -237,6 +237,7 @@
             list.appendChild(row);
         });
 
+        syncPatientRadiationModeControls();
         saveButton.disabled = false;
 
         if (roleReview) {
@@ -361,6 +362,38 @@
             return;
         }
 
+        const readSyntheticNumber = (id, fallback) => {
+            const field = document.getElementById(id);
+            const value = field ? Number(field.value) : fallback;
+            return Number.isFinite(value) ? value : fallback;
+        };
+        const radiationMode =
+            document.getElementById("taPatientRadiationMode")?.value || "photons";
+        const particleMode = radiationMode === "protons" || radiationMode === "carbon";
+        config.radiationMode = radiationMode;
+        config.machine = "Generic";
+        config.longitudinalSpotSpacingMm = readSyntheticNumber(
+            "taPatientLongitudinalSpotSpacing",
+            5
+        );
+        if (particleMode) {
+            config.runSequencing = false;
+            config.runDAO = false;
+        }
+        config.bioModel = document.getElementById("taPatientBioModel")?.value || "none";
+        config.optimizationQuantity =
+            document.getElementById("taPatientOptimizationQuantity")?.value || "physicalDose";
+        config.syntheticMotion = {
+            enabled: Boolean(document.getElementById("taSyntheticFourDEnabled")?.checked),
+            phaseCount: readSyntheticNumber("taSyntheticFourDPhases", 5),
+            motionPeriodSeconds: readSyntheticNumber("taSyntheticFourDPeriod", 2.5),
+            amplitudeMmXYZ: [
+                readSyntheticNumber("taSyntheticFourDAmplitudeX", 5),
+                readSyntheticNumber("taSyntheticFourDAmplitudeY", 0),
+                readSyntheticNumber("taSyntheticFourDAmplitudeZ", 0)
+            ]
+        };
+
         runningPlan = true;
         runPlanButton.disabled = true;
         const originalLabel = runPlanButton.textContent;
@@ -413,6 +446,177 @@
         planSummary.hidden = true;
         updatePlanControls();
     }
+
+    const patientRadiationMode = document.getElementById("taPatientRadiationMode");
+    const longitudinalSpotSpacing = document.getElementById("taPatientLongitudinalSpotSpacing");
+    const syntheticFourDToggle = document.getElementById("taSyntheticFourDEnabled");
+    const patientBioModel = document.getElementById("taPatientBioModel");
+    const patientOptimizationQuantity = document.getElementById("taPatientOptimizationQuantity");
+    const patientBioModelStatus = document.getElementById("taPatientBioModelStatus");
+    let biologicalInventoryPromise = null;
+
+    async function getBiologicalInventory() {
+        if (!biologicalInventoryPromise) {
+            biologicalInventoryPromise = fetch("http://localhost:5000/api/matrad/resources")
+                .then(async response => {
+                    const payload = await readResponse(response);
+                    return payload.resources || {};
+                })
+                .catch(error => {
+                    biologicalInventoryPromise = null;
+                    throw error;
+                });
+        }
+        return biologicalInventoryPromise;
+    }
+
+    function photonTissueParametersAvailable() {
+        const roleSelects = Array.from(list.querySelectorAll(".matrad-role-select"));
+        const required = roleSelects.filter(select =>
+            ["TARGET", "OAR"].includes(String(select.value).toUpperCase())
+        );
+        if (!required.length) return false;
+
+        return required.every(select => {
+            const structureName = select.dataset.structureName;
+            const alpha = Array.from(list.querySelectorAll("[data-tissue-field]")).find(field =>
+                field.dataset.structureName === structureName &&
+                field.dataset.tissueField === "alphaX"
+            );
+            const beta = Array.from(list.querySelectorAll("[data-tissue-field]")).find(field =>
+                field.dataset.structureName === structureName &&
+                field.dataset.tissueField === "betaX"
+            );
+            const alphaValue = Number(alpha?.value);
+            const betaValue = Number(beta?.value);
+            return Number.isFinite(alphaValue) && alphaValue > 0 && alphaValue <= 100 &&
+                Number.isFinite(betaValue) && betaValue > 0 && betaValue <= 100;
+        });
+    }
+
+    function syncOptimizationQuantityAvailability(mode, modelName) {
+        if (!patientOptimizationQuantity) return;
+        const photonLqReady = mode === "photons" && photonTissueParametersAvailable();
+        Array.from(patientOptimizationQuantity.options).forEach(option => {
+            if (option.value === "physicalDose") {
+                option.disabled = false;
+                return;
+            }
+            if (mode === "photons") {
+                option.disabled = !photonLqReady ||
+                    !["effect", "BED"].includes(option.value);
+                return;
+            }
+            option.disabled = !modelName || modelName === "none";
+        });
+
+        const selected = patientOptimizationQuantity.selectedOptions?.[0];
+        if (selected?.disabled) patientOptimizationQuantity.value = "physicalDose";
+    }
+
+    async function syncPatientRadiationModeControls() {
+        const mode = patientRadiationMode?.value || "photons";
+        const isParticle = ["protons", "carbon"].includes(mode);
+        if (longitudinalSpotSpacing) longitudinalSpotSpacing.disabled = !isParticle;
+        if (syntheticFourDToggle) {
+            syntheticFourDToggle.disabled = isParticle;
+            if (isParticle) syntheticFourDToggle.checked = false;
+        }
+
+        if (!patientBioModel) return;
+        const selectedModel = patientBioModel.value || "none";
+        Array.from(patientBioModel.options).forEach(option => {
+            const optionMode = option.value === "MCN" || option.value === "WED" || option.value === "CAR"
+                ? "protons"
+                : option.value === "LEM" || option.value === "MKM"
+                    ? "carbon"
+                    : "none";
+            option.hidden = option.value !== "none" && optionMode !== mode;
+            option.disabled = option.hidden;
+        });
+
+        if (mode === "photons") {
+            patientBioModel.value = "none";
+            syncOptimizationQuantityAvailability("photons", "none");
+            if (patientBioModelStatus) {
+                patientBioModelStatus.textContent =
+                    "Photon LQ optimization uses the reviewed per-structure AlphaX/BetaX values. RBE is the photon reference (1.0); this is not a variable-RBE photon model.";
+            }
+            return;
+        }
+
+        if (patientBioModelStatus) {
+            patientBioModelStatus.textContent =
+                "Checking the installed matRad machine file and biological model requirements…";
+        }
+        patientBioModel.disabled = true;
+        try {
+            const resources = await getBiologicalInventory();
+            const modality = mode === "carbon" ? "carbon" : "protons";
+            const machine = (resources.physicalBaseData?.availableMachineFiles || []).find(entry =>
+                entry.modality === modality && entry.machine === "Generic" && entry.loadable === true
+            );
+            const compatible = new Set(machine?.availableBiologicalModels || []);
+            Array.from(patientBioModel.options).forEach(option => {
+                const optionMode = option.value === "MCN" || option.value === "WED" || option.value === "CAR"
+                    ? "protons"
+                    : option.value === "LEM" || option.value === "MKM"
+                        ? "carbon"
+                        : "none";
+                const modeMatch = option.value === "none" || optionMode === mode;
+                const available = option.value === "none" || compatible.has(option.value);
+                option.hidden = !modeMatch || !available;
+                option.disabled = !modeMatch || !available;
+            });
+
+            const currentStillAvailable = Array.from(patientBioModel.options)
+                .some(option => option.value === patientBioModel.value && !option.disabled && !option.hidden);
+            if (!currentStillAvailable) patientBioModel.value = "none";
+
+            if (patientBioModelStatus) {
+                patientBioModelStatus.textContent = machine
+                    ? "Compatible models are filtered using the installed Generic " + mode +
+                        " machine file and its available quantities. Choose a model to calculate RBE/effect/alpha/beta outputs; choose Physical dose to keep optimization physical."
+                    : "The Generic " + mode + " machine file is not loadable. Biological models are unavailable; physical-dose mode may still be tested separately.";
+            }
+        } catch (error) {
+            Array.from(patientBioModel.options).forEach(option => {
+                if (option.value !== "none") {
+                    option.disabled = true;
+                    option.hidden = true;
+                }
+            });
+            patientBioModel.value = "none";
+            if (patientBioModelStatus) {
+                patientBioModelStatus.textContent =
+                    "Could not query matRad resource compatibility: " + error.message +
+                    ". Reload after the backend is running.";
+            }
+        } finally {
+            patientBioModel.disabled = false;
+        }
+
+        syncOptimizationQuantityAvailability(mode, patientBioModel.value);
+    }
+
+    patientRadiationMode?.addEventListener("change", syncPatientRadiationModeControls);
+    patientBioModel?.addEventListener("change", () => {
+        const mode = patientRadiationMode?.value || "photons";
+        syncOptimizationQuantityAvailability(mode, patientBioModel.value);
+    });
+    list.addEventListener("input", event => {
+        if (event.target?.matches?.("[data-tissue-field]")) {
+            const mode = patientRadiationMode?.value || "photons";
+            syncOptimizationQuantityAvailability(mode, patientBioModel?.value || "none");
+        }
+    });
+    list.addEventListener("change", event => {
+        if (event.target?.matches?.(".matrad-role-select")) {
+            const mode = patientRadiationMode?.value || "photons";
+            syncOptimizationQuantityAvailability(mode, patientBioModel?.value || "none");
+        }
+    });
+    syncPatientRadiationModeControls();
 
     saveButton.addEventListener("click", save);
     runPlanButton.addEventListener("click", runImportedPlan);

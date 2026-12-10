@@ -15,10 +15,12 @@ Medical Math is an educational and research-oriented prototype for exploring med
 - **Multiplanar reconstruction:** Axial, coronal and sagittal CT review, synchronized crosshairs and LPS coordinate readout, plus an interactive WebGL2 3D CT volume renderer with rotation, zoom and window/level controls.
 - **RT Dose visualization:** Browser-side RTDOSE import, geometry checks, dose overlays, isodose contours and dose profiles.
 - **Photon planning configuration:** Select the bundled TG-119 benchmark or matRad CORT Prostate, Liver and Head-and-Neck datasets. The selected native CT/structure set is loaded from the pinned matRad 3.2.3 installation; its bundled objectives are retained unless advanced structure objectives are supplied. Photon planning also supports configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, explicit SVD photon pencil-beam dose engine, automatic or manually overridden LPS isocentre, IPOPT iteration limit and convergence tolerance, MLC sequencing, DAO, and an optional independent forward-dose verification pass from optimized fluence weights.
-- **Imported CT research planning (experimental):** A separate photon/Generic/IPOPT/physical-dose workflow uses imported CT + RTSTRUCT data, explicit TARGET/OAR/IGNORE review, named-target safeguards, structure-specific objectives, optional hard dose constraints, optional manual isocentre override, and an optional independent forward-dose verification pass. The source imported MAT file is not overwritten.
+- **Imported CT research planning (experimental):** Imported CT + RTSTRUCT planning with explicit TARGET/OAR/IGNORE review, named-target safeguards, structure-specific objectives, hard dose constraints and manual isocentre override. The imported-case workflow supports photon IMRT (SVDPB) and Generic proton/carbon IMPT (HongPB), with IPOPT. Particle biological models (MCN/WED/CAR for protons and LEM/MKM for carbon) are only selectable when matRad's installed machine inventory reports the required quantities. Optimization quantities include physicalDose and model-derived effect/RBExDose/BED where supported. Photon effect/BED optimization uses the reviewed per-structure AlphaX/BetaX values; photon RBE is the reference value 1.0 and photon RBExDose optimization is disabled. Particle modes use configurable lateral/longitudinal spot spacing; MLC sequencing and DAO are disabled. Generic machine data are research defaults, not commissioned. An optional independent forward-dose pass is available. The optional synthetic 4D photon path uses matRad pull-DVF generation and DDM dose accumulation on the native CT grid; it uses uniform phase weighting, is not measured 4D CT or robust-motion optimization, and previews only the union of reviewed TARGET/OAR masks. The source imported MAT file is not overwritten.
 - **Saved research cases:** De-identified local case labels, saved import sessions, reopening of imported cases and restoration of stored analysis results.
-- **Treatment analysis:** DVH display, dose statistics, quality indicators where exported, custom Dₓ/Vₓ evaluation, full cumulative DVH-curve CSV export, target/OAR dose summaries, interactive axial/coronal/sagittal and WebGL2 3D volume views of the calculated physical-dose grid, display-only Target D95 scaling, session history, saved presets, run logs and saved-plan comparison.
-- **Research workspace:** Local sessions, planning presets and calculation history stored by the backend.
+- **Treatment analysis:** DVH display, physical-dose statistics and quality indicators, custom Dₓ/Vₓ evaluation, full cumulative DVH-curve CSV export, target/OAR dose summaries, interactive axial/coronal/sagittal and WebGL2 3D dose views, display-only Target D95 scaling, session history, saved presets, run logs and saved-plan comparison. For imported structures with user-supplied positive AlphaX/BetaX values, the browser can derive research-only LQ BED and EQD2 DVH curves and metrics from the physical-dose DVH. This is not variable-RBE modelling or biological-effect optimization.
+- **Research workspace:** Local sessions, planning presets and calculation history stored by the backend; captured Octave output can be copied or downloaded from the in-page execution panel.
+- **Research support tools:** Read-only inventory of installed matRad machine files, discoverable dose engines, steering generators and biological model compatibility. A restricted same-grid arithmetic dose-preview sum is available for separate additive, non-patient-specific research contributions only; it does not perform DVF registration, phase-dose calculation or recalculate DVHs. The separate imported-CT synthetic 4D workflow uses matRad's own movement/DVF and dose accumulation functions.
+- **Desktop packaging (experimental):** Windows Electron shell with local-only frontend/API servers, a writable matRad source copy and startup checks for a separately installed GNU Octave 8.4.x runtime.
 
 GNU Octave and matRad support two separate calculation paths: the TG-119 demonstration workflow and an experimental imported CT + RTSTRUCT research workflow. The imported-case path has not completed end-to-end validation on a target-containing dataset.
 
@@ -159,6 +161,8 @@ Open `http://localhost:8080` in your browser.
 
 Keep the backend terminal open while using the planning calculation.
 
+For the local one-click browser launcher, run `Start-MedicalMath.bat` from the project root. It starts the backend and a loopback-only static frontend server, performs health checks, and opens the browser. Use `scripts/Stop-MedicalMath.ps1` to stop only the processes it recorded.
+
 ## Tracked matRad workflow scripts
 
 matRad excludes its `userdata/` directory from version control. To keep the Medical Math-specific batch and exporter scripts reproducible, their source files are stored in:
@@ -181,6 +185,7 @@ The planning configuration is written to the same runtime scripts directory. Num
 | GET | `/api/matrad/progress` | Current execution stage and elapsed time |
 | POST | `/api/matrad/run` | Execute the configured TG-119 matRad workflow |
 | GET | `/api/matrad/results` | Read the latest exported results |
+| GET | `/api/matrad/resources` | Read-only inventory of matRad machine, dose-engine, steering-generator and biological-model availability |
 | GET / POST | `/api/matrad/workspace/sessions` | List or create research sessions |
 | GET / POST | `/api/matrad/workspace/presets` | List or save planning presets |
 | DELETE | `/api/matrad/workspace/presets/:id` | Delete a planning preset |
@@ -190,6 +195,29 @@ The planning configuration is written to the same runtime scripts directory. Num
 
 Workspace records are stored locally under `backend/data/workspace/` and are excluded from Git.
 
+
+## Experimental Windows desktop application
+
+The repository includes an Electron wrapper for the same local research workstation. It is an optional desktop shell; it does not replace GNU Octave or the matRad computation engine.
+
+Requirements: Windows x64, Node.js/npm for building, GNU Octave 8.4.x installed locally, and the matRad submodule. The installer bundles the application and matRad source but **does not bundle GNU Octave**. At launch, the app checks the Octave executable and copies matRad source into Electron's writable user-data folder, leaving matRad's generated `userdata/` results outside the packaged application.
+
+Development from the repository root:
+
+~~~powershell
+git submodule update --init --recursive
+npm install
+npm run desktop:dev
+~~~
+
+Build the Windows NSIS installer on a Windows x64 machine:
+
+~~~powershell
+npm run desktop:build:win
+~~~
+
+The installer is written to `release/`. See [desktop/README.md](desktop/README.md) for runtime, security and data-location details. The desktop build still requires local acceptance testing before distribution.
+
 ## Validation and limitations
 
 - The TG-119 demonstration calculation has been run in the configured local Octave/matRad environment.
@@ -197,6 +225,11 @@ Workspace records are stored locally under `backend/data/workspace/` and are exc
 - RTDOSE visualization has been tested with a synthetic aligned RTDOSE sample.
 - These separate tests do not establish an end-to-end patient-specific calculation workflow.
 - Optional custom optimization objective configurations should be independently tested for each enabled combination.
+- The read-only capability inventory reports which installed machine files, dose engines, steering generators and biological models are discoverable; discovery is not proof of successful full-plan execution.
+- Same-grid course-dose sum is a display-only arithmetic helper for separate additive research contributions. It is not a replacement for matRad's multi-phase CT and deformation-vector-field-based 4D dose accumulation pipeline.
+- Particle planning is limited to Generic proton/carbon physical-dose IMPT using the analytical Hong pencil-beam engine. Variable-RBE calculation, LEM/MCN/WED biological dose optimization, RBE-weighted dose optimization and particle 4D motion remain disabled pending model-specific validation. BED/EQD2 are separate LQ-derived research post-processing metrics only.
+- The optional synthetic 4D mode is not a measured patient motion model, measured 4D CT workflow, robust-motion optimization or clinical deformable-dose validation. Local Octave acceptance remains required.
+- The Electron desktop wrapper and PowerShell launcher are experimental and require local Windows acceptance testing.
 - Functionality depends on the local Octave installation, matRad version, installed dependencies and supported input data.
 
 Medical Math is **not a certified or clinically validated medical device**. It must not be used for diagnosis, clinical treatment planning, treatment decisions or actual patient treatment. All outputs require independent scientific and dosimetric validation before any clinical interpretation.
@@ -258,15 +291,15 @@ The imaging workspace can send the already validated browser-loaded CT series an
 - On successful import, raw DICOM upload files are deleted. The imported CT/structure MAT file and summary remain under backend/data/dicom-imports/ until **Delete saved import** is used. This directory is ignored by Git. The summary retains ROI names; do not use identifying text as an ROI name.
 - The workflow removes the full DICOM metadata struct and PatientName/PatientID fields from the retained matRad CT object before saving it. Structure names are preserved and may themselves contain user-entered identifying text. The source DICOM is still processed locally by Octave during import.
 - The import result includes CT dimensions, spacing, origin, structure names, initial matRad target/OAR classification, voxel counts, and approximate volumes.
-- Explicit structure-role assignments are stored in session.json with a review timestamp. They do not modify the original DICOM or patient_data.mat; imported-case planning applies the reviewed roles to an in-memory working cst copy and excludes IGNORE structures from that copy. Optional AlphaX/BetaX tissue parameters can be entered per structure and are copied into the working CST metadata; they are research metadata only and are not used by the current physical-dose calculation.
+- Explicit structure-role assignments are stored in session.json with a review timestamp. They do not modify the original DICOM or patient_data.mat; imported-case planning applies reviewed roles to an in-memory working cst copy and excludes IGNORE structures. AlphaX/BetaX values can be entered per structure or populated from a saved research profile. Photon LQ effect/BED and compatible particle matRad biological models can use these values; model compatibility is checked against the installed machine quantities, but parameter validity and calculation accuracy still need independent research checks.
 - Saved cases can be reopened by session ID and assigned a de-identified display label. Labels are metadata only; do not include names, dates of birth, identifiers or other protected health information.
 - At least one non-empty TARGET contour and one OAR role are required. Every TARGET name must identify a GTV, CTV, PTV, target, tumour/tumor or boost contour. Do not relabel normal anatomy to bypass this guard.
 - Every TARGET requires a target-directed objective. The imported workflow supports squared deviation and squared underdosing objectives for TARGETs; OARs support squared overdosing, mean-dose and EUD objectives. Optional hard constraints support target minimum dose and OAR maximum dose or maximum mean dose.
-- Objective and constraint doses are entered in Gy per fraction and converted to course-dose parameters before matRad receives them. The imported-case calculation remains limited to photons, the Generic machine, IPOPT and physical-dose optimization. Maximum iterations and IPOPT convergence tolerance are passed through matRad's optimizer options structure; returned optimizer status and scalar result information are included in the result JSON where available.
+- Objective and constraint doses are entered in Gy per fraction and converted to course-dose parameters before matRad receives them. The imported-case calculation uses Generic machine data and IPOPT; physical or model-derived biological quantities are exposed only when compatible with the selected mode/engine. Maximum iterations and IPOPT convergence tolerance are passed through matRad's optimizer options structure; optimizer status and exported dose quantities are included where available.
 
 ### Important planning boundary
 
-The imported CT photon workflow is experimental and is separate from the tested TG-119 benchmark. It has not completed an end-to-end run on a target-containing dataset. The previously imported LCTSC sample has no explicit target contour and must remain blocked from planning. Use only de-identified research data with correctly reviewed contours. The application is not clinically validated and must not be used for diagnosis, prescription, treatment decisions or dose delivery.
+The imported CT photon/particle and biological calculation workflows are experimental and separate from the tested TG-119 benchmark. Their end-to-end local Octave acceptance on a de-identified target-containing dataset is still required. The previously imported LCTSC sample has no explicit target contour and must remain blocked from planning. Use only de-identified research data with correctly reviewed contours. The application is not clinically validated and must not be used for diagnosis, prescription, treatment decisions or dose delivery.
 
 The importer and native MAT structure data have been exercised on the local Windows installation. Client acceptance testing of the broader workflow remains separate. Medical Math is an educational/research prototype and is not clinically validated.
 
@@ -284,4 +317,4 @@ The syntax check covers the Node backend and browser JavaScript modules. The aut
 
 The local API binds to localhost by default, accepts browser requests from http://localhost:8080 and http://127.0.0.1:8080, and limits JSON request bodies to 1 MiB. Do not override the host to expose this unauthenticated development API to a network.
 
-See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for supported features, runtime acceptance items and explicitly unavailable modalities. The current photon/Generic/IPOPT/physical-dose configuration is a research boundary, not a clinical commissioning claim.
+See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for supported features, runtime acceptance items and explicitly unavailable modalities. The current Generic machine configurations and biological tissue profiles are research resources only. The base-data manager stages immutable machine-file copies and stores draft biological profiles; it does not edit, commission or install machine/kernel data.

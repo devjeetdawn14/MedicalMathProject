@@ -173,15 +173,33 @@ test("a valid imported-patient photon plan is accepted", () => {
     assert.equal(plan.sequencingLevel, 5);
 });
 
-test("imported-patient planning rejects non-photon configurations", () => {
+test("imported-patient planning accepts Generic physical-dose photon, proton and carbon modes", () => {
     const args = makePatientInputs();
+    const photon = validatePatientPlanConfig(args.config, args.roleReview, args.structures);
+    assert.equal(photon.radiationMode, "photons");
+    assert.equal(photon.runSequencing, true);
+
+    for (const radiationMode of ["protons", "carbon"]) {
+        const plan = validatePatientPlanConfig(
+            { ...args.config, radiationMode },
+            args.roleReview,
+            args.structures
+        );
+        assert.equal(plan.radiationMode, radiationMode);
+        assert.equal(plan.machine, "Generic");
+        assert.equal(plan.quantityOpt, "physicalDose");
+        assert.equal(plan.runSequencing, false);
+        assert.equal(plan.runDAO, false);
+        assert.equal(plan.longitudinalSpotSpacingMm, 5);
+    }
+
     assert.throws(
         () => validatePatientPlanConfig(
-            { ...args.config, radiationMode: "carbon" },
+            { ...args.config, radiationMode: "helium" },
             args.roleReview,
             args.structures
         ),
-        /photons only/
+        /photons, protons or carbon/
     );
     assert.throws(
         () => validatePatientPlanConfig(
@@ -189,7 +207,7 @@ test("imported-patient planning rejects non-photon configurations", () => {
             args.roleReview,
             args.structures
         ),
-        /Generic photon machine only/
+        /matRad Generic base data only/
     );
     assert.throws(
         () => validatePatientPlanConfig(
@@ -198,6 +216,55 @@ test("imported-patient planning rejects non-photon configurations", () => {
             args.structures
         ),
         /Only IPOPT/
+    );
+});
+
+test("particle IMPT rejects MLC sequencing, DAO and invalid longitudinal spot spacing", () => {
+    const args = makePatientInputs({ radiationMode: "protons" });
+    assert.equal(
+        validatePatientPlanConfig(args.config, args.roleReview, args.structures)
+            .longitudinalSpotSpacingMm,
+        5
+    );
+    assert.equal(
+        validatePatientPlanConfig(
+            { ...args.config, longitudinalSpotSpacingMm: 1 },
+            args.roleReview,
+            args.structures
+        ).longitudinalSpotSpacingMm,
+        1
+    );
+    assert.equal(
+        validatePatientPlanConfig(
+            { ...args.config, longitudinalSpotSpacingMm: 20 },
+            args.roleReview,
+            args.structures
+        ).longitudinalSpotSpacingMm,
+        20
+    );
+    assert.throws(
+        () => validatePatientPlanConfig(
+            { ...args.config, runSequencing: true },
+            args.roleReview,
+            args.structures
+        ),
+        /does not support photon MLC sequencing or DAO/
+    );
+    assert.throws(
+        () => validatePatientPlanConfig(
+            { ...args.config, runDAO: true },
+            args.roleReview,
+            args.structures
+        ),
+        /does not support photon MLC sequencing or DAO/
+    );
+    assert.throws(
+        () => validatePatientPlanConfig(
+            { ...args.config, longitudinalSpotSpacingMm: 0.5 },
+            args.roleReview,
+            args.structures
+        ),
+        /Longitudinal particle spot spacing/
     );
 });
 
@@ -357,4 +424,201 @@ test("TG-119 batch protects the matRad_Config root-property regression", () => {
         source,
         /isfield\(matRadRuntimeConfig,\s*'matRadRoot'\)/
     );
+});
+
+
+test("imported patient plans disable synthetic 4D motion by default", () => {
+    const args = makePatientInputs();
+    const plan = validatePatientPlanConfig(args.config, args.roleReview, args.structures);
+    assert.deepEqual(plan.syntheticMotion, {
+        enabled: false,
+        phaseCount: 5,
+        motionPeriodSeconds: 2.5,
+        amplitudeMmXYZ: [5, 0, 0]
+    });
+});
+
+test("imported patient plans accept bounded synthetic 4D photon motion settings", () => {
+    const args = makePatientInputs({
+        syntheticMotion: {
+            enabled: true,
+            phaseCount: 6,
+            motionPeriodSeconds: 3,
+            amplitudeMmXYZ: [4, 1, 0]
+        }
+    });
+    const plan = validatePatientPlanConfig(args.config, args.roleReview, args.structures);
+    assert.deepEqual(plan.syntheticMotion, {
+        enabled: true,
+        phaseCount: 6,
+        motionPeriodSeconds: 3,
+        amplitudeMmXYZ: [4, 1, 0]
+    });
+});
+
+test("synthetic 4D motion rejects invalid controls", () => {
+    const args = makePatientInputs();
+    const invalidSettings = [
+        { enabled: "yes" },
+        { enabled: true, phaseCount: 1 },
+        { enabled: true, phaseCount: 9 },
+        { enabled: true, motionPeriodSeconds: 0.1 },
+        { enabled: true, amplitudeMmXYZ: [0, 0] },
+        { enabled: true, amplitudeMmXYZ: [0, 0, 0] },
+        { enabled: true, amplitudeMmXYZ: [21, 0, 0] }
+    ];
+    invalidSettings.forEach(syntheticMotion => {
+        assert.throws(
+            () => validatePatientPlanConfig(
+                { ...args.config, syntheticMotion },
+                args.roleReview,
+                args.structures
+            )
+        );
+    });
+});
+
+
+test("synthetic 4D workflow uses matRad movement and pull-DVF dose accumulation", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const batchPath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
+    const source = fs.readFileSync(batchPath, "utf8");
+
+    assert.match(source, /matRad_addMovement\([\s\S]*?'dvfType',\s*'pull'\)/);
+    assert.match(source, /matRad_multScen\(ct,\s*'nomScen'\)/);
+    assert.match(source, /matRad_calc4dDose\([\s\S]*?'DDM'\)/);
+    assert.match(source, /accPhysicalDose/);
+    assert.match(source, /not robust-motion optimization/i);
+});
+
+test("4D preview export derives axes from native CT geometry when no matching dij grid is found", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const exportPath = path.join(__dirname, "..", "workflows", "export_results.m");
+    const source = fs.readFileSync(exportPath, "utf8");
+
+    assert.match(source, /dosePreviewFourD/);
+    assert.match(source, /matRad_getWorldAxes\(ct\)/);
+    assert.match(source, /union of reviewed structure masks/i);
+});
+
+
+test("synthetic 4D motion remains photon-only", () => {
+    const args = makePatientInputs({
+        radiationMode: "carbon",
+        syntheticMotion: {
+            enabled: true,
+            phaseCount: 5,
+            motionPeriodSeconds: 2.5,
+            amplitudeMmXYZ: [5, 0, 0]
+        }
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(args.config, args.roleReview, args.structures),
+        /limited to the photon research workflow/
+    );
+});
+
+test("imported photon and particle workflows pass validated biological settings to matRad", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const batchPath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
+    const source = fs.readFileSync(batchPath, "utf8");
+
+    assert.match(source, /pln\.bioModel = char\(planConfig\.bioModel\)/);
+    assert.match(source, /pln\.propOpt\.quantityOpt = char\(planConfig\.optimizationQuantity\)/);
+    assert.match(source, /pln\.propDoseCalc\.engine = 'HongPB'/);
+    assert.match(source, /pln\.propDoseCalc\.engine = 'SVDPB'/);
+    assert.match(source, /matRad_getPhotonLQMParameters/);
+    assert.match(source, /did not produce the required %s volume/);
+    assert.match(source, /resultGUI\.RBExDose/);
+    assert.match(source, /resultGUI\.effect/);
+});
+
+
+test("photon LQ and native particle biological quantities are exported separately", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const exporterPath = path.join(__dirname, "..", "workflows", "export_results.m");
+    const batchPath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
+    const exporter = fs.readFileSync(exporterPath, "utf8");
+    const batch = fs.readFileSync(batchPath, "utf8");
+
+    assert.match(batch, /strcmp\(radiationMode, 'photons'\)/);
+    assert.match(batch, /matRad_getPhotonLQMParameters/);
+    assert.match(batch, /Native matRad 3\.2\.3 biological model outputs/);
+    assert.match(exporter, /biologicalQuantityNames = \{'effect', 'RBExDose', 'RBE', 'alpha', 'beta', 'BED'\}/);
+    assert.match(exporter, /entry\.biologicalDvh/);
+    assert.match(exporter, /entry\.biologicalMetrics/);
+    assert.match(exporter, /biologicalParameters\.alphaBetaRatioGy/);
+});
+
+
+test("photon LQ optimization requires AlphaX and BetaX values for every TARGET and OAR", () => {
+    const missing = makePatientInputs({
+        optimizationQuantity: "effect"
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(missing.config, missing.roleReview, missing.structures),
+        /positive AlphaX and BetaX values/
+    );
+
+    const complete = makePatientInputs({
+        optimizationQuantity: "BED",
+        objectiveDefinitions: [
+            { structureName: "PTV_70", type: "squaredUnderdosing", penalty: 800, doseGy: 2 },
+            { structureName: "Lung_L", type: "squaredOverdosing", penalty: 300, doseGy: 1 }
+        ]
+    });
+    complete.roleReview.roles.forEach(item => {
+        item.alphaX = 0.15;
+        item.betaX = 0.03;
+    });
+    const plan = validatePatientPlanConfig(complete.config, complete.roleReview, complete.structures);
+    assert.equal(plan.radiationMode, "photons");
+    assert.equal(plan.bioModel, "none");
+    assert.equal(plan.optimizationQuantity, "BED");
+});
+
+test("photon RBE-weighted optimization is rejected because photon reference RBE is one", () => {
+    const args = makePatientInputs({ optimizationQuantity: "RBExDose" });
+    assert.throws(
+        () => validatePatientPlanConfig(args.config, args.roleReview, args.structures),
+        /Photon plans use RBE=1.0/
+    );
+});
+
+test("particle biological optimization requires a biological model and tissue parameters", () => {
+    const noModel = makePatientInputs({
+        radiationMode: "protons",
+        optimizationQuantity: "RBExDose"
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(noModel.config, noModel.roleReview, noModel.structures),
+        /requires a compatible biological model/
+    );
+
+    const incomplete = makePatientInputs({
+        radiationMode: "carbon",
+        bioModel: "LEM",
+        optimizationQuantity: "effect"
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(incomplete.config, incomplete.roleReview, incomplete.structures),
+        /positive AlphaX and BetaX values/
+    );
+
+    const complete = makePatientInputs({
+        radiationMode: "carbon",
+        bioModel: "LEM",
+        optimizationQuantity: "effect"
+    });
+    complete.roleReview.roles.forEach(item => {
+        item.alphaX = 0.15;
+        item.betaX = 0.03;
+    });
+    const plan = validatePatientPlanConfig(complete.config, complete.roleReview, complete.structures);
+    assert.equal(plan.bioModel, "LEM");
+    assert.equal(plan.optimizationQuantity, "effect");
 });

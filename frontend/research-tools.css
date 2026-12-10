@@ -1,0 +1,142 @@
+.ta-research-tools { margin-top: 18px; }
+.ta-research-tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ta-research-tool-card { min-width: 0; border: 1px solid var(--app-line); border-radius: 4px; padding: 15px; background: #fff; }
+.ta-research-tool-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ta-research-tool-heading h4 { margin: 0 0 5px; color: var(--app-ink); font-size: 14px; }
+.ta-research-tool-heading p, .ta-research-tool-note { margin: 0 0 10px; color: var(--app-muted); font-size: 11px; line-height: 1.55; }
+.ta-research-tool-status { min-height: 28px; margin: 8px 0; color: #64748b; font-size: 11px; line-height: 1.5; }
+.ta-research-tool-status.is-success { color: #2c6b54; }
+.ta-research-tool-status.is-error { color: #98514a; }
+.ta-research-tool-status.is-loading { color: #526b7b; }
+.ta-resource-output { display: grid; gap: 12px; max-height: 560px; overflow: auto; padding: 10px; border: 1px solid #e1e7eb; border-radius: 3px; background: #f8fafb; color: #344653; }
+.ta-resource-output h5 { margin: 3px 0 0; color: #344653; font-size: 12px; }
+.ta-resource-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ta-resource-kpi { display: grid; gap: 3px; min-width: 0; padding: 9px; border: 1px solid #e1e7eb; border-radius: 3px; background: #fff; }
+.ta-resource-kpi strong { color: #294f68; font-size: 15px; overflow-wrap: anywhere; }
+.ta-resource-kpi span { color: #718096; font-size: 9px; }
+.ta-resource-table-scroll { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid #e1e7eb; border-radius: 3px; background: #fff; }
+.ta-resource-table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: auto; }
+.ta-resource-table-10-columns { min-width: 1120px; }
+.ta-resource-table-7-columns { min-width: 820px; }
+.ta-resource-table-5-columns { min-width: 640px; }
+.ta-resource-table th, .ta-resource-table td { padding: 7px 8px; border-bottom: 1px solid #edf1f4; text-align: left; vertical-align: top; line-height: 1.45; word-break: normal; overflow-wrap: anywhere; }
+.ta-resource-table th { position: sticky; top: 0; background: #eef3f6; color: #526779; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.ta-resource-table tr:last-child td { border-bottom: 0; }
+.ta-accumulation-run-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; padding: 8px; border: 1px solid #e1e7eb; border-radius: 3px; }
+.ta-accumulation-run { display: flex; align-items: flex-start; gap: 8px; padding: 7px; border-bottom: 1px solid #eef1f3; cursor: pointer; }
+.ta-accumulation-run-copy { display: grid; gap: 3px; min-width: 0; }
+.ta-accumulation-run-copy strong { color: #344653; font-size: 11px; overflow-wrap: anywhere; }
+.ta-accumulation-run-copy small { color: #7b8790; font-size: 10px; }
+.ta-research-acknowledgement { display: flex; gap: 8px; margin: 12px 0; color: #52606b; font-size: 10px; line-height: 1.5; }
+.ta-research-tool-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ta-research-tool-actions button { min-height: 32px; padding: 7px 10px; border: 1px solid #d5dde3; border-radius: 3px; background: #fff; color: #405361; font: inherit; font-size: 10px; font-weight: 600; cursor: pointer; }
+.ta-research-tool-actions button:disabled, .ta-research-tool-heading button:disabled { opacity: .55; cursor: not-allowed; }
+.ta-accumulation-summary { margin-top: 10px; padding: 10px; border: 1px solid #d9e1e7; background: #f8fafb; color: #425464; font-size: 11px; }
+.ta-accumulation-summary p { margin: 6px 0 0; line-height: 1.5; }
+.ta-research-use-warning { margin: 14px 0 0; color: #6b5a3d; font-size: 10px; line-height: 1.6; }
+@media (max-width: 850px) { .ta-research-tool-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .ta-resource-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+ 
+
+.ta-base-data-manager {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 12px;
+}
+.ta-base-data-manager-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 10px;
+}
+.ta-base-data-manager-grid label,
+.ta-base-data-json-label,
+.ta-base-data-profile-select {
+    display: grid;
+    gap: 5px;
+    color: #526779;
+    font-size: 10px;
+    font-weight: 600;
+}
+.ta-base-data-manager-grid input,
+.ta-base-data-manager-grid select,
+.ta-base-data-json-label textarea,
+.ta-base-data-profile-select select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 9px;
+    border: 1px solid #d5dde3;
+    border-radius: 3px;
+    background: #fff;
+    color: #344653;
+    font: inherit;
+    font-size: 11px;
+}
+.ta-base-data-json-label textarea {
+    resize: vertical;
+    min-height: 96px;
+    font-family: Consolas, "Courier New", monospace;
+    line-height: 1.45;
+    white-space: pre;
+}
+.ta-base-data-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.ta-base-data-lists h5,
+.ta-biological-profile-editor h5 {
+    margin: 0 0 8px;
+    color: #344653;
+    font-size: 11px;
+}
+.ta-base-data-list {
+    display: grid;
+    gap: 7px;
+    max-height: 220px;
+    overflow: auto;
+    padding: 8px;
+    border: 1px solid #e1e7eb;
+    border-radius: 3px;
+    background: #fff;
+}
+.ta-base-data-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid #eef1f3;
+}
+.ta-base-data-item:last-child {
+    border-bottom: 0;
+}
+.ta-base-data-item > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.ta-base-data-item strong {
+    color: #344653;
+    font-size: 11px;
+}
+.ta-base-data-item small {
+    color: #718096;
+    font-size: 9px;
+    overflow-wrap: anywhere;
+}
+.ta-base-data-item button {
+    flex: 0 0 auto;
+}
+.ta-biological-profile-editor {
+    display: grid;
+    gap: 9px;
+    padding-top: 12px;
+    border-top: 1px solid #e1e7eb;
+}
+@media (max-width: 850px) {
+    .ta-base-data-manager-grid,
+    .ta-base-data-lists {
+        grid-template-columns: 1fr;
+    }
+}

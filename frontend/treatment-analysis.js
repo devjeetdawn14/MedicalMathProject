@@ -213,7 +213,15 @@ busy: false,
             const fractions = Number(state.results?.plan?.numOfFractions || 1);
             const transformed = {};
             ["mean", "min", "max", "D_2", "D_5", "D_95", "D_98"].forEach(field => {
-                if (Number.isFinite(Number(source[field]))) {
+                if (field === "mean") {
+                    transformed[field] = window.medicalMathBiologicalDose.transformMeanDose(
+                        structure.dvh.doseGridPerFractionGy || structure.dvh.doseGrid || [],
+                        structure.dvh.volumePoints || [],
+                        fractions,
+                        ratio,
+                        metric
+                    );
+                } else if (Number.isFinite(Number(source[field]))) {
                     transformed[field] = window.medicalMathBiologicalDose.transformDose(
                         Number(source[field]), fractions, ratio, metric
                     );

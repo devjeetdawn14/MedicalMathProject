@@ -78,8 +78,10 @@ test("GNU Octave executable verification rejects non-Octave executables", () => 
 
 async function makeMatRadRoot(t) {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "medical-math-matrad-"));
-    await fs.mkdir(path.join(root, "basedata"), { recursive: true });
+    const sourceRoot = path.join(root, "matRad");
+    await fs.mkdir(path.join(sourceRoot, "basedata"), { recursive: true });
     await fs.writeFile(path.join(root, "matRad_rc.m"), "% test matRad root\n", "utf8");
+    await fs.writeFile(path.join(sourceRoot, "MatRad_Config.m"), "% test matRad config\n", "utf8");
     t.after(() => fs.rm(root, { recursive: true, force: true }));
     return root;
 }
@@ -99,7 +101,7 @@ test("packaged matRad copy excludes runtime userdata and Git metadata", async t 
     await fs.mkdir(path.join(source, ".git"), { recursive: true });
     await fs.writeFile(path.join(source, "userdata", "scripts", "planning_config.json"), "local runtime", "utf8");
     await fs.writeFile(path.join(source, ".git", "config"), "git metadata", "utf8");
-    await fs.writeFile(path.join(source, "basedata", "photons_Generic.mat"), "machine data", "utf8");
+    await fs.writeFile(path.join(source, "matRad", "basedata", "photons_Generic.mat"), "machine data", "utf8");
 
     const destinationParent = await fs.mkdtemp(path.join(os.tmpdir(), "medical-math-copy-"));
     t.after(() => fs.rm(destinationParent, { recursive: true, force: true }));
@@ -107,7 +109,7 @@ test("packaged matRad copy excludes runtime userdata and Git metadata", async t 
 
     await copyPackagedMatRad(source, destination);
 
-    assert.equal(await fs.readFile(path.join(destination, "basedata", "photons_Generic.mat"), "utf8"), "machine data");
+    assert.equal(await fs.readFile(path.join(destination, "matRad", "basedata", "photons_Generic.mat"), "utf8"), "machine data");
     await assert.rejects(() => fs.access(path.join(destination, "userdata")));
     await assert.rejects(() => fs.access(path.join(destination, ".git")));
     assert.equal(
@@ -120,8 +122,10 @@ test("development runtime uses the project matRad source without copying", async
     const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), "medical-math-dev-"));
     t.after(() => fs.rm(projectRoot, { recursive: true, force: true }));
     const matRad = path.join(projectRoot, "matRad");
-    await fs.mkdir(path.join(matRad, "basedata"), { recursive: true });
+    const sourceRoot = path.join(matRad, "matRad");
+    await fs.mkdir(path.join(sourceRoot, "basedata"), { recursive: true });
     await fs.writeFile(path.join(matRad, "matRad_rc.m"), "% test\n", "utf8");
+    await fs.writeFile(path.join(sourceRoot, "MatRad_Config.m"), "% test config\n", "utf8");
 
     const result = await prepareMatRadRoot({
         isPackaged: false,

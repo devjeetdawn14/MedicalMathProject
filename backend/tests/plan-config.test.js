@@ -410,3 +410,28 @@ test("synthetic 4D motion rejects invalid controls", () => {
         );
     });
 });
+
+
+test("synthetic 4D workflow uses matRad movement and pull-DVF dose accumulation", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const batchPath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
+    const source = fs.readFileSync(batchPath, "utf8");
+
+    assert.match(source, /matRad_addMovement\([\s\S]*?'dvfType',\s*'pull'\)/);
+    assert.match(source, /matRad_multScen\(ct,\s*'nomScen'\)/);
+    assert.match(source, /matRad_calc4dDose\([\s\S]*?'DDM'\)/);
+    assert.match(source, /accPhysicalDose/);
+    assert.match(source, /not robust-motion optimization/i);
+});
+
+test("4D preview export derives axes from native CT geometry when no matching dij grid is found", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const exportPath = path.join(__dirname, "..", "workflows", "export_results.m");
+    const source = fs.readFileSync(exportPath, "utf8");
+
+    assert.match(source, /dosePreviewFourD/);
+    assert.match(source, /matRad_getWorldAxes\(ct\)/);
+    assert.match(source, /union of reviewed structure masks/i);
+});

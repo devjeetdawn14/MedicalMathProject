@@ -118,19 +118,34 @@ busy: false,
 
     function optimizerSummary(results) {
         const optimization = results && results.optimization;
-        if (!optimization) return "";
+        const status = optimization
+            ? (optimization.statusMessage || optimization.status || "status unavailable")
+            : "";
+        const iterations = optimization
+            ? (optimization.iterations ?? optimization.iter ?? optimization.iter_count)
+            : undefined;
 
-        const status = optimization.statusMessage ||
-            optimization.status ||
-            "status unavailable";
-        const iterations = optimization.iterations ??
-            optimization.iter ??
-            optimization.iter_count;
+        let summary = optimization
+            ? " Optimizer: " + status +
+                (Number.isFinite(Number(iterations))
+                    ? " (" + Number(iterations) + " iterations)."
+                    : ".")
+            : "";
 
-        return " Optimizer: " + status +
-            (Number.isFinite(Number(iterations))
-                ? " (" + Number(iterations) + " iterations)."
-                : ".");
+        const forward = results && results.forwardDoseVerification;
+        if (forward && forward.requested) {
+            if (forward.completed) {
+                summary += " Forward-dose check RMS difference: " +
+                    Number(forward.rootMeanSquareDifferenceGy || 0).toExponential(3) +
+                    " Gy (" +
+                    Number(forward.normalizedRmsDifferencePercent || 0).toFixed(4) +
+                    "% of maximum dose).";
+            } else {
+                summary += " Forward-dose verification was requested but no completed comparison was exported.";
+            }
+        }
+
+        return summary;
     }
 
     function structures() {

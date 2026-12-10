@@ -1,0 +1,173 @@
+/* Imported CT/RTSTRUCT structure-role review panel */
+.matrad-role-review {
+    margin-top: 14px;
+    padding: 15px;
+    border: 1px solid #d9e2e8;
+    border-radius: 5px;
+    background: #fbfcfd;
+}
+
+.matrad-role-review-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.matrad-role-review-heading h3 {
+    margin: 0 0 5px;
+    color: #344a58;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.matrad-role-review-heading p {
+    max-width: 680px;
+    margin: 0;
+    color: #72818b;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.matrad-role-review-status {
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    border: 1px solid #d9e2e8;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #697984;
+    font-size: 9px;
+    font-weight: 650;
+}
+
+.matrad-role-review-status[data-state="reviewed"] {
+    border-color: #c9dfd4;
+    color: #28694d;
+    background: #f4f9f6;
+}
+
+.matrad-role-review-status[data-state="incomplete"] {
+    border-color: #ead8b6;
+    color: #8a6727;
+    background: #fffaf0;
+}
+
+.matrad-role-review-status[data-state="error"] {
+    border-color: #e8c9c5;
+    color: #9b4e46;
+    background: #fff7f6;
+}
+
+.matrad-role-list {
+    display: grid;
+    gap: 7px;
+}
+
+.matrad-role-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 250px);
+    align-items: center;
+    gap: 14px;
+    padding: 9px 10px;
+    border: 1px solid #e1e8ed;
+    border-radius: 4px;
+    background: #ffffff;
+}
+
+.matrad-role-identity {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+}
+
+.matrad-role-name {
+    color: #344b59;
+    font-size: 11px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.matrad-role-inferred,
+.matrad-role-volume {
+    color: #82909a;
+    font-size: 9px;
+}
+
+.matrad-role-select-label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 9px;
+    color: #72818b;
+    font-size: 9px;
+}
+
+.matrad-role-select {
+    width: 155px;
+    min-height: 31px;
+    padding: 5px 7px;
+    border: 1px solid #d4dfe6;
+    border-radius: 3px;
+    background: #ffffff;
+    color: #344b59;
+    font-size: 10px;
+}
+
+.matrad-role-review-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.matrad-role-review-actions button {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    border: 1px solid #2f647f;
+    border-radius: 4px;
+    background: #315f79;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.matrad-role-review-actions button:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+}
+
+#matRadRoleReviewMessage {
+    color: #75838d;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.matrad-role-review-note {
+    margin: 10px 0 0;
+    color: #81909a;
+    font-size: 9px;
+    line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+    .matrad-role-review-heading {
+        flex-direction: column;
+    }
+
+    .matrad-role-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .matrad-role-select-label {
+        justify-content: space-between;
+    }
+
+    .matrad-role-review-actions {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

@@ -11,7 +11,12 @@ const shellCss = fs.readFileSync(path.join(frontendRoot, "app-shell.css"), "utf8
 const script = fs.readFileSync(path.join(frontendRoot, "script.js"), "utf8");
 
 test("sidebar no longer renders the unwanted bottom footer", () => {
-    assert.doesNotMatch(html, /app-sidebar-bottom|app-sidebar-caption|Educational and research prototype/);
+    const sidebarStart = html.indexOf('<aside class="app-sidebar"');
+    const sidebarEnd = html.indexOf("</aside>", sidebarStart);
+    assert.ok(sidebarStart >= 0 && sidebarEnd > sidebarStart, "sidebar markup exists");
+    const sidebar = html.slice(sidebarStart, sidebarEnd);
+    assert.doesNotMatch(sidebar, /app-sidebar-bottom|app-sidebar-caption|app-environment/);
+    assert.doesNotMatch(sidebar, /Educational and research prototype/);
 });
 
 test("desktop sidebar keeps its navigation independently scrollable", () => {

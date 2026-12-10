@@ -49,11 +49,21 @@
         return node;
     }
 
+    function hasRecognizableTargetName() {
+        const targets = (activeRoleReview?.roles || []).filter(
+            item => String(item.role || "").toUpperCase() === "TARGET"
+        );
+        return targets.length > 0 && targets.every(item =>
+            /ptv|ctv|gtv|target|tumou?r|boost/i.test(String(item.name || ""))
+        );
+    }
+
     function updatePlanControls() {
         const hasReviewedTarget = Boolean(
             activeSessionId &&
             activeRoleReview &&
-            activeRoleReview.planningReady
+            activeRoleReview.planningReady &&
+            hasRecognizableTargetName()
         );
 
         runPlanButton.disabled = !hasReviewedTarget || runningPlan;
@@ -67,6 +77,8 @@
             planStatus.textContent = "Save a structure-role review with at least one TARGET to enable this workflow.";
         } else if (!activeRoleReview.planningReady) {
             planStatus.textContent = "No TARGET structure is confirmed. Imported-data planning remains disabled.";
+        } else if (!hasRecognizableTargetName()) {
+            planStatus.textContent = "A TARGET name must identify a GTV, CTV, PTV, target, tumour/tumor or boost contour. Select the correct target ROI before planning.";
         } else if (activePatientPlan?.status === "completed") {
             planStatus.textContent = "Latest imported CT research calculation completed. Changing structure roles will mark these results stale.";
         } else if (activePatientPlan?.status === "stale") {
@@ -288,6 +300,10 @@
         if (!Array.isArray(config.objectiveDefinitions) ||
             config.objectiveDefinitions.length === 0) {
             planStatus.textContent = "Add advanced structure objectives in Treatment Analysis. Every TARGET needs at least one target-directed objective.";
+            return;
+        }
+        if (!Array.isArray(config.constraintDefinitions)) {
+            planStatus.textContent = "The hard dose-constraint configuration is unavailable. Reload the application and try again.";
             return;
         }
 

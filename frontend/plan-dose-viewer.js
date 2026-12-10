@@ -7,6 +7,7 @@
         views: $("planDoseViews"),
         legend: $("planDoseLegend"),
         scale: $("taPlanDoseScale"),
+        previewSource: $("planDosePreviewSource"),
         axialCanvas: $("planDoseAxialCanvas"),
         coronalCanvas: $("planDoseCoronalCanvas"),
         sagittalCanvas: $("planDoseSagittalCanvas"),
@@ -344,9 +345,13 @@
             "X " + formatNumber(axisValue("xMm", xIndex), 2) + " mm";
 
         elements.maximum.textContent = formatNumber(maximum, 2) + " " + unitSuffix;
+        const sourceLabel = elements.previewSource?.value === "four_d"
+            ? " · synthetic 4D accumulated dose"
+            : " · optimized static dose";
         elements.gridInfo.textContent =
             "Dose grid " + (currentPreview.gridDimensionsXYZ || []).join(" × ") +
-            " · preview " + xCount + " × " + yCount + " × " + zCount;
+            " · preview " + xCount + " × " + yCount + " × " + zCount +
+            sourceLabel;
     }
 
     function drawHeatmap(canvas, width, height, sample, crosshairX, crosshairY, maxDose) {
@@ -387,8 +392,22 @@
         context.restore();
     }
 
+    function syncPreviewSource(results) {
+        const select = elements.previewSource;
+        if (!select) return;
+        const option = Array.from(select.options).find(item => item.value === "four_d");
+        const available = results?.dosePreviewFourD?.available === true;
+        if (option) {
+            option.disabled = !available;
+            option.hidden = !available;
+        }
+        if (!available && select.value === "four_d") select.value = "physical";
+    }
+
     function configurePreview(results) {
-        const preview = results?.dosePreview;
+        const preview = elements.previewSource?.value === "four_d"
+            ? results?.dosePreviewFourD
+            : results?.dosePreview;
         if (!preview || preview.available !== true ||
             !Array.isArray(preview.physicalDoseGyPerFraction) ||
             !Array.isArray(preview.sampledDimensionsXYZ) ||
@@ -475,6 +494,7 @@
         const roleAssignments = getReviewedRoles(currentResults);
         updateNormalizationTargets(currentResults, roleAssignments);
         renderRoleDoseAnalysis(currentResults, roleAssignments);
+        syncPreviewSource(currentResults);
         configurePreview(currentResults);
     }
 
@@ -498,6 +518,10 @@
         if (currentResults) {
             renderRoleDoseAnalysis(currentResults, getReviewedRoles(currentResults));
         }
+    });
+
+    elements.previewSource?.addEventListener("change", () => {
+        if (currentResults) configurePreview(currentResults);
     });
 
     elements.normalizationEnabled?.addEventListener("change", () => {

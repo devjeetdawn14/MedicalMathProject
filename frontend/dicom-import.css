@@ -55,3 +55,80 @@
     font-size: 0.72rem;
     line-height: 1.45;
 }
+
+.patient-case-manager {
+    margin: 14px 0;
+    padding: 14px;
+    border: 1px solid #dbe4ee;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.patient-case-manager-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.patient-case-manager-heading h4 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 0.92rem;
+}
+
+.patient-case-manager-heading p,
+#patientCaseManagerStatus {
+    margin: 5px 0 0;
+    color: #64748b;
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.patient-case-manager-controls {
+    display: grid;
+    grid-template-columns: minmax(120px, 0.7fr) minmax(180px, 1.5fr);
+    align-items: center;
+    gap: 9px 12px;
+    margin-top: 12px;
+}
+
+.patient-case-manager-controls label {
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.patient-case-manager-controls select,
+.patient-case-manager-controls input {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #1e293b;
+    font: inherit;
+    font-size: 0.8rem;
+}
+
+.patient-case-manager-actions {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.patient-case-manager-actions button {
+    font-size: 0.78rem;
+}
+
+@media (max-width: 640px) {
+    .patient-case-manager-controls {
+        grid-template-columns: 1fr;
+    }
+    .patient-case-manager-actions {
+        grid-column: 1;
+    }
+}

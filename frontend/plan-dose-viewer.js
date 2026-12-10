@@ -181,7 +181,7 @@
             zCount,
             (x, z) => doseValue(yIndex, x, z) * multiplier,
             xIndex,
-            zCount - 1 - zIndex,
+            zIndex,
             maximum
         );
 
@@ -191,7 +191,7 @@
             zCount,
             (y, z) => doseValue(y, xIndex, z) * multiplier,
             yIndex,
-            zCount - 1 - zIndex,
+            zIndex,
             maximum
         );
 

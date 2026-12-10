@@ -106,7 +106,7 @@ switch datasetKey
         error('Unsupported built-in dataset "%s".', datasetKey);
 end
 
-if ~isfield(matRadRuntimeConfig, 'matRadRoot') || isempty(matRadRuntimeConfig.matRadRoot)
+if ~isprop(matRadRuntimeConfig, 'matRadRoot') || isempty(matRadRuntimeConfig.matRadRoot)
     error('matRad runtime did not expose its installation root.');
 end
 

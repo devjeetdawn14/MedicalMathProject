@@ -21,9 +21,9 @@
     <link rel="stylesheet" href="style.css?v=2">
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=2">
-    <link rel="stylesheet" href="planning-objectives.css?v=1">
+    <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
-    <link rel="stylesheet" href="dicom-import.css?v=1">
+    <link rel="stylesheet" href="dicom-import.css?v=2">
     <link rel="stylesheet" href="structure-role-review.css?v=1">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
@@ -421,6 +421,31 @@
                         </p>
                         <pre id="matRadDicomSummary" hidden></pre>
 
+                        <section class="patient-case-manager" aria-labelledby="patientCaseManagerTitle">
+                            <div class="patient-case-manager-heading">
+                                <div>
+                                    <h4 id="patientCaseManagerTitle">Saved local research cases</h4>
+                                    <p>Reopen an imported CT/RTSTRUCT case stored on this workstation. Use de-identified labels only.</p>
+                                </div>
+                                <button id="refreshPatientCases" type="button">Refresh cases</button>
+                            </div>
+                            <div class="patient-case-manager-controls">
+                                <label for="patientCaseSelect">Research case</label>
+                                <select id="patientCaseSelect">
+                                    <option value="">No saved imported cases</option>
+                                </select>
+                                <label for="patientCaseLabel">De-identified label</label>
+                                <input id="patientCaseLabel" type="text" maxlength="80" placeholder="e.g. Lung contour study A">
+                                <div class="patient-case-manager-actions">
+                                    <button id="openPatientCase" type="button" disabled>Open saved case</button>
+                                    <button id="renamePatientCase" type="button" disabled>Save label</button>
+                                </div>
+                            </div>
+                            <p id="patientCaseManagerStatus" role="status" aria-live="polite">
+                                Saved cases on this workstation will appear here.
+                            </p>
+                        </section>
+
                         <section id="matRadStructureRoleReview" class="matrad-role-review" hidden>
                             <div class="matrad-role-review-heading">
                                 <div>
@@ -437,6 +462,19 @@
                             <p class="matrad-role-review-note">
                                 The initial role is inferred by matRad from the ROI name. These selections are saved as review metadata; they do not modify the source DICOM or imported MAT file. A TARGET is required for target-directed planning, and saving a TARGET does not itself enable calculations.
                             </p>
+                            <div class="matrad-patient-plan-actions">
+                                <div>
+                                    <h4>Imported CT research calculation</h4>
+                                    <p>Uses the photon planning parameters and advanced structure objectives in the Treatment Analysis section below. Every TARGET must have at least one target-directed objective.</p>
+                                </div>
+                                <button id="runImportedCtPlan" type="button" disabled>
+                                    Run imported CT research calculation
+                                </button>
+                            </div>
+                            <p id="matRadPatientPlanStatus" class="matrad-patient-plan-status" role="status" aria-live="polite">
+                                Save a structure-role review with at least one TARGET to enable this workflow.
+                            </p>
+                            <pre id="matRadPatientPlanSummary" class="matrad-patient-plan-summary" hidden></pre>
                         </section>
                     </div>
 
@@ -1065,6 +1103,22 @@
                     </p>
                 </section>
 
+                <section class="ta-advanced-objectives ta-advanced-constraints" aria-labelledby="taAdvancedConstraintsTitle">
+                    <div class="ta-advanced-objectives-heading">
+                        <div>
+                            <h4 id="taAdvancedConstraintsTitle">Hard dose constraints</h4>
+                            <p>Add explicit minimum-dose constraints for TARGETs or maximum-dose constraints for OARs. Values are entered in Gy per fraction.</p>
+                        </div>
+                        <button type="button" id="taAddConstraintButton">Add constraint</button>
+                    </div>
+                    <div id="taAdvancedConstraintList" class="ta-advanced-objective-list">
+                        <p class="ta-advanced-objective-empty">No hard dose constraints added.</p>
+                    </div>
+                    <p class="ta-advanced-objectives-note">
+                        Constraints are used by the imported CT research-planning workflow and do not change the TG-119 demonstration configuration.
+                    </p>
+                </section>
+
                 <p class="ta-config-note">
                     Radiation mode: photons Â· Machine: Generic Â· Optimization quantity: physical dose.
                     The calculation runner currently uses the TG-119 demonstration dataset. Browser-imported
@@ -1516,11 +1570,13 @@
     </div>
 
     <script src="structure-role-review.js?v=1"></script>
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
     <script src="matrad-reference.js"></script>
     <script src="planning-objectives.js?v=1"></script>
-    <script src="treatment-analysis.js?v=3"></script>
+    <script src="planning-constraints.js?v=1"></script>
+    <script src="treatment-analysis.js?v=4"></script>
     <script src="dose-import.js?v=1"></script>
+    <script src="patient-cases.js?v=1"></script>
 
 </body>
 </html>

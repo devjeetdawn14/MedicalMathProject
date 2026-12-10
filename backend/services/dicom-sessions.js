@@ -63,6 +63,7 @@ async function createSession() {
 
     const state = {
         id,
+        label: "Research case " + id.slice(0, 8),
         createdAt: new Date().toISOString(),
         status: "uploading",
         files: { ct: [], rtstruct: [] },
@@ -256,6 +257,71 @@ async function importSession(sessionId, runPatientDicomImport) {
     }
 }
 
+async function listSessions() {
+    await fs.mkdir(DATA_ROOT, { recursive: true });
+    const entries = await fs.readdir(DATA_ROOT, { withFileTypes: true });
+    const sessions = [];
+
+    for (const entry of entries) {
+        if (!entry.isDirectory() || !SESSION_PATTERN.test(entry.name)) continue;
+        try {
+            const { state } = await readSession(entry.name);
+            if (state.status !== "imported" || !state.summary) continue;
+
+            sessions.push({
+                id: state.id,
+                label: state.label || "Research case " + state.id.slice(0, 8),
+                status: state.status,
+                createdAt: state.createdAt,
+                importedAt: state.importedAt,
+                ctSliceCount: state.summary.ct?.sliceCount || 0,
+                ctDimensions: state.summary.ct?.dimensionsYXZ || [],
+                structureCount: state.summary.structureCount || 0,
+                planStatus: state.patientPlan?.status || "not_run",
+                hasStructureReview: Boolean(state.roleReview),
+                lastPlanAt: state.patientPlan?.completedAt || null
+            });
+        } catch (error) {
+            // Ignore malformed or partially deleted local session folders.
+            continue;
+        }
+    }
+
+    return sessions.sort((a, b) =>
+        String(b.importedAt || b.createdAt).localeCompare(String(a.importedAt || a.createdAt))
+    );
+}
+
+async function renameSession(sessionId, requestedLabel) {
+    const label = String(requestedLabel || "").trim();
+    if (!label || label.length > 80 || /[\u0000-\u001f\u007f]/.test(label)) {
+        const error = new Error("Use a de-identified research label between 1 and 80 characters.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const { directory, state } = await readSession(sessionId);
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("Only an imported research case can be renamed.");
+        error.statusCode = 409;
+        throw error;
+    }
+    if (activeImports.has(sessionId)) {
+        const error = new Error("A matRad operation is active for this research case.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    state.label = label;
+    state.labelUpdatedAt = new Date().toISOString();
+    await writeSession(directory, state);
+    return {
+        id: state.id,
+        label: state.label,
+        labelUpdatedAt: state.labelUpdatedAt
+    };
+}
+
 async function getSessionSummary(sessionId) {
     const { state } = await readSession(sessionId);
     if (state.status !== "imported" || !state.summary) {
@@ -265,8 +331,10 @@ async function getSessionSummary(sessionId) {
     }
 
     return {
+        label: state.label || "Research case " + state.id.slice(0, 8),
         summary: state.summary,
-        roleReview: state.roleReview || null
+        roleReview: state.roleReview || null,
+        patientPlan: state.patientPlan || null
     };
 }
 
@@ -361,12 +429,122 @@ async function saveStructureRoles(sessionId, submittedRoles) {
             : "No TARGET structure has been assigned. Target-directed planning remains disabled."
     };
 
+    if (state.patientPlan && state.patientPlan.status === "completed") {
+        state.patientPlan.status = "stale";
+        state.patientPlan.staleReason = "Structure roles were changed after this calculation.";
+    }
+
+    if (state.patientPlan && state.patientPlan.status === "completed") {
+        state.patientPlan.status = "stale";
+        state.patientPlan.staleReason = "Structure roles were changed after this calculation.";
+    }
+
     await writeSession(directory, state);
 
     return {
         summary: state.summary,
-        roleReview: state.roleReview
+        roleReview: state.roleReview,
+        patientPlan: state.patientPlan || null
     };
+}
+
+async function runPatientPlan(sessionId, planConfig, runPatientMatRad) {
+    const { directory, state } = await readSession(sessionId);
+
+    if (state.status !== "imported" || !state.summary) {
+        const error = new Error("Import CT and RTSTRUCT successfully before planning.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (!state.roleReview || !state.roleReview.planningReady) {
+        const error = new Error("Review all structure roles and confirm at least one TARGET before planning.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (activeImports.has(sessionId)) {
+        const error = new Error("Another matRad operation is already running for this import session.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const targetRoles = state.roleReview.roles.filter(item => item.role === "TARGET");
+    for (const target of targetRoles) {
+        const structure = state.summary.structures.find(
+            item => String(item.name || "").trim() === String(target.name || "").trim()
+        );
+        if (!structure || !(Number(structure.voxelCount) > 0)) {
+            const error = new Error("TARGET structure has no imported contour voxels: " + target.name);
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    const startedAt = new Date().toISOString();
+    state.patientPlan = {
+        status: "running",
+        startedAt,
+        message: "Imported CT research calculation is running."
+    };
+    await writeSession(directory, state);
+    activeImports.add(sessionId);
+
+    try {
+        const execution = await runPatientMatRad(directory, planConfig, state.roleReview);
+        const logsPath = path.join(directory, "patient_plan", "execution.log");
+        await fs.writeFile(logsPath, execution.logs || "", "utf8");
+
+        state.patientPlan = {
+            status: "completed",
+            startedAt,
+            completedAt: new Date().toISOString(),
+            dataset: state.summary.dataset,
+            plan: execution.results.plan || {},
+            resultsFile: "patient_plan/matRad_results.json",
+            numericResultsFile: "patient_plan/matRad_numeric_results.mat",
+            message: "Imported CT research calculation completed."
+        };
+        await writeSession(directory, state);
+
+        return {
+            patientPlan: state.patientPlan,
+            results: execution.results
+        };
+    } catch (error) {
+        state.patientPlan = {
+            status: "failed",
+            startedAt,
+            completedAt: new Date().toISOString(),
+            message: String(error.message || error).slice(0, 4000)
+        };
+        await writeSession(directory, state);
+        throw error;
+    } finally {
+        activeImports.delete(sessionId);
+    }
+}
+
+async function getPatientPlanResults(sessionId) {
+    const { directory, state } = await readSession(sessionId);
+    if (!state.patientPlan || state.patientPlan.status !== "completed") {
+        const error = new Error("No completed imported CT research calculation is available.");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const resultsPath = path.join(directory, "patient_plan", "matRad_results.json");
+    try {
+        const text = await fs.readFile(resultsPath, "utf8");
+        return JSON.parse(text);
+    } catch (error) {
+        if (error.code === "ENOENT") {
+            const missing = new Error("The saved imported CT planning result file was not found.");
+            missing.statusCode = 404;
+            throw missing;
+        }
+        throw error;
+    }
 }
 
 async function deleteSession(sessionId) {
@@ -381,8 +559,12 @@ async function deleteSession(sessionId) {
 
 module.exports = {
     createSession,
+    listSessions,
+    renameSession,
     storeDicomFile,
     importSession,
     getSessionSummary,
+    runPatientPlan,
+    getPatientPlanResults,
     deleteSession
 };

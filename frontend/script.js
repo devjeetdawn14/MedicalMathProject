@@ -2420,6 +2420,9 @@ $("rtstructFile").addEventListener(
                 "Native matRad import complete: " +
                 result.ct.sliceCount + " CT slices and " +
                 result.structureCount + " structures. Planning remains disabled pending review.";
+            document.dispatchEvent(new CustomEvent("medicalmath:dicom-import-complete", {
+                detail: { sessionId }
+            }));
         } catch (error) {
             console.error("Native matRad DICOM import failed:", error);
             status.textContent = error.message +
@@ -2458,6 +2461,7 @@ $("rtstructFile").addEventListener(
             window.medicalMathStructureRoleReview?.clear();
             deleteButton.hidden = true;
             status.textContent = "Saved matRad import deleted. You can import the current CT + RTSTRUCT again.";
+            document.dispatchEvent(new CustomEvent("medicalmath:dicom-session-deleted"));
         } catch (error) {
             status.textContent = error.message;
             deleteButton.disabled = false;
@@ -2493,7 +2497,8 @@ $("rtstructFile").addEventListener(
                 window.medicalMathStructureRoleReview?.render(
                     result,
                     payload.roleReview || null,
-                    savedSessionId
+                    savedSessionId,
+                    payload.patientPlan || null
                 );
                 status.textContent = "Saved matRad import restored: " +
                     result.ct.sliceCount + " CT slices and " +

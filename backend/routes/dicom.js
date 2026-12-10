@@ -25,14 +25,19 @@ router.use((req, res, next) => {
 
 const {
     createSession,
+    listSessions,
+    renameSession,
     storeDicomFile,
     importSession,
     getSessionSummary,
     saveStructureRoles,
+    runPatientPlan,
+    getPatientPlanResults,
     deleteSession
 } = require("../services/dicom-sessions");
 
-const { runPatientDicomImport } = require("../services/octave");
+const { runPatientDicomImport, runPatientMatRad } = require("../services/octave");
+const { validatePatientPlanConfig } = require("../services/patient-plan-config");
 
 function sendError(res, error) {
     const statusCode = Number.isInteger(error.statusCode)
@@ -44,6 +49,17 @@ function sendError(res, error) {
         message: error.message || "DICOM import request failed."
     });
 }
+
+router.get("/sessions", async (req, res) => {
+    try {
+        res.json({
+            status: "success",
+            sessions: await listSessions()
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
 
 router.post("/sessions", async (req, res) => {
     try {
@@ -104,13 +120,31 @@ router.post("/sessions/:id/import", async (req, res) => {
     }
 });
 
+router.patch("/sessions/:id/label", async (req, res) => {
+    try {
+        const session = await renameSession(
+            req.params.id,
+            req.body && req.body.label
+        );
+        res.json({
+            status: "success",
+            message: "Research case label updated.",
+            session
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
 router.get("/sessions/:id", async (req, res) => {
     try {
         const session = await getSessionSummary(req.params.id);
         res.json({
             status: "success",
+            label: session.label,
             summary: session.summary,
-            roleReview: session.roleReview
+            roleReview: session.roleReview,
+            patientPlan: session.patientPlan
         });
     } catch (error) {
         sendError(res, error);
@@ -130,7 +164,52 @@ router.put("/sessions/:id/roles", async (req, res) => {
                 ? "Structure roles saved. Target-directed planning prerequisites still require review."
                 : "Structure roles saved. A TARGET structure is still required before target-directed planning.",
             summary: session.summary,
-            roleReview: session.roleReview
+            roleReview: session.roleReview,
+            patientPlan: session.patientPlan
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.post("/sessions/:id/plan", async (req, res) => {
+    try {
+        const session = await getSessionSummary(req.params.id);
+        let config;
+        try {
+            config = validatePatientPlanConfig(
+                req.body && req.body.config,
+                session.roleReview,
+                session.summary.structures || []
+            );
+        } catch (validationError) {
+            validationError.statusCode = 400;
+            throw validationError;
+        }
+
+        const execution = await runPatientPlan(
+            req.params.id,
+            config,
+            runPatientMatRad
+        );
+
+        res.json({
+            status: "success",
+            message: "Imported CT research calculation completed.",
+            patientPlan: execution.patientPlan,
+            results: execution.results
+        });
+    } catch (error) {
+        sendError(res, error);
+    }
+});
+
+router.get("/sessions/:id/plan/results", async (req, res) => {
+    try {
+        const results = await getPatientPlanResults(req.params.id);
+        res.json({
+            status: "success",
+            results
         });
     } catch (error) {
         sendError(res, error);

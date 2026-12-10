@@ -1016,6 +1016,9 @@ busy: false,
             objectiveDefinitions: window.medicalMathPlanningObjectives
                 ? window.medicalMathPlanningObjectives.getDefinitions()
                 : [],
+            constraintDefinitions: window.medicalMathPlanningConstraints
+                ? window.medicalMathPlanningConstraints.getDefinitions()
+                : [],
             gantryAngles,
             couchAngles,
             beamletWidthMm: readNumber(
@@ -2105,6 +2108,9 @@ busy: false,
         window.medicalMathPlanningObjectives?.setDefinitions(
             config.objectiveDefinitions || []
         );
+        window.medicalMathPlanningConstraints?.setDefinitions(
+            config.constraintDefinitions || []
+        );
 
         syncObjectiveInputs();
         setStatus("Planning preset loaded into the configuration panel.", "success");
@@ -2314,6 +2320,19 @@ busy: false,
         el.chartUnit.textContent = "Awaiting calculation";
         refreshWorkspaceData();
     }
+
+    window.medicalMathTreatmentAnalysis = {
+        getPlanningConfig: collectPlanningConfig,
+        showExternalResults(results, sourceLabel = "Imported CT + RTSTRUCT") {
+            useResults(results);
+            state.hasRunThisPage = true;
+            setStatus(
+                `Loaded ${structures().length} structures from ${sourceLabel}.`,
+                "success"
+            );
+            el.refreshButton.disabled = false;
+        }
+    };
 
     init();
 })();

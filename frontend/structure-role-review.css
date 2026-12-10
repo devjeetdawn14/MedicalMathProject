@@ -171,3 +171,76 @@
         flex-direction: column;
     }
 }
+
+
+.matrad-patient-plan-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid #dce6eb;
+    border-radius: 4px;
+    background: #f6fafc;
+}
+
+.matrad-patient-plan-actions h4 {
+    margin: 0 0 4px;
+    color: #344a58;
+    font-size: 11px;
+}
+
+.matrad-patient-plan-actions p {
+    margin: 0;
+    color: #75838d;
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+.matrad-patient-plan-actions button {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 8px 12px;
+    border: 1px solid #2f647f;
+    border-radius: 4px;
+    background: #315f79;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.matrad-patient-plan-actions button:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.matrad-patient-plan-status {
+    margin: 9px 0 0;
+    color: #75838d;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.matrad-patient-plan-summary {
+    max-height: 280px;
+    margin-top: 10px;
+    padding: 10px;
+    overflow: auto;
+    border: 1px solid #dce5ea;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #455965;
+    font-size: 9px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .matrad-patient-plan-actions {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

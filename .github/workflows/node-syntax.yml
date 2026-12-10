@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - milestone/dicom-import-to-matrad
+      - feature/patient-planning-consolidated
 
 permissions:
   contents: read
@@ -28,10 +29,13 @@ jobs:
           node --check backend/routes/dicom.js
           node --check backend/services/dicom-sessions.js
           node --check backend/services/octave.js
+          node --check backend/services/patient-plan-config.js
           node --check backend/routes/matrad.js
           node --check frontend/script.js
           node --check frontend/structure-role-review.js
           node --check frontend/treatment-analysis.js
           node --check frontend/planning-objectives.js
+          node --check frontend/planning-constraints.js
+          node --check frontend/patient-cases.js
           node --check frontend/matrad-reference.js
           node --check frontend/dose-import.js

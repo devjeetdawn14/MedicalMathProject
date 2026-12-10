@@ -5,7 +5,7 @@
 (() => {
     "use strict";
 
-    const API = "http://localhost:5000/api/matrad/dicom/sessions";
+    const API = "/api/matrad/dicom/sessions";
     const $ = id => document.getElementById(id);
     const select = $("patientCaseSelect");
     const labelInput = $("patientCaseLabel");

@@ -136,6 +136,7 @@
 
         const metadata = {
             datasetId: String(plan.datasetId),
+            datasetLabel: String(plan.dataset || plan.datasetId),
             gridDimensionsXYZ: gridDimensions.map(Number),
             sampledDimensionsXYZ: sampledDimensions.map(Number),
             axes,
@@ -221,8 +222,7 @@
             project: "Medical Math — same-grid research dose sum",
             plan: {
                 name: "Same-grid dose sum (" + inspected.length + " course contributions)",
-                dataset: inspected[0].preview.datasetLabel ||
-                    inspected[0].name,
+                dataset: inspected[0].metadata.datasetLabel,
                 datasetId: reference.datasetId,
                 numOfFractions: 1,
                 radiationMode: "photons",

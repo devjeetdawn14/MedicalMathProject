@@ -332,7 +332,7 @@
             (runtime.machineEnabledInMedicalMath || "Generic") + " / " +
             (runtime.optimizerEnabledInMedicalMath || "IPOPT") + " / " +
             (runtime.optimizationQuantityEnabledInMedicalMath || "physicalDose") +
-            ". Resource discovery does not switch or enable a calculation mode.";
+            ". Resource discovery is read-only. Imported proton/carbon IMPT is limited to Generic HongPB physical dose and still requires local Octave acceptance.";
         output.appendChild(boundary);
 
         const machineRows = machines.map(machine => [
@@ -391,7 +391,7 @@
         const disclaimer = document.createElement("p");
         disclaimer.className = "ta-research-tool-note";
         disclaimer.textContent =
-            "These are source/class and machine-metadata compatibility checks only. They do not run a dose calculation, validate a treatment plan, commission machine data, verify tissue parameters, or establish clinical suitability. Proton, carbon-ion, biological/RBE and 4D workflows remain disabled until separate end-to-end validation.";
+            "These are source/class and machine-metadata compatibility checks only. They do not run a dose calculation, commission machine data, verify tissue parameters, or establish clinical suitability. Generic proton/carbon physical-dose IMPT and synthetic photon 4D are code-present but pending local end-to-end Octave acceptance. Variable RBE, biological-effect optimization and particle 4D remain disabled. BED/EQD2 are photon-only LQ post-processing.";
         output.appendChild(disclaimer);
     }
 

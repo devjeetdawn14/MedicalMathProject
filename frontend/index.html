@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="app-shell.css?v=2">
     <link rel="stylesheet" href="treatment-analysis.css?v=3">
     <link rel="stylesheet" href="plan-dose-viewer.css?v=1">
+    <link rel="stylesheet" href="volume3d-viewer.css?v=1">
     <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=2">
@@ -911,6 +912,48 @@
             </div>
 
 
+            <section class="volume3d-panel" id="ct-volume-3d" aria-labelledby="ctVolume3DTitle">
+                <div class="volume3d-heading">
+                    <div>
+                        <span class="section-kicker">VOLUME INSPECTION</span>
+                        <h3 id="ctVolume3DTitle">3D CT Volume Rendering</h3>
+                        <p>Explore the loaded CT volume with an interactive volumetric view.</p>
+                    </div>
+                    <span class="ct-badge">WebGL 3D view</span>
+                </div>
+
+                <div class="volume3d-viewer">
+                    <canvas id="ctVolume3DCanvas" aria-label="Interactive three-dimensional CT volume rendering"></canvas>
+                    <div class="volume3d-empty" id="ctVolume3DEmpty">
+                        Load a CT DICOM series to render the volume in 3D.
+                    </div>
+                    <div class="volume3d-hint">Drag to rotate · Scroll to zoom</div>
+                </div>
+
+                <div class="volume3d-controls">
+                    <label>
+                        <span>Window width <output id="ctVolume3DWidthValue">400</output></span>
+                        <input id="ctVolume3DWidth" type="range" min="1" max="3000" step="1" value="400" disabled>
+                    </label>
+                    <label>
+                        <span>Window level <output id="ctVolume3DLevelValue">40</output></span>
+                        <input id="ctVolume3DLevel" type="range" min="-1000" max="1500" step="1" value="40" disabled>
+                    </label>
+                    <label>
+                        <span>Volume opacity <output id="ctVolume3DOpacityValue">85%</output></span>
+                        <input id="ctVolume3DOpacity" type="range" min="10" max="100" step="1" value="85" disabled>
+                    </label>
+                    <button type="button" id="ctVolume3DReset" disabled>Reset 3D view</button>
+                </div>
+                <p class="volume3d-status" id="ctVolume3DStatus" role="status" aria-live="polite">
+                    Waiting for CT volume.
+                </p>
+                <p class="volume3d-disclaimer">
+                    The 3D volume is downsampled for browser performance and is intended for educational/research inspection only.
+                    It does not replace the source CT, DICOM geometry checks, or clinical image review.
+                </p>
+            </section>
+
             <p class="mpr-disclaimer">
                 Reconstructed views are for educational and research purposes.
                 Not intended for clinical diagnosis.
@@ -1690,6 +1733,7 @@
     <script src="planning-constraints.js?v=1"></script>
     <script src="treatment-analysis.js?v=6"></script>
     <script src="plan-dose-viewer.js?v=1"></script>
+    <script src="volume3d-viewer.js?v=1"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>
 

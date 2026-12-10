@@ -121,8 +121,10 @@ exportData.plan.beamletWidthMm = double(pln.propStf.bixelWidth);
 exportData.plan.doseGridResolutionMm = double(pln.propDoseCalc.doseGrid.resolution.x);
 exportData.plan.runSequencing = logical(pln.propSeq.runSequencing);
 exportData.plan.runDAO = logical(pln.propOpt.runDAO);
+exportData.plan.maxIterations = double(pln.propOpt.maxIter);
 
 exportData.plan.objectives = medicalMathConfig.objectives;
+exportData.plan.objectiveDefinitions = medicalMathConfig.objectiveDefinitions;
 exportData.plan.objectiveDoseConvention = ...
     'Objective dose parameters are per-fraction Gy.';
 doseMetricNames = {

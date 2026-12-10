@@ -95,6 +95,17 @@ for structureIndex = 1:size(cst, 1)
     item.type = char(cst{structureIndex, 3});
     item.voxelCount = double(voxelCount);
     item.volumeMl = double(voxelCount * voxelVolumeMl);
+    structureMetadata = cst{structureIndex, 5};
+    if isstruct(structureMetadata) && isfield(structureMetadata, 'alphaX') && ...
+            isnumeric(structureMetadata.alphaX) && isscalar(structureMetadata.alphaX) && ...
+            isfinite(structureMetadata.alphaX) && structureMetadata.alphaX > 0
+        item.alphaX = double(structureMetadata.alphaX);
+    end
+    if isstruct(structureMetadata) && isfield(structureMetadata, 'betaX') && ...
+            isnumeric(structureMetadata.betaX) && isscalar(structureMetadata.betaX) && ...
+            isfinite(structureMetadata.betaX) && structureMetadata.betaX > 0
+        item.betaX = double(structureMetadata.betaX);
+    end
     structures(end + 1) = item;
 end
 

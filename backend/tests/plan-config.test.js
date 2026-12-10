@@ -207,7 +207,7 @@ test("imported-patient planning accepts Generic physical-dose photon, proton and
             args.roleReview,
             args.structures
         ),
-        /Generic matRad base data only/
+        /matRad Generic base data only/
     );
     assert.throws(
         () => validatePatientPlanConfig(

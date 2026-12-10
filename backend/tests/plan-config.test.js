@@ -338,3 +338,20 @@ test("imported plan angles and sequencing dependencies are validated", () => {
         /requires MLC sequencing/
     );
 });
+
+
+test("TG-119 batch protects the matRad_Config root-property regression", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const batchPath = path.join(__dirname, "..", "workflows", "matRad_batch.m");
+    const source = fs.readFileSync(batchPath, "utf8");
+
+    assert.match(
+        source,
+        /isprop\(matRadRuntimeConfig,\s*'matRadRoot'\)/
+    );
+    assert.doesNotMatch(
+        source,
+        /isfield\(matRadRuntimeConfig,\s*'matRadRoot'\)/
+    );
+});

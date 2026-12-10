@@ -173,7 +173,12 @@ if syntheticMotion.enabled
     fourDMetadata.amplitudeMmXYZ = amplitudeMm;
     fourDMetadata.dvftype = 'pull';
     fourDMetadata.deliveryModel = 'Uniform distribution of optimized beamlet weights over synthetic motion phases.';
-    fourDMetadata.note = 'Synthetic sinusoidal motion only. This is not measured patient motion, a measured 4D CT or a clinical dose assessment.';
+    fourDMetadata.optimizationModel = ...
+        'Nominal photon fluence optimization; this is not robust-motion optimization.';
+    fourDMetadata.accumulationDomain = ...
+        'Union of the reviewed TARGET/OAR structure masks; voxels outside that union are not accumulated.';
+    fourDMetadata.note = ...
+        'Synthetic sinusoidal motion only. This is not measured patient motion, measured 4D CT, robust-motion optimization or a clinical dose assessment.';
 end
 
 targetIndices = find(strcmp(cst(:, 3), 'TARGET'));

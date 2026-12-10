@@ -361,6 +361,22 @@
             return;
         }
 
+        const readSyntheticNumber = (id, fallback) => {
+            const field = document.getElementById(id);
+            const value = field ? Number(field.value) : fallback;
+            return Number.isFinite(value) ? value : fallback;
+        };
+        config.syntheticMotion = {
+            enabled: Boolean(document.getElementById("taSyntheticFourDEnabled")?.checked),
+            phaseCount: readSyntheticNumber("taSyntheticFourDPhases", 5),
+            motionPeriodSeconds: readSyntheticNumber("taSyntheticFourDPeriod", 2.5),
+            amplitudeMmXYZ: [
+                readSyntheticNumber("taSyntheticFourDAmplitudeX", 5),
+                readSyntheticNumber("taSyntheticFourDAmplitudeY", 0),
+                readSyntheticNumber("taSyntheticFourDAmplitudeZ", 0)
+            ]
+        };
+
         runningPlan = true;
         runPlanButton.disabled = true;
         const originalLabel = runPlanButton.textContent;

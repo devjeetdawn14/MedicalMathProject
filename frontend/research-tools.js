@@ -334,7 +334,7 @@
             (runtime.machineEnabledInMedicalMath || "Generic") + " / " +
             (runtime.optimizerEnabledInMedicalMath || "IPOPT") + " / " +
             (runtime.optimizationQuantityEnabledInMedicalMath || "physicalDose") +
-            ". Resource discovery is read-only. Imported proton/carbon IMPT is limited to Generic HongPB physical dose and still requires local Octave acceptance.";
+            ". Compatible biological models are discovered per installed machine file. Resource inspection is read-only; staged copies are not automatically used for planning.";
         output.appendChild(boundary);
 
         const machineRows = machines.map(machine => [
@@ -393,7 +393,7 @@
         const disclaimer = document.createElement("p");
         disclaimer.className = "ta-research-tool-note";
         disclaimer.textContent =
-            "These are source/class and machine-metadata compatibility checks only. They do not run a dose calculation, commission machine data, verify tissue parameters, or establish clinical suitability. Generic proton/carbon physical-dose IMPT and synthetic photon 4D are code-present but pending local end-to-end Octave acceptance. Variable RBE, biological-effect optimization and particle 4D remain disabled. BED/EQD2 are photon-only LQ post-processing.";
+            "Machine and model discovery checks source classes and required quantities; they do not run a dose calculation or commission base data. Imported Generic proton/carbon plans can request biological models only when the installed machine file reports the model's required quantities. Photon LQ and selected particle biological calculations are code-present but require local Octave acceptance and independent research-reference checks. Staged machine files are immutable review copies, and biological tissue profiles are drafts rather than commissioned kernels.";
         output.appendChild(disclaimer);
     }
 

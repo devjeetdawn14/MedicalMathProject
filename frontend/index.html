@@ -584,9 +584,32 @@
                                 <input id="taPatientLongitudinalSpotSpacing" type="number"
                                     min="1" max="20" step="0.5" value="5" disabled>
                             </label>
+                            <label>
+                                <span>Biological model</span>
+                                <select id="taPatientBioModel">
+                                    <option value="none">None (physical dose only)</option>
+                                    <option value="MCN" hidden disabled>MCN — McNamara (protons)</option>
+                                    <option value="WED" hidden disabled>WED — Wedenberg (protons)</option>
+                                    <option value="CAR" hidden disabled>CAR — Carabe (protons)</option>
+                                    <option value="LEM" hidden disabled>LEM — Local Effect Model (carbon)</option>
+                                    <option value="MKM" hidden disabled>MKM — Microdosimetric Kinetic Model</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Optimization quantity</span>
+                                <select id="taPatientOptimizationQuantity">
+                                    <option value="physicalDose">Physical dose</option>
+                                    <option value="RBExDose">RBE-weighted dose</option>
+                                    <option value="effect">Biological effect</option>
+                                    <option value="BED">Biologically effective dose (BED)</option>
+                                </select>
+                            </label>
                         </div>
+                        <p id="taPatientBioModelStatus" class="matrad-role-review-note" role="status" aria-live="polite">
+                            The Research Support inventory determines which biological models are compatible with the installed Generic machine data. For photons, LQ calculations use the reviewed AlphaX/BetaX tissue values.
+                        </p>
                         <p class="matrad-role-review-note">
-                            Particle modes use matRad 3.2.3 Generic proton/carbon base data and the analytical Hong particle pencil-beam engine. They calculate physical dose only; MLC sequencing, DAO, RBE and biological optimization remain disabled. Generic research data are not commissioned machine data.
+                            Proton/carbon modes use matRad's HongPB analytical particle pencil-beam engine. Variable RBE and effect calculations use the selected matRad biological model only when its machine quantities are available. Generic research base data are not commissioned machine data. Results are educational/research only.
                         </p>
                     </div>
                     <div class="matrad-patient-plan-actions">
@@ -1980,7 +2003,7 @@
         </div>
     </div>
 
-    <script src="structure-role-review.js?v=4"></script>
+    <script src="structure-role-review.js?v=5"></script>
     <script src="script.js?v=6"></script>
     <script src="matrad-reference.js"></script>
     <script src="planning-objectives.js?v=1"></script>

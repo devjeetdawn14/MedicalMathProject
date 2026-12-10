@@ -258,6 +258,52 @@ fprintf('MEDICALMATH_STAGE|fluence_optimization|Optimizing beam fluence using th
 fflush(stdout);
 resultGUI  = matRad_fluenceOptimization(dij,cst,pln);
 
+% Optional independent forward-dose pass from the optimized fluence weights.
+% This recalculates physical dose through the selected dose engine rather
+% than multiplying the already computed dose-influence matrix.
+forwardDoseVerification = struct();
+forwardDoseVerification.requested = logical(medicalMathConfig.runForwardDoseCheck);
+forwardDoseVerification.completed = false;
+forwardDoseVerification.comparison = 'not_requested';
+
+if forwardDoseVerification.requested
+    fprintf('MEDICALMATH_STAGE|forward_dose|Recalculating dose directly from optimized fluence weights.\\n');
+    fflush(stdout);
+
+    if ~isfield(resultGUI, 'wUnsequenced') || isempty(resultGUI.wUnsequenced)
+        error('Forward-dose verification requested, but optimized fluence weights are unavailable.');
+    end
+
+    forwardEngine = DoseEngines.matRad_DoseEngineBase.getEngineFromPln(pln);
+    forwardResult = forwardEngine.calcDoseForward(ct, cst, stf, resultGUI.wUnsequenced);
+
+    if ~isfield(forwardResult, 'physicalDose') || ...
+            ~isequal(size(forwardResult.physicalDose), size(resultGUI.physicalDose))
+        error('Independent forward-dose result does not match the optimized dose-grid dimensions.');
+    end
+
+    referenceDose = double(resultGUI.physicalDose(:));
+    recalculatedDose = double(forwardResult.physicalDose(:));
+    finiteMask = isfinite(referenceDose) & isfinite(recalculatedDose);
+
+    if ~any(finiteMask)
+        error('Forward-dose verification produced no finite voxel values.');
+    end
+
+    difference = recalculatedDose(finiteMask) - referenceDose(finiteMask);
+    referenceMaximum = max(abs(referenceDose(finiteMask)));
+    forwardDoseVerification.completed = true;
+    forwardDoseVerification.comparison = 'optimized influence-matrix dose versus independent forward dose';
+    forwardDoseVerification.finiteVoxelCount = double(nnz(finiteMask));
+    forwardDoseVerification.meanAbsoluteDifferenceGy = double(mean(abs(difference)));
+    forwardDoseVerification.maximumAbsoluteDifferenceGy = double(max(abs(difference)));
+    forwardDoseVerification.rootMeanSquareDifferenceGy = double(sqrt(mean(difference .^ 2)));
+    forwardDoseVerification.normalizedRmsDifferencePercent = ...
+        double(100 * forwardDoseVerification.rootMeanSquareDifferenceGy / max(referenceMaximum, 1e-12));
+    forwardDoseVerification.referenceMaximumDoseGy = double(referenceMaximum);
+end
+
+
 %% sequencing (optional)
 if logical(medicalMathConfig.runSequencing)
     fprintf('MEDICALMATH_STAGE|sequencing|Running multileaf collimator sequencing.\n');

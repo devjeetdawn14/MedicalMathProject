@@ -179,7 +179,7 @@ function startFrontendServer(options = {}) {
         throw new Error("Frontend port must be an integer between 1 and 65535.");
     }
 
-    const server = createFrontendServer();
+    const server = createFrontendServer(options);
     server.listen(port, host, () => {
         console.log("Medical Math frontend running at http://" + host + ":" + port);
     });

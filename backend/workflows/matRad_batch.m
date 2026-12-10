@@ -37,6 +37,7 @@ medicalMathConfig.doseGridResolutionMm = 5;
 medicalMathConfig.optimizer = 'IPOPT';
 medicalMathConfig.quantityOpt = 'physicalDose';
 medicalMathConfig.runSequencing = true;
+medicalMathConfig.sequencingLevel = 5;
 medicalMathConfig.runDAO = false;
 
 medicalMathConfig.objectives = struct();
@@ -66,7 +67,7 @@ if exist(configPath, 'file')
             'radiationMode', 'machine', ...
             'gantryAngles', 'couchAngles', 'beamletWidthMm', ...
             'doseGridResolutionMm', 'optimizer', 'quantityOpt', ...
-            'runSequencing', 'runDAO', 'runForwardDoseCheck', 'objectives'
+            'runSequencing', 'sequencingLevel', 'runDAO', 'runForwardDoseCheck', 'objectives'
         };
 
         for configIndex = 1:numel(requiredFields)
@@ -124,6 +125,8 @@ pln.propOpt.optimizer = struct( ...
         'tol', double(medicalMathConfig.convergenceTolerance)));
 pln.propOpt.runDAO = logical(medicalMathConfig.runDAO);
 pln.propSeq.runSequencing = logical(medicalMathConfig.runSequencing);
+% matRad 3.2.3 reads the number of MLC stratification levels here.
+pln.propSeq.sequencingLevel = double(medicalMathConfig.sequencingLevel);
 
 % Optional generic objective definitions.
 % When one or more generic entries are supplied, they replace the

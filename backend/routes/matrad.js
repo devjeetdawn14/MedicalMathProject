@@ -29,6 +29,7 @@ const DEFAULT_PLAN = {
     optimizer: "IPOPT",
     quantityOpt: "physicalDose",
     runSequencing: true,
+    sequencingLevel: 5,
     runDAO: false,
     runForwardDoseCheck: false,
     objectives: {
@@ -300,6 +301,13 @@ function validatePlan(input) {
         optimizer: "IPOPT",
         quantityOpt: "physicalDose",
         runSequencing,
+        sequencingLevel: numberInRange(
+            body.sequencingLevel ?? DEFAULT_PLAN.sequencingLevel,
+            "MLC sequencing stratification levels",
+            1,
+            50,
+            true
+        ),
         runDAO,
         runForwardDoseCheck: body.runForwardDoseCheck ?? false,
         objectives: {
@@ -341,6 +349,12 @@ router.get("/status", (req, res) => {
                 "eud"
             ],
             doseCalculations: { influenceMatrix: true, forwardDose: true, forwardDoseVerification: true },
+            sequencing: {
+                enabledForPhotonPlans: true,
+                minimumStratificationLevels: 1,
+                maximumStratificationLevels: 50,
+                defaultStratificationLevels: 5
+            },
             dataset: "TG-119"
         }
     });

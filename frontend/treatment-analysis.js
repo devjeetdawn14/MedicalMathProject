@@ -1197,6 +1197,9 @@ busy: false,
             optimizer: $("taConfigOptimizer").value,
             quantityOpt: "physicalDose",
             runSequencing: $("taConfigSequencing").checked,
+            sequencingLevel: readNumber(
+                "taConfigSequencingLevel", "MLC sequencing stratification levels", 1, 50, true
+            ),
             runDAO: $("taConfigDAO").checked,
             runForwardDoseCheck: $("taConfigForwardDoseCheck").checked,
             objectives: {
@@ -1777,6 +1780,7 @@ busy: false,
             ["Dose-grid resolution (mm)",
                 planA.doseGridResolutionMm, planB.doseGridResolutionMm],
             ["MLC sequencing", planA.runSequencing, planB.runSequencing],
+            ["MLC stratification levels", planA.sequencingLevel, planB.sequencingLevel],
             ["DAO", planA.runDAO, planB.runDAO]
         ];
 
@@ -2257,6 +2261,7 @@ busy: false,
         $("taConfigGantry").value = (config.gantryAngles || [0, 72, 144, 216, 288]).join(", ");
         $("taConfigCouch").value = (config.couchAngles || [0, 0, 0, 0, 0]).join(", ");
         $("taConfigSequencing").checked = config.runSequencing !== false;
+        $("taConfigSequencingLevel").value = config.sequencingLevel ?? 5;
         $("taConfigDAO").checked = config.runDAO === true;
 
         const target = config.objectives && config.objectives.target

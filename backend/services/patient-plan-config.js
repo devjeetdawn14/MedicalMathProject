@@ -292,6 +292,13 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         optimizer: "IPOPT",
         quantityOpt: "physicalDose",
         runSequencing,
+        sequencingLevel: numberInRange(
+            body.sequencingLevel ?? 5,
+            "MLC sequencing stratification levels",
+            1,
+            50,
+            true
+        ),
         runDAO,
         runForwardDoseCheck: body.runForwardDoseCheck ?? false,
         objectiveDefinitions,

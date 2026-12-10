@@ -172,6 +172,7 @@ exportData.plan.couchAngles = double(pln.propStf.couchAngles);
 exportData.plan.beamletWidthMm = double(pln.propStf.bixelWidth);
 exportData.plan.doseGridResolutionMm = double(pln.propDoseCalc.doseGrid.resolution.x);
 exportData.plan.runSequencing = logical(pln.propSeq.runSequencing);
+exportData.plan.sequencingLevel = double(pln.propSeq.sequencingLevel);
 exportData.plan.runDAO = logical(pln.propOpt.runDAO);
 exportData.plan.maxIterations = double(pln.propOpt.maxIter);
 if exist('medicalMathConfig', 'var') && ...

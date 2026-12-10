@@ -302,6 +302,27 @@ busy: false,
         el.radiationMode.textContent = plan.radiationMode || "â€”";
         el.optimizer.textContent = plan.optimizer || "â€”";
 
+        const machine = $("taMachine");
+        const doseEngine = $("taDoseEngine");
+        const spotSpacing = $("taSpotSpacing");
+        if (machine) machine.textContent = plan.machine || "—";
+        if (doseEngine) doseEngine.textContent = plan.doseEngine || "—";
+        if (spotSpacing) {
+            const lateralLabel = String(plan.radiationMode || "").toLowerCase() === "photons"
+                ? "Beamlet"
+                : "Lateral spot";
+            const lateral = Number(plan.lateralSpotOrBeamletSpacingMm);
+            const longitudinal = Number(plan.longitudinalSpotSpacingMm);
+            const spacingParts = [];
+            if (Number.isFinite(lateral) && lateral > 0) {
+                spacingParts.push(lateralLabel + " " + lateral.toFixed(1) + " mm");
+            }
+            if (Number.isFinite(longitudinal) && longitudinal > 0) {
+                spacingParts.push("Longitudinal " + longitudinal.toFixed(1) + " mm");
+            }
+            spotSpacing.textContent = spacingParts.join(" / ") || "—";
+        }
+
         if (provenance.patientSpecific === false) {
             el.provenance.textContent =
                 "These results were generated using the TG-119 demonstration dataset in matRad. " +

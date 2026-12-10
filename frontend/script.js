@@ -2878,8 +2878,24 @@ $("rtstructFile").addEventListener(
         if (nav && activeLink) {
             if (hash === "#dashboard") {
                 nav.scrollTop = 0;
+                nav.scrollLeft = 0;
             } else {
-                activeLink.scrollIntoView({ block: "nearest", inline: "nearest" });
+                // Keep the active navigation entry visible without scrolling
+                // the document away from the selected section anchor.
+                const navRect = nav.getBoundingClientRect();
+                const linkRect = activeLink.getBoundingClientRect();
+
+                if (linkRect.top < navRect.top) {
+                    nav.scrollTop -= navRect.top - linkRect.top;
+                } else if (linkRect.bottom > navRect.bottom) {
+                    nav.scrollTop += linkRect.bottom - navRect.bottom;
+                }
+
+                if (linkRect.left < navRect.left) {
+                    nav.scrollLeft -= navRect.left - linkRect.left;
+                } else if (linkRect.right > navRect.right) {
+                    nav.scrollLeft += linkRect.right - navRect.right;
+                }
             }
         }
     }

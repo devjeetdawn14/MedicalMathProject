@@ -489,13 +489,13 @@ function runPatientPlanningProcess(sessionDirectory, planConfig, roleReview) {
         }
 
         function parseProgressLine(line) {
-            const match = line.trim().match(/^MEDICALMATH_STAGE\\|([a-z0-9_-]+)\\|(.+)$/i);
+            const match = line.trim().match(/^MEDICALMATH_STAGE\|([a-z0-9_-]+)\|(.+)$/i);
             if (match) updateExecutionStage(match[1], match[2]);
         }
 
         function consumeProgress(data) {
             progressBuffer += data;
-            const lines = progressBuffer.split(/\\r?\\n/);
+            const lines = progressBuffer.split(/\r?\n/);
             progressBuffer = lines.pop() || "";
             lines.forEach(parseProgressLine);
         }
@@ -544,7 +544,7 @@ function runPatientPlanningProcess(sessionDirectory, planConfig, roleReview) {
                     roleReview
                 }, null, 2), "utf8");
 
-                const matRadPath = MATRAD_ROOT.replace(/\\\\/g, "/");
+                const matRadPath = MATRAD_ROOT.replace(/\\/g, "/");
                 const octaveCode = [
                     "cd('" + matRadPath + "')",
                     "addpath(genpath(pwd))",

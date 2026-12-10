@@ -345,6 +345,8 @@
             (machine.availableSteeringGenerators || []).join(", "),
             (machine.availableDoseEngines || []).join(", "),
             (machine.availableBiologicalModels || []).join(", "),
+            (machine.providedBiologicalQuantities || []).join(", "),
+            (machine.biologicalKernelFields || []).join(", "),
             machine.loadError || machine.doseEngineDiscoveryError ||
                 machine.steeringGeneratorDiscoveryError ||
                 machine.biologicalModelDiscoveryError || ""
@@ -355,7 +357,8 @@
         output.appendChild(machineHeading);
         output.appendChild(makeTable([
             "Mode", "Machine", "File", "Load", "Steering generators",
-            "Dose engines", "Compatible biological models", "Warnings"
+            "Dose engines", "Compatible biological models", "Machine quantities",
+            "Detected biological kernel fields", "Warnings"
         ], machineRows));
 
         const modeRows = modalities.map(mode => [
@@ -395,6 +398,18 @@
         disclaimer.textContent =
             "Machine and model discovery checks source classes and required quantities; they do not run a dose calculation or commission base data. Imported Generic proton/carbon plans can request biological models only when the installed machine file reports the model's required quantities. Photon LQ and selected particle biological calculations are code-present but require local Octave acceptance and independent research-reference checks. Staged machine files are immutable review copies, and biological tissue profiles are drafts rather than commissioned kernels.";
         output.appendChild(disclaimer);
+
+        const physicalManagement = physical.management || {};
+        const biologicalManagement = biological.management || {};
+        const managementNote = document.createElement("p");
+        managementNote.className = "ta-research-tool-note";
+        managementNote.textContent =
+            "Base-data manager: machine staging " +
+            (physicalManagement.stagingSupported ? "available" : "unavailable") +
+            " (source immutable; staged copies are not active in matRad). Biological tissue profiles " +
+            (biologicalManagement.tissueProfilesSupported ? "available as local drafts" : "unavailable") +
+            "; biological kernel editing/commissioning is not supported.";
+        output.appendChild(managementNote);
     }
 
     function managerStatus(message, kind) {

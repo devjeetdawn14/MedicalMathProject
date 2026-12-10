@@ -83,7 +83,21 @@ function createFrontendServer() {
                 "Content-Length": stat.size,
                 "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff",
-                "Referrer-Policy": "no-referrer"
+                "Referrer-Policy": "no-referrer",
+                "X-Frame-Options": "DENY",
+                "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+                "Content-Security-Policy": [
+                    "default-src 'self'",
+                    "script-src 'self' https://unpkg.com 'unsafe-inline'",
+                    "style-src 'self' 'unsafe-inline'",
+                    "img-src 'self' data: blob:",
+                    "font-src 'self' data:",
+                    "connect-src 'self' http://localhost:5000 http://127.0.0.1:5000",
+                    "worker-src 'self' blob:",
+                    "object-src 'none'",
+                    "base-uri 'self'",
+                    "frame-ancestors 'none'"
+                ].join("; ")
             });
 
             if (request.method === "HEAD") {

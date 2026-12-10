@@ -14,12 +14,12 @@ inventory.matRadRoot = char(matRad_cfg.matRadSrcRoot);
 inventory.runtime = struct();
 inventory.runtime.matRadVersion = '3.2.3 expected by Medical Math';
 inventory.runtime.matRadIsOctave = logical(matRad_cfg.isOctave);
-inventory.runtime.radiationModeEnabledInMedicalMath = 'photons';
+inventory.runtime.radiationModeEnabledInMedicalMath = 'photons (bundled datasets); photons, protons and carbon (imported CT + RTSTRUCT research path)';
 inventory.runtime.machineEnabledInMedicalMath = 'Generic';
 inventory.runtime.optimizerEnabledInMedicalMath = 'IPOPT';
 inventory.runtime.optimizationQuantityEnabledInMedicalMath = 'physicalDose';
 inventory.runtime.note = ...
-    'Capability discovery is read-only and does not enable additional calculation modes in Medical Math.';
+    'Only physical-dose IPOPT optimization is used. Imported proton/carbon modes use Generic base data and HongPB; no RBE, LET, biological optimization, particle 4D or machine commissioning is enabled.';
 
 inventory.physicalBaseData = struct();
 inventory.physicalBaseData.availableMachineFiles = {};
@@ -33,7 +33,7 @@ inventory.physicalBaseData.genericHasAlphaX = false;
 inventory.physicalBaseData.genericHasBetaX = false;
 inventory.physicalBaseData.genericLoadError = '';
 inventory.physicalBaseData.note = ...
-    'Machine data is inspected but never edited, commissioned, calibrated or selected for treatment planning by this inventory.';
+    'Machine data is inspected but never edited, commissioned or calibrated by this inventory. Imported particle research mode can select Generic proton/carbon data for physical-dose HongPB calculations only.';
 
 inventory.biologicalModelRegistry = struct();
 inventory.biologicalModelRegistry.available = false;

@@ -1446,18 +1446,24 @@ busy: false,
                 results = refreshed.results;
             }
 
+            showExecutionLog(
+                "Latest calculation output",
+                payload.logs || payload.message || "matRad completed without captured console output."
+            );
             useResults(results);
             state.hasRunThisPage = true;
             setStatus(
                 `Calculation completed. ${structures().length} structures are now available for analysis.`,
                 "success"
-            );            try {
+            );
+            try {
                 await refreshWorkspaceHistory();
             } catch (_) {
                 // Calculation succeeded; history refresh can be retried separately.
             }
         } catch (error) {
             setStatus(`Calculation failed: ${error.message}`, "error");
+            showExecutionLog("Failed calculation output", error.message);
 
             $("taExecutionStage").textContent = "Calculation failed.";
             $("taExecutionDiagnostics").hidden = false;
@@ -2394,20 +2400,53 @@ busy: false,
         }
     }
 
-    async function showRunLogs(id) {
+    function showExecutionLog(title, content) {
         const panel = $("taRunLogsPanel");
         const output = $("taRunLogsOutput");
-        const title = $("taRunLogsTitle");
+        if (!panel || !output) return;
 
+        $("taRunLogsTitle").textContent = title || "Execution output";
+        output.textContent = String(content || "No execution output was recorded.");
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    async function copyExecutionLog() {
+        const content = $("taRunLogsOutput").textContent || "";
+        try {
+            if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+                throw new Error("Clipboard access is unavailable in this browser context.");
+            }
+            await navigator.clipboard.writeText(content);
+            setStatus("Execution output copied to the clipboard.", "success");
+        } catch (error) {
+            setStatus("Could not copy execution output: " + error.message, "error");
+        }
+    }
+
+    function downloadExecutionLog() {
+        const content = $("taRunLogsOutput").textContent || "";
+        const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        link.href = url;
+        link.download = "medical-math-execution-" + stamp + ".txt";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function showRunLogs(id) {
         try {
             const payload = await workspaceRequest(
                 `/history/${encodeURIComponent(id)}/logs`
             );
-
-            title.textContent = "Execution log";
-            output.textContent = payload.logs || "No execution output was recorded.";
-            panel.hidden = false;
-            panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            showExecutionLog(
+                "Archived calculation output",
+                payload.logs || "No execution output was recorded."
+            );
         } catch (error) {
             setStatus(`Could not load execution log: ${error.message}`, "error");
         }
@@ -2464,6 +2503,8 @@ busy: false,
         $("taCloseLogsButton").addEventListener("click", () => {
             $("taRunLogsPanel").hidden = true;
         });
+        $("taCopyLogsButton").addEventListener("click", copyExecutionLog);
+        $("taDownloadLogsButton").addEventListener("click", downloadExecutionLog);
         $("taCompareButton").addEventListener("click", compareSavedPlans);
         $("taCompareStructure").addEventListener("change", drawComparisonDVH);
         $("taCompareDoseScale").addEventListener("change", () => {

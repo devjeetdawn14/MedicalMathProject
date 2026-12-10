@@ -219,6 +219,7 @@ The imaging workspace can send the already validated browser-loaded CT series an
 4. The backend streams the CT slices and the single RTSTRUCT into a temporary local session, then invokes the native matRad DICOM importer.
 5. matRad converts the CT into its native CT representation and converts RTSTRUCT contours into a native structure set (cst).
 6. The page displays CT geometry and a summary of the imported structures.
+7. Review every imported structure as TARGET, OAR or Ignore, then save the role review to the local import session.
 
 ### API routes
 
@@ -226,7 +227,8 @@ The imaging workspace can send the already validated browser-loaded CT series an
 - PUT /api/matrad/dicom/sessions/:id/files/ct/:index — stream one CT DICOM file (application/dicom).
 - PUT /api/matrad/dicom/sessions/:id/files/rtstruct/0 — stream the RTSTRUCT.
 - POST /api/matrad/dicom/sessions/:id/import — run matRad's native DICOM importer.
-- GET /api/matrad/dicom/sessions/:id — retrieve the import summary.
+- GET /api/matrad/dicom/sessions/:id — retrieve the import summary and any saved role review.
+- PUT /api/matrad/dicom/sessions/:id/roles — save explicit TARGET/OAR/IGNORE assignments for every imported structure.
 - DELETE /api/matrad/dicom/sessions/:id — delete the saved imported dataset and session.
 
 ### Data handling and limits
@@ -237,9 +239,11 @@ The imaging workspace can send the already validated browser-loaded CT series an
 - On successful import, raw DICOM upload files are deleted. The imported CT/structure MAT file and summary remain under backend/data/dicom-imports/ until **Delete saved import** is used. This directory is ignored by Git. The summary retains ROI names; do not use identifying text as an ROI name.
 - The workflow removes the full DICOM metadata struct and PatientName/PatientID fields from the retained matRad CT object before saving it. Structure names are preserved and may themselves contain user-entered identifying text. The source DICOM is still processed locally by Octave during import.
 - The import result includes CT dimensions, spacing, origin, structure names, initial matRad target/OAR classification, voxel counts, and approximate volumes.
+- Explicit structure-role assignments are stored in session.json with a review timestamp. They do not modify the original DICOM or patient_data.mat; the future planning workflow must apply the reviewed roles to a working cst copy.
+- A role review is marked ready for further planning review only when at least one structure is assigned TARGET. This does not enable treatment planning by itself.
 
 ### Important planning boundary
 
-This milestone is **import and inspection only**. It does not run dose calculation, inverse planning, MLC sequencing, or DAO with the imported patient dataset. matRad's DICOM importer initially infers TARGET/OAR roles from ROI names; these assignments must be reviewed and explicitly confirmed before patient-specific planning is implemented. The tested TG-119 planning workflow remains separate and unchanged.
+This milestone covers native import, structure inspection, and explicit role-review metadata only. It does not run dose calculation, inverse planning, MLC sequencing, or DAO with the imported patient dataset. Reviewed roles are not applied to the stored MAT file in this milestone; a separate planning workflow must load the MAT file, apply the reviewed roles to a working cst copy, and enforce planning prerequisites. The TG-119 planning workflow remains separate and unchanged.
 
-The DICOM import workflow has not yet been validated on the local Windows installation. Run the Node syntax checks and perform an import using a de-identified research dataset before treating it as validated.
+The importer and native MAT structure data have been exercised on the local Windows installation. Client acceptance testing of the broader workflow remains separate. Medical Math is an educational/research prototype and is not clinically validated.

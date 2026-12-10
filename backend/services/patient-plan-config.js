@@ -139,11 +139,12 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         ? input
         : {};
 
-    if (body.radiationMode !== undefined && body.radiationMode !== "photons") {
-        throw new Error("The imported-dataset planning workflow currently supports photons only.");
+    const radiationMode = String(body.radiationMode || "photons").toLowerCase();
+    if (!["photons", "protons", "carbon"].includes(radiationMode)) {
+        throw new Error("Imported research planning supports photons, protons or carbon with Generic matRad base data only.");
     }
     if (body.machine !== undefined && body.machine !== "Generic") {
-        throw new Error("The imported-dataset planning workflow currently supports the Generic photon machine only.");
+        throw new Error("Imported research planning currently supports matRad Generic base data only.");
     }
     if (body.optimizer !== undefined && body.optimizer !== "IPOPT") {
         throw new Error("Only IPOPT is enabled in the current GNU Octave configuration.");
@@ -202,6 +203,9 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         syntheticMotion.amplitudeMmXYZ.every(value => value === 0)) {
         throw new Error("Synthetic 4D motion requires a non-zero displacement amplitude.");
     }
+    if (syntheticMotion.enabled && radiationMode !== "photons") {
+        throw new Error("Synthetic 4D motion is currently limited to the photon research workflow.");
+    }
 
     if (!roleReview || !Array.isArray(roleReview.roles) || roleReview.roles.length !== structures.length) {
         throw new Error("Review and save the role of every imported structure before planning.");
@@ -249,11 +253,16 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         throw new Error("The selected TARGET structure has no imported voxels: " + targetMaskMissing.name + ".");
     }
 
-    const runSequencing = body.runSequencing ?? true;
-    const runDAO = body.runDAO ?? false;
-    if (typeof runSequencing !== "boolean" || typeof runDAO !== "boolean") {
+    const requestedSequencing = body.runSequencing ?? (radiationMode === "photons");
+    const requestedDAO = body.runDAO ?? false;
+    if (typeof requestedSequencing !== "boolean" || typeof requestedDAO !== "boolean") {
         throw new Error("runSequencing and runDAO must be true or false.");
     }
+    if (radiationMode !== "photons" && (requestedSequencing || requestedDAO)) {
+        throw new Error("Particle IMPT uses pencil-beam spots and does not support photon MLC sequencing or DAO.");
+    }
+    const runSequencing = radiationMode === "photons" && requestedSequencing;
+    const runDAO = radiationMode === "photons" && requestedDAO;
     if (runDAO && !runSequencing) {
         throw new Error("Direct Aperture Optimization requires MLC sequencing to be enabled.");
     }
@@ -320,7 +329,7 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     }
 
     return {
-        radiationMode: "photons",
+        radiationMode,
         machine: "Generic",
         numOfFractions: numberInRange(body.numOfFractions ?? 30, "Number of fractions", 1, 100, true),
         maxIterations: numberInRange(body.maxIterations ?? 500, "Maximum optimizer iterations", 1, 10000, true),
@@ -332,7 +341,13 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         ),
         gantryAngles,
         couchAngles,
-        beamletWidthMm: numberInRange(body.beamletWidthMm ?? 5, "Beamlet width", 1, 20),
+        beamletWidthMm: numberInRange(body.beamletWidthMm ?? 5, "Beamlet width / lateral spot spacing", 1, 20),
+        longitudinalSpotSpacingMm: numberInRange(
+            body.longitudinalSpotSpacingMm ?? 5,
+            "Longitudinal particle spot spacing",
+            1,
+            20
+        ),
         doseGridResolutionMm: numberInRange(body.doseGridResolutionMm ?? 5, "Dose-grid resolution", 1, 20),
         isocenterMm,
         optimizer: "IPOPT",

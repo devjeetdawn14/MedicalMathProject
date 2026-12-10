@@ -747,9 +747,6 @@
         $("taSaveBioProfileButton")?.addEventListener("click", event =>
             saveBiologicalProfile(event.currentTarget)
         );
-        $("taDeleteBioProfileButton")?.addEventListener("click", event =>
-            saveBiologicalProfile(event.currentTarget)
-        );
         $("taBioProfileMode")?.addEventListener("change", syncBioProfileModelOptions);
         $("taBioProfileSelect")?.addEventListener("change", updateBiologicalProfileActions);
         $("taApplyBioProfileButton")?.addEventListener("click", applyBiologicalProfile);

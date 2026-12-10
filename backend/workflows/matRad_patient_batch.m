@@ -397,8 +397,8 @@ if syntheticMotion.enabled
         ct, pln, dij, stf, cst, resultGUI, totalPhaseMatrix, 'DDM');
 
     if ~isfield(fourDResultGUI, 'accPhysicalDose') || ...
-            ~isequal(size(fourDResultGUI.accPhysicalDose), size(resultGUI.physicalDose))
-        error('matRad 4D accumulation did not return a physical-dose cube matching the static result grid.');
+            ~isequal(size(fourDResultGUI.accPhysicalDose), double(ct.cubeDim))
+        error('matRad 4D accumulation did not return a dose cube matching the original CT voxel grid.');
     end
 
     fourDAccumulatedDose = double(fourDResultGUI.accPhysicalDose);

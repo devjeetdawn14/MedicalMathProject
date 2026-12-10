@@ -457,12 +457,7 @@ async function saveStructureRoles(sessionId, submittedRoles) {
 
     if (state.patientPlan && state.patientPlan.status === "completed") {
         state.patientPlan.status = "stale";
-        state.patientPlan.staleReason = "Structure roles were changed after this calculation.";
-    }
-
-    if (state.patientPlan && state.patientPlan.status === "completed") {
-        state.patientPlan.status = "stale";
-        state.patientPlan.staleReason = "Structure roles were changed after this calculation.";
+        state.patientPlan.staleReason = "Structure roles or tissue parameters were changed after this calculation.";
     }
 
     await writeSession(directory, state);

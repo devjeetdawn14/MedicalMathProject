@@ -26,6 +26,7 @@ medicalMathConfig = struct();
 
 medicalMathConfig.numOfFractions = 30;
 medicalMathConfig.maxIterations = 500;
+medicalMathConfig.convergenceTolerance = 1e-10;
 medicalMathConfig.objectiveDefinitions = [];
 medicalMathConfig.radiationMode = 'photons';
 medicalMathConfig.machine = 'Generic';
@@ -61,7 +62,7 @@ if exist(configPath, 'file')
         requestedConfig = jsondecode(fileread(configPath));
 
         requiredFields = {
-            'numOfFractions', 'maxIterations', 'objectiveDefinitions', ...
+            'numOfFractions', 'maxIterations', 'convergenceTolerance', 'objectiveDefinitions', ...
             'radiationMode', 'machine', ...
             'gantryAngles', 'couchAngles', 'beamletWidthMm', ...
             'doseGridResolutionMm', 'optimizer', 'quantityOpt', ...
@@ -106,8 +107,14 @@ pln.propDoseCalc.doseGrid.resolution.z = gridResolution;
 
 % Optimization.
 pln.propOpt.quantityOpt = char(medicalMathConfig.quantityOpt);
-pln.propOpt.optimizer = char(medicalMathConfig.optimizer);
 pln.propOpt.maxIter = double(medicalMathConfig.maxIterations);
+% matRad 3.2.3 reads IPOPT settings from the optimizer object's options.
+% Recursive assignment preserves IPOPT defaults while overriding these two.
+pln.propOpt.optimizer = struct( ...
+    'name', char(medicalMathConfig.optimizer), ...
+    'options', struct( ...
+        'max_iter', double(medicalMathConfig.maxIterations), ...
+        'tol', double(medicalMathConfig.convergenceTolerance)));
 pln.propOpt.runDAO = logical(medicalMathConfig.runDAO);
 pln.propSeq.runSequencing = logical(medicalMathConfig.runSequencing);
 
@@ -265,7 +272,6 @@ if strcmp(pln.radiationMode,'photons') && pln.propOpt.runDAO
         error('DAO requires MLC sequencing to be enabled in this workflow.');
     end
     resultGUI = matRad_directApertureOptimization(dij,cst,resultGUI.apertureInfo,resultGUI,pln);
-    matRad_visApertureInfo(resultGUI.apertureInfo);
 end
 
 %% indicator calculation and show DVH and QI

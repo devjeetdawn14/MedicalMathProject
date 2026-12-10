@@ -153,7 +153,7 @@
 
         const savedRoles = new Map(
             (Array.isArray(roleReview?.roles) ? roleReview.roles : [])
-                .map(item => [item.name, item.role])
+                .map(item => [item.name, item])
         );
 
         structures.forEach((structure, index) => {
@@ -199,14 +199,41 @@
                 select.appendChild(option);
             });
 
-            const savedRole = savedRoles.get(structure.name);
+            const savedStructure = savedRoles.get(structure.name) || null;
+            const savedRole = savedStructure?.role || "";
             const inferredRole = ["TARGET", "OAR"].includes(String(structure.type || "").toUpperCase())
                 ? String(structure.type).toUpperCase()
                 : "";
             select.value = savedRole || inferredRole;
 
             selectLabel.append(caption, select);
-            row.append(identity, selectLabel);
+
+            const tissueFields = document.createElement("div");
+            tissueFields.className = "matrad-role-tissue-fields";
+            [
+                ["alphaX", "AlphaX"],
+                ["betaX", "BetaX"]
+            ].forEach(([fieldName, labelText]) => {
+                const fieldLabel = document.createElement("label");
+                fieldLabel.className = "matrad-role-tissue-field";
+                const fieldCaption = document.createElement("span");
+                fieldCaption.textContent = labelText;
+                const input = document.createElement("input");
+                input.type = "number";
+                input.min = "0.000001";
+                input.max = "100";
+                input.step = "any";
+                input.inputMode = "decimal";
+                input.dataset.tissueField = fieldName;
+                input.dataset.structureName = String(structure.name || "");
+                const savedValue = savedStructure?.[fieldName] ??
+                    structure[fieldName] ?? "";
+                input.value = savedValue === null ? "" : String(savedValue);
+                fieldLabel.append(fieldCaption, input);
+                tissueFields.appendChild(fieldLabel);
+            });
+
+            row.append(identity, selectLabel, tissueFields);
             list.appendChild(row);
         });
 
@@ -234,14 +261,41 @@
         if (saving || !activeSessionId || !activeSummary) return;
 
         const selects = Array.from(list.querySelectorAll(".matrad-role-select"));
-        const roles = selects.map(select => ({
-            name: select.dataset.structureName,
-            role: select.value
-        }));
+        const roles = selects.map(select => {
+            const row = select.closest(".matrad-role-row");
+            const readParameter = name => {
+                const field = row.querySelector(
+                    '[data-tissue-field="' + name + '"]'
+                );
+                return field && field.value.trim() !== ""
+                    ? Number(field.value)
+                    : null;
+            };
+            return {
+                name: select.dataset.structureName,
+                role: select.value,
+                alphaX: readParameter("alphaX"),
+                betaX: readParameter("betaX")
+            };
+        });
 
         if (roles.some(item => !item.name || !item.role)) {
             message.textContent = "Select TARGET, OAR or Ignore for every imported structure.";
             status.textContent = "Review incomplete";
+            status.dataset.state = "incomplete";
+            return;
+        }
+
+        const invalidTissue = roles.find(item => {
+            const hasAlpha = item.alphaX !== null;
+            const hasBeta = item.betaX !== null;
+            return hasAlpha !== hasBeta ||
+                (hasAlpha && (!Number.isFinite(item.alphaX) || item.alphaX <= 0 || item.alphaX > 100)) ||
+                (hasBeta && (!Number.isFinite(item.betaX) || item.betaX <= 0 || item.betaX > 100));
+        });
+        if (invalidTissue) {
+            message.textContent = "Enter both AlphaX and BetaX between 0.000001 and 100 for " + invalidTissue.name + ", or leave both blank.";
+            status.textContent = "Tissue parameters invalid";
             status.dataset.state = "incomplete";
             return;
         }

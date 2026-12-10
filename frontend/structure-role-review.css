@@ -66,7 +66,7 @@
 
 .matrad-role-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(190px, 250px);
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 230px) minmax(170px, 220px);
     align-items: center;
     gap: 14px;
     padding: 9px 10px;
@@ -108,6 +108,31 @@
 .matrad-role-select {
     width: 155px;
     min-height: 31px;
+    padding: 5px 7px;
+    border: 1px solid #d4dfe6;
+    border-radius: 3px;
+    background: #ffffff;
+    color: #344b59;
+    font-size: 10px;
+}
+
+.matrad-role-tissue-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(70px, 1fr));
+    gap: 8px;
+}
+
+.matrad-role-tissue-field {
+    display: grid;
+    gap: 3px;
+    color: #81909a;
+    font-size: 9px;
+}
+
+.matrad-role-tissue-field input {
+    width: 100%;
+    min-width: 0;
+    min-height: 29px;
     padding: 5px 7px;
     border: 1px solid #d4dfe6;
     border-radius: 3px;
@@ -164,6 +189,10 @@
 
     .matrad-role-select-label {
         justify-content: space-between;
+    }
+
+    .matrad-role-tissue-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .matrad-role-review-actions {

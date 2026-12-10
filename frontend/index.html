@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="planning-objectives.css?v=2">
     <link rel="stylesheet" href="dose-import.css?v=1">
     <link rel="stylesheet" href="dicom-import.css?v=2">
-    <link rel="stylesheet" href="structure-role-review.css?v=1">
+    <link rel="stylesheet" href="structure-role-review.css?v=2">
     <script src="https://unpkg.com/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
 </head>
 
@@ -460,7 +460,7 @@
                                 <span id="matRadRoleReviewMessage" role="status" aria-live="polite"></span>
                             </div>
                             <p class="matrad-role-review-note">
-                                The initial role is inferred by matRad from the ROI name. These selections are saved as review metadata; they do not modify the source DICOM or imported MAT file. A TARGET is required for target-directed planning, and saving a TARGET does not itself enable calculations.
+                                The initial role is inferred by matRad from the ROI name. Confirm every role manually. Optional AlphaX/BetaX tissue parameters are saved as research metadata on the working structure copy; the current planning workflow remains physical-dose only and does not calculate biological effect. The source DICOM and imported MAT file are never modified.
                             </p>
                             <div class="matrad-patient-plan-actions">
                                 <div>
@@ -989,6 +989,12 @@
                         <span>Maximum optimizer iterations</span>
                         <input id="taConfigMaxIterations" type="number"
                             min="1" max="10000" step="1" value="500">
+                    </label>
+
+                    <label>
+                        <span>IPOPT convergence tolerance</span>
+                        <input id="taConfigTolerance" type="number"
+                            min="0.000000000001" max="0.01" step="any" value="0.0000000001">
                     </label>
 
                     <label class="ta-config-wide">
@@ -1569,12 +1575,12 @@
         </div>
     </div>
 
-    <script src="structure-role-review.js?v=1"></script>
+    <script src="structure-role-review.js?v=2"></script>
     <script src="script.js?v=4"></script>
     <script src="matrad-reference.js"></script>
     <script src="planning-objectives.js?v=1"></script>
     <script src="planning-constraints.js?v=1"></script>
-    <script src="treatment-analysis.js?v=4"></script>
+    <script src="treatment-analysis.js?v=5"></script>
     <script src="dose-import.js?v=1"></script>
     <script src="patient-cases.js?v=1"></script>
 

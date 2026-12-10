@@ -19,6 +19,7 @@ const DEFAULT_PLAN = {
     machine: "Generic",
     numOfFractions: 30,
     maxIterations: 500,
+    convergenceTolerance: 1e-10,
     objectiveDefinitions: [],
     gantryAngles: [0, 72, 144, 216, 288],
     couchAngles: [0, 0, 0, 0, 0],
@@ -258,6 +259,12 @@ function validatePlan(input) {
             10000,
             true
         ),
+        convergenceTolerance: numberInRange(
+            body.convergenceTolerance ?? DEFAULT_PLAN.convergenceTolerance,
+            "IPOPT convergence tolerance",
+            1e-12,
+            1e-2
+        ),
         objectiveDefinitions: objectiveDefinitions.map(validateObjectiveDefinition),
         gantryAngles,
         couchAngles,
@@ -301,7 +308,12 @@ router.get("/status", (req, res) => {
             optimizer: ["IPOPT"],
             quantity: ["physicalDose"],
             optimizerOptions: {
-                maxIterations: { minimum: 1, maximum: 10000, default: 500 }
+                maxIterations: { minimum: 1, maximum: 10000, default: 500 },
+                convergenceTolerance: {
+                    minimum: 1e-12,
+                    maximum: 1e-2,
+                    default: 1e-10
+                }
             },
             objectiveTypes: [
                 "squaredDeviation",

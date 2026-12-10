@@ -116,6 +116,23 @@ busy: false,
         return payload;
     }
 
+    function optimizerSummary(results) {
+        const optimization = results && results.optimization;
+        if (!optimization) return "";
+
+        const status = optimization.statusMessage ||
+            optimization.status ||
+            "status unavailable";
+        const iterations = optimization.iterations ??
+            optimization.iter ??
+            optimization.iter_count;
+
+        return " Optimizer: " + status +
+            (Number.isFinite(Number(iterations))
+                ? " (" + Number(iterations) + " iterations)."
+                : ".");
+    }
+
     function structures() {
         return state.results && Array.isArray(state.results.structures)
             ? state.results.structures
@@ -922,7 +939,8 @@ busy: false,
             const payload = await requestJSON(`${API_BASE}/results`);
             useResults(payload.results);
             setStatus(
-                `Loaded ${structures().length} structures from ${state.results.plan?.name || "the latest matRad plan"}.`,
+                `Loaded ${structures().length} structures from ${state.results.plan?.name || "the latest matRad plan"}.` +
+                    optimizerSummary(state.results),
                 "success"
             );
         } catch (error) {
@@ -1012,6 +1030,9 @@ busy: false,
             ),
             maxIterations: readNumber(
                 "taConfigMaxIterations", "Maximum optimizer iterations", 1, 10000, true
+            ),
+            convergenceTolerance: readNumber(
+                "taConfigTolerance", "IPOPT convergence tolerance", 1e-12, 1e-2
             ),
             objectiveDefinitions: window.medicalMathPlanningObjectives
                 ? window.medicalMathPlanningObjectives.getDefinitions()
@@ -2084,6 +2105,7 @@ busy: false,
         $("taConfigBeamlet").value = config.beamletWidthMm ?? 5;
         $("taConfigGrid").value = config.doseGridResolutionMm ?? 5;
         $("taConfigMaxIterations").value = config.maxIterations ?? 500;
+        $("taConfigTolerance").value = config.convergenceTolerance ?? 1e-10;
         $("taConfigOptimizer").value = config.optimizer || "IPOPT";
         $("taConfigGantry").value = (config.gantryAngles || [0, 72, 144, 216, 288]).join(", ");
         $("taConfigCouch").value = (config.couchAngles || [0, 0, 0, 0, 0]).join(", ");
@@ -2327,7 +2349,8 @@ busy: false,
             useResults(results);
             state.hasRunThisPage = true;
             setStatus(
-                `Loaded ${structures().length} structures from ${sourceLabel}.`,
+                `Loaded ${structures().length} structures from ${sourceLabel}.` +
+                    optimizerSummary(results),
                 "success"
             );
             el.refreshButton.disabled = false;

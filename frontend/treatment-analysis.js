@@ -1010,6 +1010,12 @@ busy: false,
             numOfFractions: readNumber(
                 "taConfigFractions", "Number of fractions", 1, 100, true
             ),
+            maxIterations: readNumber(
+                "taConfigMaxIterations", "Maximum optimizer iterations", 1, 10000, true
+            ),
+            objectiveDefinitions: window.medicalMathPlanningObjectives
+                ? window.medicalMathPlanningObjectives.getDefinitions()
+                : [],
             gantryAngles,
             couchAngles,
             beamletWidthMm: readNumber(
@@ -2074,6 +2080,7 @@ busy: false,
         $("taConfigFractions").value = config.numOfFractions ?? 30;
         $("taConfigBeamlet").value = config.beamletWidthMm ?? 5;
         $("taConfigGrid").value = config.doseGridResolutionMm ?? 5;
+        $("taConfigMaxIterations").value = config.maxIterations ?? 500;
         $("taConfigOptimizer").value = config.optimizer || "IPOPT";
         $("taConfigGantry").value = (config.gantryAngles || [0, 72, 144, 216, 288]).join(", ");
         $("taConfigCouch").value = (config.couchAngles || [0, 0, 0, 0, 0]).join(", ");
@@ -2094,6 +2101,10 @@ busy: false,
         $("taOarStructure").value = oar.structureName || "Core";
         $("taOarDose").value = oar.doseGy ?? 1;
         $("taOarPenalty").value = oar.penalty ?? 400;
+
+        window.medicalMathPlanningObjectives?.setDefinitions(
+            config.objectiveDefinitions || []
+        );
 
         syncObjectiveInputs();
         setStatus("Planning preset loaded into the configuration panel.", "success");
@@ -2205,6 +2216,7 @@ busy: false,
 
         $("taTargetObjectiveEnabled").addEventListener("change", syncObjectiveInputs);
         $("taOarObjectiveEnabled").addEventListener("change", syncObjectiveInputs);
+        window.medicalMathPlanningObjectives?.init();
         syncObjectiveInputs();
 
         el.refreshButton.addEventListener("click", loadResults);

@@ -18,6 +18,8 @@ const DEFAULT_PLAN = {
     radiationMode: "photons",
     machine: "Generic",
     numOfFractions: 30,
+    maxIterations: 500,
+    objectiveDefinitions: [],
     gantryAngles: [0, 72, 144, 216, 288],
     couchAngles: [0, 0, 0, 0, 0],
     beamletWidthMm: 5,
@@ -120,6 +122,60 @@ function validateObjective(input, kind) {
     };
 }
 
+function validateObjectiveDefinition(input, index) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+        throw new Error(`Objective ${index + 1} must be an object.`);
+    }
+
+    const structureName = String(input.structureName || "").trim();
+    if (!structureName || structureName.length > 128) {
+        throw new Error(`Objective ${index + 1} must identify a structure name (1-128 characters).`);
+    }
+
+    const supportedTypes = new Set([
+        "squaredDeviation",
+        "squaredUnderdosing",
+        "squaredOverdosing",
+        "meanDose",
+        "eud"
+    ]);
+    const type = String(input.type || "");
+    if (!supportedTypes.has(type)) {
+        throw new Error(`Objective ${index + 1} has an unsupported objective type.`);
+    }
+
+    const meanDoseFunction = String(input.meanDoseFunction || "Quadratic").toLowerCase();
+    if (!["linear", "quadratic"].includes(meanDoseFunction)) {
+        throw new Error(`Objective ${index + 1} mean-dose function must be Linear or Quadratic.`);
+    }
+
+    const result = {
+        structureName,
+        type,
+        penalty: numberInRange(
+            input.penalty ?? 1,
+            `Objective ${index + 1} penalty`,
+            0.001,
+            100000
+        ),
+        doseGy: numberInRange(
+            input.doseGy ?? 1,
+            `Objective ${index + 1} dose in Gy per fraction`,
+            0.01,
+            1000
+        ),
+        meanDoseFunction: meanDoseFunction === "linear" ? "Linear" : "Quadratic",
+        eudExponent: numberInRange(
+            input.eudExponent ?? 3.5,
+            `Objective ${index + 1} EUD exponent`,
+            0.1,
+            20
+        )
+    };
+
+    return result;
+}
+
 function validatePlan(input) {
     const body = input && typeof input === "object" &&
         !Array.isArray(input) ? input : {};
@@ -177,6 +233,13 @@ function validatePlan(input) {
     }
 
     const objectives = body.objectives || {};
+    const objectiveDefinitions = body.objectiveDefinitions === undefined
+        ? []
+        : body.objectiveDefinitions;
+
+    if (!Array.isArray(objectiveDefinitions) || objectiveDefinitions.length > 32) {
+        throw new Error("objectiveDefinitions must contain no more than 32 objective entries.");
+    }
 
     return {
         radiationMode: "photons",
@@ -188,6 +251,14 @@ function validatePlan(input) {
             100,
             true
         ),
+        maxIterations: numberInRange(
+            body.maxIterations ?? DEFAULT_PLAN.maxIterations,
+            "Maximum optimizer iterations",
+            1,
+            10000,
+            true
+        ),
+        objectiveDefinitions: objectiveDefinitions.map(validateObjectiveDefinition),
         gantryAngles,
         couchAngles,
         beamletWidthMm: numberInRange(
@@ -229,6 +300,16 @@ router.get("/status", (req, res) => {
             machine: ["Generic"],
             optimizer: ["IPOPT"],
             quantity: ["physicalDose"],
+            optimizerOptions: {
+                maxIterations: { minimum: 1, maximum: 10000, default: 500 }
+            },
+            objectiveTypes: [
+                "squaredDeviation",
+                "squaredUnderdosing",
+                "squaredOverdosing",
+                "meanDose",
+                "eud"
+            ],
             dataset: "TG-119"
         }
     });

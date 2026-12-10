@@ -14,7 +14,7 @@ Medical Math is an educational and research-oriented prototype for exploring med
 - **RT Structure Sets:** RTSTRUCT parsing, contour overlays, ROI visibility controls and structure inspection.
 - **Multiplanar reconstruction:** Axial, coronal and sagittal CT review, synchronized crosshairs and LPS coordinate readout.
 - **RT Dose visualization:** Browser-side RTDOSE import, geometry checks, dose overlays, isodose contours and dose profiles.
-- **Photon planning configuration:** TG-119 demonstration workflow with configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, IPOPT, sequencing and optional objective overrides.
+- **Photon planning configuration:** TG-119 demonstration workflow with configurable fractions, gantry/couch angles, beamlet width, dose-grid resolution, IPOPT iteration limit, sequencing, DAO and multiple structure-specific objectives (squared deviation, underdosing, overdosing, mean dose and EUD).
 - **Treatment analysis:** DVH display, dose statistics, quality indicators where exported, custom Dₓ/Vₓ evaluation, session history, saved presets, run logs and saved-plan comparison.
 - **Research workspace:** Local sessions, planning presets and calculation history stored by the backend.
 
@@ -61,6 +61,8 @@ MedicalMathProject/
 │   ├── style.css
 │   ├── script.js
 │   ├── matrad-reference.js
+│   ├── planning-objectives.js
+│   ├── planning-objectives.css
 │   ├── dose-import.js
 │   ├── dose-import.css
 │   ├── treatment-analysis.js

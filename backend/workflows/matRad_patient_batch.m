@@ -151,7 +151,9 @@ for objectiveIndex = 1:numel(objectiveDefinitions)
     role = char(cst{structureIndex, 3});
     objectiveType = char(definition.type);
     penalty = double(definition.penalty);
-    referenceDose = double(definition.doseGy);
+    % The UI stores dose thresholds in Gy per fraction. matRad objective
+    % parameters are course-dose values and are internally fraction-scaled.
+    referenceDose = double(definition.doseGy) * double(planConfig.numOfFractions);
 
     switch objectiveType
         case 'squaredDeviation'
@@ -189,6 +191,64 @@ for objectiveIndex = 1:numel(objectiveDefinitions)
         currentObjectives = {};
     end
     currentObjectives{end + 1} = struct(objective);
+    cst{structureIndex, 6} = currentObjectives;
+end
+
+% Apply explicit hard dose constraints to the same working CST copy.
+% The imported patient_data.mat file remains unchanged.
+constraintDefinitions = planConfig.constraintDefinitions;
+for constraintIndex = 1:numel(constraintDefinitions)
+    definition = constraintDefinitions(constraintIndex);
+    requestedName = strtrim(char(definition.structureName));
+
+    structureIndex = [];
+    for structureCursor = 1:size(cst, 1)
+        if strcmp(strtrim(char(cst{structureCursor, 2})), requestedName)
+            structureIndex = structureCursor;
+            break;
+        end
+    end
+
+    if isempty(structureIndex)
+        error('Constraint %d references an unknown or ignored structure "%s".', ...
+            constraintIndex, requestedName);
+    end
+
+    role = char(cst{structureIndex, 3});
+    constraintDose = double(definition.doseGyPerFraction) * ...
+        double(planConfig.numOfFractions);
+
+    switch char(definition.type)
+        case 'minDose'
+            if ~strcmp(role, 'TARGET')
+                error('Minimum-dose constraints require a TARGET: %s.', requestedName);
+            end
+            doseConstraint = DoseConstraints.matRad_MinMaxDose( ...
+                constraintDose, Inf, 'approx');
+
+        case 'maxDose'
+            if ~strcmp(role, 'OAR')
+                error('Maximum-dose constraints require an OAR: %s.', requestedName);
+            end
+            doseConstraint = DoseConstraints.matRad_MinMaxDose( ...
+                0, constraintDose, 'approx');
+
+        case 'maxMeanDose'
+            if ~strcmp(role, 'OAR')
+                error('Maximum mean-dose constraints require an OAR: %s.', requestedName);
+            end
+            doseConstraint = DoseConstraints.matRad_MinMaxMeanDose( ...
+                0, constraintDose);
+
+        otherwise
+            error('Unsupported dose constraint type "%s".', char(definition.type));
+    end
+
+    currentObjectives = cst{structureIndex, 6};
+    if isempty(currentObjectives) || ~iscell(currentObjectives)
+        currentObjectives = {};
+    end
+    currentObjectives{end + 1} = struct(doseConstraint);
     cst{structureIndex, 6} = currentObjectives;
 end
 
@@ -274,6 +334,7 @@ medicalMathConfig.planName = 'Imported CT research plan';
 medicalMathConfig.outputDirectory = outputDirectory;
 medicalMathConfig.patientSpecific = true;
 medicalMathConfig.roleReview = config.roleReview;
+medicalMathConfig.constraintDefinitions = constraintDefinitions;
 
 fprintf('MEDICALMATH_STAGE|completed|Imported CT photon research calculation completed.\n');
 fflush(stdout);

@@ -421,6 +421,31 @@
                         </p>
                         <pre id="matRadDicomSummary" hidden></pre>
 
+                        <section class="patient-case-manager" aria-labelledby="patientCaseManagerTitle">
+                            <div class="patient-case-manager-heading">
+                                <div>
+                                    <h4 id="patientCaseManagerTitle">Saved local research cases</h4>
+                                    <p>Reopen an imported CT/RTSTRUCT case stored on this workstation. Use de-identified labels only.</p>
+                                </div>
+                                <button id="refreshPatientCases" type="button">Refresh cases</button>
+                            </div>
+                            <div class="patient-case-manager-controls">
+                                <label for="patientCaseSelect">Research case</label>
+                                <select id="patientCaseSelect">
+                                    <option value="">No saved imported cases</option>
+                                </select>
+                                <label for="patientCaseLabel">De-identified label</label>
+                                <input id="patientCaseLabel" type="text" maxlength="80" placeholder="e.g. Lung contour study A">
+                                <div class="patient-case-manager-actions">
+                                    <button id="openPatientCase" type="button" disabled>Open saved case</button>
+                                    <button id="renamePatientCase" type="button" disabled>Save label</button>
+                                </div>
+                            </div>
+                            <p id="patientCaseManagerStatus" role="status" aria-live="polite">
+                                Saved cases on this workstation will appear here.
+                            </p>
+                        </section>
+
                         <section id="matRadStructureRoleReview" class="matrad-role-review" hidden>
                             <div class="matrad-role-review-heading">
                                 <div>
@@ -1551,6 +1576,7 @@
     <script src="planning-constraints.js?v=1"></script>
     <script src="treatment-analysis.js?v=4"></script>
     <script src="dose-import.js?v=1"></script>
+    <script src="patient-cases.js?v=1"></script>
 
 </body>
 </html>

@@ -366,6 +366,19 @@
             const value = field ? Number(field.value) : fallback;
             return Number.isFinite(value) ? value : fallback;
         };
+        const radiationMode =
+            document.getElementById("taPatientRadiationMode")?.value || "photons";
+        const particleMode = radiationMode === "protons" || radiationMode === "carbon";
+        config.radiationMode = radiationMode;
+        config.machine = "Generic";
+        config.longitudinalSpotSpacingMm = readSyntheticNumber(
+            "taPatientLongitudinalSpotSpacing",
+            5
+        );
+        if (particleMode) {
+            config.runSequencing = false;
+            config.runDAO = false;
+        }
         config.syntheticMotion = {
             enabled: Boolean(document.getElementById("taSyntheticFourDEnabled")?.checked),
             phaseCount: readSyntheticNumber("taSyntheticFourDPhases", 5),
@@ -429,6 +442,22 @@
         planSummary.hidden = true;
         updatePlanControls();
     }
+
+    const patientRadiationMode = document.getElementById("taPatientRadiationMode");
+    const longitudinalSpotSpacing = document.getElementById("taPatientLongitudinalSpotSpacing");
+    const syntheticFourDToggle = document.getElementById("taSyntheticFourDEnabled");
+
+    function syncPatientRadiationModeControls() {
+        const isParticle = ["protons", "carbon"].includes(patientRadiationMode?.value);
+        if (longitudinalSpotSpacing) longitudinalSpotSpacing.disabled = !isParticle;
+        if (syntheticFourDToggle) {
+            syntheticFourDToggle.disabled = isParticle;
+            if (isParticle) syntheticFourDToggle.checked = false;
+        }
+    }
+
+    patientRadiationMode?.addEventListener("change", syncPatientRadiationModeControls);
+    syncPatientRadiationModeControls();
 
     saveButton.addEventListener("click", save);
     runPlanButton.addEventListener("click", runImportedPlan);

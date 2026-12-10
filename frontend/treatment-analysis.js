@@ -261,9 +261,17 @@ busy: false,
 
         const missing = structures().length - available.length;
         const metricLabel = mode === "bed" ? "BED" : "EQD2";
+        const parameterSummary = available.map(item => {
+            const alphaX = Number(item.biologicalParameters.alphaX);
+            const betaX = Number(item.biologicalParameters.betaX);
+            const ratio = Number(item.biologicalParameters.alphaBetaRatioGy);
+            return item.name + " (αX " + alphaX.toPrecision(3) +
+                ", βX " + betaX.toPrecision(3) +
+                ", α/β " + ratio.toPrecision(3) + " Gy)";
+        }).join("; ");
         el.biologicalDoseNote.textContent =
             available.length + " structure(s) shown using LQ-derived " + metricLabel +
-            " with their reviewed AlphaX/BetaX values. " +
+            " with reviewed parameters: " + parameterSummary + ". " +
             (missing ? missing + " structure(s) are omitted because valid AlphaX and BetaX were not supplied. " : "") +
             "Research post-processing only; this is not variable-RBE modelling or clinical dose guidance.";
     }

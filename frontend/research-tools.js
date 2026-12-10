@@ -268,7 +268,7 @@
         wrapper.className = "ta-resource-table-scroll";
 
         const table = document.createElement("table");
-        table.className = "ta-resource-table";
+        table.className = "ta-resource-table ta-resource-table-" + headers.length + "-columns";
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
         headers.forEach(value => {

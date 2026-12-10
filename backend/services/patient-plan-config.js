@@ -152,6 +152,11 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         throw new Error("Only physical-dose optimization is currently enabled.");
     }
 
+    if (body.runForwardDoseCheck !== undefined &&
+        typeof body.runForwardDoseCheck !== "boolean") {
+        throw new Error("runForwardDoseCheck must be true or false.");
+    }
+
     if (!roleReview || !Array.isArray(roleReview.roles) || roleReview.roles.length !== structures.length) {
         throw new Error("Review and save the role of every imported structure before planning.");
     }
@@ -277,6 +282,7 @@ function validatePatientPlanConfig(input, roleReview, structures) {
         quantityOpt: "physicalDose",
         runSequencing,
         runDAO,
+        runForwardDoseCheck: body.runForwardDoseCheck ?? false,
         objectiveDefinitions,
         constraintDefinitions
     };

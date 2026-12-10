@@ -29,6 +29,7 @@ const DEFAULT_PLAN = {
     quantityOpt: "physicalDose",
     runSequencing: true,
     runDAO: false,
+    runForwardDoseCheck: false,
     objectives: {
         target: {
             enabled: false,
@@ -225,6 +226,10 @@ function validatePlan(input) {
         typeof body.runDAO !== "boolean") {
         throw new Error("runDAO must be true or false.");
     }
+    if (body.runForwardDoseCheck !== undefined &&
+        typeof body.runForwardDoseCheck !== "boolean") {
+        throw new Error("runForwardDoseCheck must be true or false.");
+    }
 
     const runSequencing = body.runSequencing ?? true;
     const runDAO = body.runDAO ?? false;
@@ -284,6 +289,7 @@ function validatePlan(input) {
         quantityOpt: "physicalDose",
         runSequencing,
         runDAO,
+        runForwardDoseCheck: body.runForwardDoseCheck ?? false,
         objectives: {
             target: validateObjective(objectives.target, "target"),
             oar: validateObjective(objectives.oar, "oar")
@@ -322,6 +328,7 @@ router.get("/status", (req, res) => {
                 "meanDose",
                 "eud"
             ],
+            doseCalculations: { influenceMatrix: true, forwardDose: true, forwardDoseVerification: true },
             dataset: "TG-119"
         }
     });

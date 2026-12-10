@@ -30,6 +30,7 @@ jobs:
           node --check backend/services/octave.js
           node --check backend/routes/matrad.js
           node --check frontend/script.js
+          node --check frontend/structure-role-review.js
           node --check frontend/treatment-analysis.js
           node --check frontend/planning-objectives.js
           node --check frontend/matrad-reference.js

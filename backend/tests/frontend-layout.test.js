@@ -62,3 +62,45 @@ test("DVH note and graph remain inside the same chart panel", () => {
         "there must not be an extra closing div between the note and graph"
     );
 });
+
+test("sidebar links follow the actual top-to-bottom website section order", () => {
+    const sidebarStart = html.indexOf('<nav class="app-nav"');
+    const sidebarEnd = html.indexOf("</nav>", sidebarStart);
+    assert.ok(sidebarStart >= 0 && sidebarEnd > sidebarStart, "primary navigation exists");
+    const nav = html.slice(sidebarStart, sidebarEnd);
+    const links = Array.from(nav.matchAll(/href="#([^"]+)"/g), match => match[1]);
+    assert.deepEqual(links, [
+        "dashboard",
+        "ct-viewer",
+        "dose-workspace",
+        "mpr-workspace",
+        "ct-volume-3d",
+        "taPlanningConfig",
+        "taRunButton",
+        "taWorkspacePanel",
+        "taPlanComparison",
+        "taResearchTools",
+        "taDVHAnalysis",
+        "taCustomDVHEvaluation",
+        "taPlanDoseVisualization"
+    ]);
+    links.forEach(id => {
+        assert.match(html, new RegExp('id="' + id + '"'), "navigation target exists: " + id);
+    });
+});
+
+test("dashboard is simplified to five primary workspaces while preserving connection controls", () => {
+    assert.match(html, /id="connectionStatus"/);
+    assert.match(html, /id="connectButton"/);
+    const tiles = html.match(/class="dashboard-module-tile"/g) || [];
+    assert.equal(tiles.length, 5);
+    assert.match(html, /id="dashboardModulesTitle"/);
+    assert.doesNotMatch(html, /class="dashboard-workflow"/);
+});
+
+test("dashboard module grid and status panels have responsive layouts", () => {
+    assert.match(shellCss, /\.dashboard-module-grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,/);
+    assert.match(shellCss, /@media \(max-width: 1100px\)[\s\S]*?\.dashboard-module-grid\s*\{[\s\S]*?repeat\(2,/);
+    assert.match(shellCss, /@media \(max-width: 600px\)[\s\S]*?\.dashboard-module-grid\s*\{[\s\S]*?grid-template-columns:\s*1fr/);
+    assert.match(shellCss, /\.dashboard-status-strip\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,/);
+});

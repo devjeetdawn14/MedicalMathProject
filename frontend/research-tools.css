@@ -14,9 +14,12 @@
 .ta-resource-kpi { display: grid; gap: 3px; min-width: 0; padding: 9px; border: 1px solid #e1e7eb; border-radius: 3px; background: #fff; }
 .ta-resource-kpi strong { color: #294f68; font-size: 15px; overflow-wrap: anywhere; }
 .ta-resource-kpi span { color: #718096; font-size: 9px; }
-.ta-resource-table-scroll { width: 100%; overflow: auto; border: 1px solid #e1e7eb; border-radius: 3px; background: #fff; }
-.ta-resource-table { width: 100%; border-collapse: collapse; font-size: 10px; }
-.ta-resource-table th, .ta-resource-table td { padding: 7px 8px; border-bottom: 1px solid #edf1f4; text-align: left; vertical-align: top; line-height: 1.45; overflow-wrap: anywhere; }
+.ta-resource-table-scroll { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid #e1e7eb; border-radius: 3px; background: #fff; }
+.ta-resource-table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: auto; }
+.ta-resource-table-10-columns { min-width: 1120px; }
+.ta-resource-table-7-columns { min-width: 820px; }
+.ta-resource-table-5-columns { min-width: 640px; }
+.ta-resource-table th, .ta-resource-table td { padding: 7px 8px; border-bottom: 1px solid #edf1f4; text-align: left; vertical-align: top; line-height: 1.45; word-break: normal; overflow-wrap: anywhere; }
 .ta-resource-table th { position: sticky; top: 0; background: #eef3f6; color: #526779; font-size: 9px; font-weight: 700; white-space: nowrap; }
 .ta-resource-table tr:last-child td { border-bottom: 0; }
 .ta-accumulation-run-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; padding: 8px; border: 1px solid #e1e7eb; border-radius: 3px; }

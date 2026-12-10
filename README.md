@@ -269,3 +269,19 @@ The imaging workspace can send the already validated browser-loaded CT series an
 The imported CT photon workflow is experimental and is separate from the tested TG-119 benchmark. It has not completed an end-to-end run on a target-containing dataset. The previously imported LCTSC sample has no explicit target contour and must remain blocked from planning. Use only de-identified research data with correctly reviewed contours. The application is not clinically validated and must not be used for diagnosis, prescription, treatment decisions or dose delivery.
 
 The importer and native MAT structure data have been exercised on the local Windows installation. Client acceptance testing of the broader workflow remains separate. Medical Math is an educational/research prototype and is not clinically validated.
+
+## Automated quality checks and local API boundary
+
+Run the backend checks from the backend folder:
+
+~~~powershell
+npm ci
+npm run check
+npm test
+~~~
+
+The syntax check covers the Node backend and browser JavaScript modules. The automated test suite covers request/configuration validation and the matRad installation-root regression; it does not execute Octave or validate dose calculations. GitHub Actions runs the same checks for pushes to the final-stabilization branch and pull requests targeting main.
+
+The local API binds to localhost by default, accepts browser requests from http://localhost:8080 and http://127.0.0.1:8080, and limits JSON request bodies to 1 MiB. Do not override the host to expose this unauthenticated development API to a network.
+
+See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for supported features, runtime acceptance items and explicitly unavailable modalities. The current photon/Generic/IPOPT/physical-dose configuration is a research boundary, not a clinical commissioning claim.

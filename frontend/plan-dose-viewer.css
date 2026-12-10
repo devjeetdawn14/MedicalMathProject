@@ -285,3 +285,15 @@
         text-align: left;
     }
 }
+
+
+.plan-dose-research-info {
+    margin: 0.5rem 0 1rem;
+    padding: 0.75rem 0.9rem;
+    border-left: 3px solid var(--accent-color, #397d9b);
+    border-radius: 6px;
+    background: var(--surface-muted, #f7f9fa);
+    color: var(--muted-text, #56636c);
+    font-size: 0.86rem;
+    line-height: 1.5;
+}

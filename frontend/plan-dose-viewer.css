@@ -43,6 +43,74 @@
     font: inherit;
 }
 
+.plan-dose-normalization {
+    display: grid;
+    gap: 9px;
+    margin: 12px 0 14px;
+    padding: 12px;
+    border: 1px solid #dfe7ee;
+    border-radius: 9px;
+    background: #f8fafc;
+}
+
+.plan-dose-normalization-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #344b60;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.plan-dose-normalization-toggle input {
+    accent-color: #315f7d;
+}
+
+.plan-dose-normalization-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.plan-dose-normalization-fields label {
+    display: grid;
+    gap: 5px;
+    color: #536579;
+    font-size: 10px;
+    font-weight: 650;
+}
+
+.plan-dose-normalization-fields select,
+.plan-dose-normalization-fields input {
+    width: 100%;
+    min-height: 34px;
+    padding: 7px 9px;
+    border: 1px solid #d6e0e8;
+    border-radius: 7px;
+    background: #fff;
+    color: #263b4d;
+    font: inherit;
+}
+
+.plan-dose-normalization-fields :disabled {
+    background: #edf2f7;
+    color: #8796a5;
+}
+
+.plan-dose-normalization-status {
+    margin: 0 !important;
+    color: #607487 !important;
+    font-size: 10px !important;
+}
+
+.plan-dose-normalization-status.is-active {
+    color: #245b48 !important;
+}
+
+.plan-dose-normalization-status.is-warning {
+    color: #9a5b13 !important;
+}
+
 .plan-dose-provenance {
     margin: 9px 0 15px;
 }
@@ -193,6 +261,10 @@
 
     .plan-dose-scale-control {
         width: 100%;
+    }
+
+    .plan-dose-normalization-fields {
+        grid-template-columns: 1fr;
     }
 
     .plan-dose-views {

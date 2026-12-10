@@ -2845,12 +2845,15 @@ $("rtstructFile").addEventListener(
     function syncMedicalMathNavigation() {
         const hash = window.location.hash || "#dashboard";
 
+        let activeLink = null;
+
         links.forEach(link => {
             const active = link.getAttribute("href") === hash;
 
             link.classList.toggle("is-active", active);
 
             if (active) {
+                activeLink = link;
                 link.setAttribute("aria-current", "page");
 
                 const group = link.closest(".app-nav-group");
@@ -2869,6 +2872,15 @@ $("rtstructFile").addEventListener(
 
         if (hash === "#dashboard" && currentLabel) {
             currentLabel.textContent = "Overview";
+        }
+
+        const nav = document.querySelector(".app-nav");
+        if (nav && activeLink) {
+            if (hash === "#dashboard") {
+                nav.scrollTop = 0;
+            } else {
+                activeLink.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
         }
     }
 

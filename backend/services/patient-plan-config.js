@@ -178,7 +178,6 @@ function validatePatientPlanConfig(input, roleReview, structures) {
     if (usesBiologicalOptimization && radiationMode !== "photons" && bioModel === "none") {
         throw new Error("Particle biological optimization requires a compatible biological model.");
     }
-    if (syntheticMotionEnabledPlaceholder()) {}
 
     if (body.runForwardDoseCheck !== undefined &&
         typeof body.runForwardDoseCheck !== "boolean") {

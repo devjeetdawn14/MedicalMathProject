@@ -210,7 +210,10 @@ test("imported-patient planning requires a complete role review and a recognizab
     assert.throws(
         () => validatePatientPlanConfig(
             args.config,
-            { roles: [{ name: "PTV_70", role: "TARGET" }] },
+            { roles: [
+                { name: "PTV_70", role: "TARGET" },
+                { name: "Lung_R", role: "OAR" }
+            ] },
             args.structures
         ),
         /does not cover every structure/

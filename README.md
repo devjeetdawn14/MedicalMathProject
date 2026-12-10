@@ -220,6 +220,9 @@ The installer is written to `release/`. See [desktop/README.md](desktop/README.m
 
 ## Validation and limitations
 
+The Research Support Tools batch (PR #21) is merged into `main`. The audited 156-entry feature inventory and the separate deployment boundary are documented in [Feature Scope Audit](docs/FEATURE_SCOPE_AUDIT.md), [Release Readiness](docs/RELEASE_READINESS.md) and [Deployment Readiness](docs/DEPLOYMENT_READINESS.md).
+
+
 - The TG-119 demonstration calculation has been run in the configured local Octave/matRad environment.
 - CT/RTSTRUCT import and visualization have been tested on the imaging datasets documented in the project feature tracker.
 - RTDOSE visualization has been tested with a synthetic aligned RTDOSE sample.
@@ -227,7 +230,9 @@ The installer is written to `release/`. See [desktop/README.md](desktop/README.m
 - Optional custom optimization objective configurations should be independently tested for each enabled combination.
 - The read-only capability inventory reports which installed machine files, dose engines, steering generators and biological models are discoverable; discovery is not proof of successful full-plan execution.
 - Same-grid course-dose sum is a display-only arithmetic helper for separate additive research contributions. It is not a replacement for matRad's multi-phase CT and deformation-vector-field-based 4D dose accumulation pipeline.
-- Particle planning is limited to Generic proton/carbon physical-dose IMPT using the analytical Hong pencil-beam engine. Variable-RBE calculation, LEM/MCN/WED biological dose optimization, RBE-weighted dose optimization and particle 4D motion remain disabled pending model-specific validation. BED/EQD2 are separate LQ-derived research post-processing metrics only.
+- Imported CT + RTSTRUCT planning supports Generic proton/carbon physical-dose IMPT through HongPB. Selected particle biological models (proton MCN/WED/CAR; carbon LEM/MKM) and RBExDose/effect/BED quantities are conditionally enabled only when the installed machine file reports the required quantities and matRad exports the requested result fields. This is model- and machine-dependent; it is not universal biological-model coverage or machine commissioning.
+- Photon LQ effect/BED outputs are derived from reviewed AlphaX/BetaX values. Photon reference RBE is 1.0, so photon variable-RBE optimization is not enabled.
+- Optional synthetic 4D is limited to photon physical-dose research calculations. It is not measured patient motion, measured 4D CT, robust-motion optimization or clinical deformable-dose validation.
 - The optional synthetic 4D mode is not a measured patient motion model, measured 4D CT workflow, robust-motion optimization or clinical deformable-dose validation. Local Octave acceptance remains required.
 - The Electron desktop wrapper and PowerShell launcher are experimental and require local Windows acceptance testing.
 - Functionality depends on the local Octave installation, matRad version, installed dependencies and supported input data.
@@ -299,9 +304,9 @@ The imaging workspace can send the already validated browser-loaded CT series an
 
 ### Important planning boundary
 
-The imported CT photon/particle and biological calculation workflows are experimental and separate from the tested TG-119 benchmark. Their end-to-end local Octave acceptance on a de-identified target-containing dataset is still required. The previously imported LCTSC sample has no explicit target contour and must remain blocked from planning. Use only de-identified research data with correctly reviewed contours. The application is not clinically validated and must not be used for diagnosis, prescription, treatment decisions or dose delivery.
+The imported CT photon/particle and biological calculation workflows are experimental and separate from the bundled TG-119 benchmark. The developer reports local functional acceptance of the latest integrated workflows; independent model/reference comparisons and scientific/dosimetric validation remain necessary. The previously imported LCTSC sample has no explicit target contour and must remain blocked from planning. Use only de-identified research data with correctly reviewed contours. The application is not clinically validated and must not be used for diagnosis, prescription, treatment decisions or dose delivery.
 
-The importer and native MAT structure data have been exercised on the local Windows installation. Client acceptance testing of the broader workflow remains separate. Medical Math is an educational/research prototype and is not clinically validated.
+The importer and native MAT structure data have been exercised on the local Windows installation. Local functional acceptance remains distinct from independent scientific validation. Medical Math is an educational/research prototype and is not clinically validated.
 
 ## Automated quality checks and local API boundary
 

@@ -537,12 +537,21 @@ test("imported photon and particle workflows pass validated biological settings 
 });
 
 
-test("BED and EQD2 tissue parameters are exported for photons only", () => {
+test("photon LQ and native particle biological quantities are exported separately", () => {
     const fs = require("node:fs");
     const path = require("node:path");
     const exporterPath = path.join(__dirname, "..", "workflows", "export_results.m");
-    const source = fs.readFileSync(exporterPath, "utf8");
-    assert.match(source, /strcmp\(exportData\.plan\.radiationMode, 'photons'\)/);
+    const batchPath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
+    const exporter = fs.readFileSync(exporterPath, "utf8");
+    const batch = fs.readFileSync(batchPath, "utf8");
+
+    assert.match(batch, /strcmp\(radiationMode, 'photons'\)/);
+    assert.match(batch, /matRad_getPhotonLQMParameters/);
+    assert.match(batch, /Native matRad 3\.2\.3 biological model outputs/);
+    assert.match(exporter, /biologicalQuantityNames = \{'effect', 'RBExDose', 'RBE', 'alpha', 'beta', 'BED'\}/);
+    assert.match(exporter, /entry\.biologicalDvh/);
+    assert.match(exporter, /entry\.biologicalMetrics/);
+    assert.match(exporter, /biologicalParameters\.alphaBetaRatioGy/);
 });
 
 

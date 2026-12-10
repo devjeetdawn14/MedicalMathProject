@@ -152,6 +152,9 @@ exportData.provenance.disclaimer = ...
 % -------------------------------------------------------
 
 exportData.plan.machine = char(pln.machine);
+if isfield(pln, 'propStf') && isfield(pln.propStf, 'isoCenter')
+    exportData.plan.isocenterMm = double(pln.propStf.isoCenter(:)');
+end
 if isfield(pln, 'propDoseCalc') && isfield(pln.propDoseCalc, 'engine') && ...
         (ischar(pln.propDoseCalc.engine) || isstring(pln.propDoseCalc.engine))
     exportData.plan.doseCalculationEngine = char(pln.propDoseCalc.engine);

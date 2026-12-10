@@ -1,0 +1,170 @@
+.volume3d-panel {
+    margin: 22px 0;
+    padding: 22px;
+    border: 1px solid #dfe7ee;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.volume3d-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.volume3d-heading h3 {
+    margin: 4px 0 6px;
+    color: #2d4356;
+    font-size: 17px;
+}
+
+.volume3d-heading p {
+    margin: 0;
+    color: #718096;
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.volume3d-viewer {
+    position: relative;
+    min-height: 340px;
+    height: min(62vh, 540px);
+    overflow: hidden;
+    border: 1px solid #d8e2ea;
+    border-radius: 9px;
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(35, 65, 88, .65), transparent 65%),
+        #07111d;
+}
+
+#ctVolume3DCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+}
+
+#ctVolume3DCanvas.is-dragging {
+    cursor: grabbing;
+}
+
+.volume3d-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 30px;
+    color: #a8bac8;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+    pointer-events: none;
+}
+
+.volume3d-empty[hidden] {
+    display: none !important;
+}
+
+.volume3d-hint {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    padding: 6px 9px;
+    border: 1px solid rgba(161, 184, 202, .25);
+    border-radius: 6px;
+    background: rgba(5, 16, 27, .72);
+    color: #c1d0dc;
+    font-size: 10px;
+    pointer-events: none;
+}
+
+.volume3d-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(150px, 1fr)) auto;
+    align-items: end;
+    gap: 14px;
+    margin-top: 15px;
+}
+
+.volume3d-controls label {
+    display: grid;
+    gap: 7px;
+    color: #536579;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.volume3d-controls label span {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.volume3d-controls output {
+    color: #3b5a70;
+    font-variant-numeric: tabular-nums;
+}
+
+.volume3d-controls input {
+    width: 100%;
+    accent-color: #315f7d;
+}
+
+.volume3d-controls input:disabled,
+.volume3d-controls button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.volume3d-controls button {
+    min-height: 36px;
+    padding: 8px 12px;
+    border: 1px solid #d6e0e8;
+    border-radius: 7px;
+    background: #f7fafc;
+    color: #3f5e75;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.volume3d-status {
+    margin: 12px 0 0;
+    color: #536d80;
+    font-size: 10px;
+    line-height: 1.55;
+}
+
+.volume3d-disclaimer {
+    margin: 8px 0 0;
+    color: #7b8b97;
+    font-size: 10px;
+    line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+    .volume3d-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .volume3d-panel {
+        padding: 14px;
+    }
+
+    .volume3d-heading {
+        flex-direction: column;
+    }
+
+    .volume3d-viewer {
+        height: 360px;
+        min-height: 280px;
+    }
+
+    .volume3d-controls {
+        grid-template-columns: 1fr;
+    }
+}

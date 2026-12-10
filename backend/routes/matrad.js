@@ -25,6 +25,7 @@ const DEFAULT_PLAN = {
     couchAngles: [0, 0, 0, 0, 0],
     beamletWidthMm: 5,
     doseGridResolutionMm: 5,
+    isocenterMm: null,
     optimizer: "IPOPT",
     quantityOpt: "physicalDose",
     runSequencing: true,
@@ -238,6 +239,16 @@ function validatePlan(input) {
         throw new Error("Direct Aperture Optimization requires MLC sequencing to be enabled.");
     }
 
+    let isocenterMm = null;
+    if (body.isocenterMm !== undefined && body.isocenterMm !== null) {
+        if (!Array.isArray(body.isocenterMm) || body.isocenterMm.length !== 3) {
+            throw new Error("isocenterMm must contain exactly three LPS coordinates in millimetres.");
+        }
+        isocenterMm = body.isocenterMm.map((value, index) =>
+            numberInRange(value, "Isocentre coordinate " + ["X", "Y", "Z"][index], -2000, 2000)
+        );
+    }
+
     const objectives = body.objectives || {};
     const objectiveDefinitions = body.objectiveDefinitions === undefined
         ? []
@@ -285,6 +296,7 @@ function validatePlan(input) {
             1,
             20
         ),
+        isocenterMm,
         optimizer: "IPOPT",
         quantityOpt: "physicalDose",
         runSequencing,

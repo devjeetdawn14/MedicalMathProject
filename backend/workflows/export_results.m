@@ -210,6 +210,19 @@ if isfield(resultGUI, 'usedOptimizer')
     end
 end
 exportData.optimization.maxIterations = double(pln.propOpt.maxIter);
+
+% Optional independent forward-dose verification. The values compare a
+% direct dose-engine pass from optimized fluence weights with the dose
+% reconstructed from the optimized dose-influence matrix.
+exportData.forwardDoseVerification = struct();
+exportData.forwardDoseVerification.requested = false;
+exportData.forwardDoseVerification.completed = false;
+exportData.forwardDoseVerification.comparison = 'not_requested';
+if exist('medicalMathConfig', 'var') && ...
+        isfield(medicalMathConfig, 'forwardDoseVerification') && ...
+        isstruct(medicalMathConfig.forwardDoseVerification)
+    exportData.forwardDoseVerification = medicalMathConfig.forwardDoseVerification;
+end
 exportData.optimization.convergenceTolerance = ...
     exportData.plan.convergenceTolerance;
 

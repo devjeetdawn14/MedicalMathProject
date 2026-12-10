@@ -394,14 +394,36 @@
 
     function syncPreviewSource(results) {
         const select = elements.previewSource;
-        if (!select) return;
-        const option = Array.from(select.options).find(item => item.value === "four_d");
+        const option = select
+            ? Array.from(select.options).find(item => item.value === "four_d")
+            : null;
         const available = results?.dosePreviewFourD?.available === true;
         if (option) {
             option.disabled = !available;
             option.hidden = !available;
         }
-        if (!available && select.value === "four_d") select.value = "physical";
+        if (!available && select?.value === "four_d") select.value = "physical";
+
+        const info = $("planDoseFourDInfo");
+        if (!info) return;
+        const metadata = results?.fourD || {};
+        if (metadata.completed === true && available) {
+            const amplitude = Array.isArray(metadata.amplitudeMmXYZ)
+                ? metadata.amplitudeMmXYZ.map(value => Number(value).toFixed(1)).join(", ")
+                : "not recorded";
+            info.textContent =
+                "Synthetic 4D research result: " + Number(metadata.phaseCount || 0) +
+                " phases · period " + Number(metadata.motionPeriodSeconds || 0).toFixed(2) +
+                " s · amplitude X/Y/Z " + amplitude + " mm. " +
+                (metadata.optimizationModel || "") + " " +
+                (metadata.accumulationDomain || "") + " " +
+                (metadata.note || "");
+        } else if (metadata.available === true && metadata.completed !== true) {
+            info.textContent = "Synthetic 4D calculation was requested but did not complete. Check the run log.";
+        } else {
+            info.textContent =
+                "No completed synthetic 4D dose accumulation is available in this result. Standard static physical dose remains separate.";
+        }
     }
 
     function configurePreview(results) {

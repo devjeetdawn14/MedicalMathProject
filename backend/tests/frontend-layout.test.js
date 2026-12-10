@@ -28,7 +28,10 @@ test("desktop sidebar keeps its navigation independently scrollable", () => {
     assert.match(desktopRule, /\.app-nav\s*\{[\s\S]*?overflow-y:\s*auto/);
     assert.match(desktopRule, /\.app-sidebar\s*\{[\s\S]*?height:\s*100dvh/);
     assert.match(script, /if \(hash === "#dashboard"\)\s*\{\s*nav\.scrollTop = 0;/);
-    assert.match(script, /activeLink\.scrollIntoView\(\{ block: "nearest"/);
+    assert.match(script, /const navRect = nav\.getBoundingClientRect\(\);/);
+    assert.match(script, /const linkRect = activeLink\.getBoundingClientRect\(\);/);
+    assert.doesNotMatch(script, /activeLink\.scrollIntoView/);
+    assert.match(script, /nav\.scrollTop \+= linkRect\.bottom - navRect\.bottom/);
 });
 
 test("research inventory tables keep readable columns inside horizontal scroll wrappers", () => {
@@ -110,4 +113,15 @@ test("dashboard module grid and status panels have responsive layouts", () => {
     assert.match(shellCss, /@media \(max-width: 1100px\)[\s\S]*?\.dashboard-module-grid\s*\{[\s\S]*?repeat\(2,/);
     assert.match(shellCss, /@media \(max-width: 600px\)[\s\S]*?\.dashboard-module-grid\s*\{[\s\S]*?grid-template-columns:\s*1fr/);
     assert.match(shellCss, /\.dashboard-status-strip\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,/);
+});
+
+
+test("navigation anchor selection does not scroll the main document back to the sidebar", () => {
+    const navLogicStart = script.indexOf("const nav = document.querySelector(\".app-nav\")");
+    const navLogicEnd = script.indexOf("\n    }", navLogicStart);
+    assert.ok(navLogicStart >= 0 && navLogicEnd > navLogicStart);
+    const navLogic = script.slice(navLogicStart, navLogicEnd);
+    assert.match(navLogic, /nav\.scrollTop/);
+    assert.match(navLogic, /nav\.scrollLeft/);
+    assert.doesNotMatch(navLogic, /window\.scrollTo|document\.documentElement\.scrollTop|activeLink\.scrollIntoView/);
 });

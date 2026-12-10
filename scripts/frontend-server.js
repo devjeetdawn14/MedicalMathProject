@@ -1,6 +1,6 @@
 /*
  * Medical Math — local development frontend server.
- * Serves only the frontend directory and binds to loopback by default.
+ * Serves the frontend and proxies same-origin API requests to the loopback backend.
  */
 "use strict";
 
@@ -12,6 +12,8 @@ const { URL } = require("node:url");
 const FRONTEND_ROOT = path.resolve(__dirname, "../frontend");
 const HOST = process.env.FRONTEND_HOST || "localhost";
 const PORT = Number(process.env.FRONTEND_PORT || 8080);
+const API_HOST = process.env.MEDICAL_MATH_API_HOST || "localhost";
+const API_PORT = Number(process.env.MEDICAL_MATH_API_PORT || 5000);
 
 const CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -46,20 +48,74 @@ function resolveFrontendPath(urlPath) {
     return target;
 }
 
-function createFrontendServer() {
-    return http.createServer((request, response) => {
-        if (request.method !== "GET" && request.method !== "HEAD") {
-            response.writeHead(405, { Allow: "GET, HEAD" });
-            response.end("Method Not Allowed");
-            return;
-        }
+function proxyApiRequest(request, response, options = {}) {
+    const apiHost = options.apiHost || API_HOST;
+    const apiPort = options.apiPort == null ? API_PORT : Number(options.apiPort);
 
+    const headers = { ...request.headers };
+    delete headers.host;
+    delete headers.origin;
+    delete headers.referer;
+    delete headers.connection;
+    delete headers["keep-alive"];
+    delete headers.upgrade;
+
+    const upstream = http.request({
+        hostname: apiHost,
+        port: apiPort,
+        method: request.method,
+        path: request.url,
+        headers
+    }, upstreamResponse => {
+        const responseHeaders = { ...upstreamResponse.headers };
+        delete responseHeaders.connection;
+        delete responseHeaders["keep-alive"];
+        delete responseHeaders["transfer-encoding"];
+        response.writeHead(upstreamResponse.statusCode || 502, responseHeaders);
+        upstreamResponse.pipe(response);
+    });
+
+    upstream.on("error", () => {
+        if (!response.headersSent) {
+            response.writeHead(502, {
+                "Content-Type": "application/json; charset=utf-8",
+                "Cache-Control": "no-store"
+            });
+        }
+        response.end(JSON.stringify({
+            status: "error",
+            message: "The Medical Math local API is unavailable. Check that the backend is running."
+        }));
+    });
+
+    request.on("aborted", () => upstream.destroy());
+    response.on("close", () => {
+        if (!response.writableEnded) upstream.destroy();
+    });
+    request.pipe(upstream);
+}
+
+function createFrontendServer(options = {}) {
+    return http.createServer((request, response) => {
         let pathname;
         try {
             pathname = new URL(request.url, "http://" + HOST + ":" + PORT).pathname;
         } catch (_) {
             response.writeHead(400);
             response.end("Bad Request");
+            return;
+        }
+
+        // All devices use the website origin for API traffic. The backend and
+        // GNU Octave remain private to the host machine on localhost.
+        if (pathname.startsWith("/api/")) {
+            proxyApiRequest(request, response, options);
+            return;
+        }
+
+        if (request.method !== "GET" && request.method !== "HEAD") {
+            response.writeHead(405, { Allow: "GET, HEAD" });
+            response.end("Method Not Allowed");
             return;
         }
 
@@ -92,7 +148,7 @@ function createFrontendServer() {
                     "style-src 'self' 'unsafe-inline'",
                     "img-src 'self' data: blob:",
                     "font-src 'self' data:",
-                    "connect-src 'self' http://localhost:5000 http://127.0.0.1:5000",
+                    "connect-src 'self'",
                     "worker-src 'self' blob:",
                     "object-src 'none'",
                     "base-uri 'self'",
@@ -123,7 +179,7 @@ function startFrontendServer(options = {}) {
         throw new Error("Frontend port must be an integer between 1 and 65535.");
     }
 
-    const server = createFrontendServer();
+    const server = createFrontendServer(options);
     server.listen(port, host, () => {
         console.log("Medical Math frontend running at http://" + host + ":" + port);
     });

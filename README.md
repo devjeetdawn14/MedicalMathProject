@@ -148,18 +148,18 @@ node server.js
 
 The API listens on `http://localhost:5000`.
 
-### 5. Start the frontend
+### 5. Start the frontend and same-origin API proxy
 
 Open a second PowerShell terminal:
 
 ```powershell
-Set-Location C:\MedicalMathProject\frontend
-npx -y http-server -p 8080
+Set-Location C:\MedicalMathProject
+node scripts\frontend-server.js
 ```
 
 Open `http://localhost:8080` in your browser.
 
-Keep the backend terminal open while using the planning calculation.
+Use the project frontend server rather than a generic static server: it serves the UI and proxies browser `/api/*` requests to the backend on loopback. Keep both terminals open while using the application.
 
 For the local one-click browser launcher, run `Start-MedicalMath.bat` from the project root. It starts the backend and a loopback-only static frontend server, performs health checks, and opens the browser. Use `scripts/Stop-MedicalMath.ps1` to stop only the processes it recorded.
 
@@ -320,6 +320,6 @@ npm test
 
 The syntax check covers the Node backend and browser JavaScript modules. The automated test suite covers request/configuration validation and the matRad installation-root regression; it does not execute Octave or validate dose calculations. GitHub Actions runs the same checks for pushes to the final-stabilization branch and pull requests targeting main.
 
-The local API binds to localhost by default, accepts browser requests from http://localhost:8080 and http://127.0.0.1:8080, and limits JSON request bodies to 1 MiB. Do not override the host to expose this unauthenticated development API to a network.
+The backend API binds to localhost by default and limits JSON request bodies to 1 MiB. The frontend server now proxies same-origin `/api/*` requests to that private API, allowing a protected remote tunnel to publish only the frontend origin. Do not expose port 5000 directly or run an unprotected public tunnel. See [Deployment Readiness](docs/DEPLOYMENT_READINESS.md) for the no-hosting-fee personal-access option and its limitations.
 
 See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for supported features, runtime acceptance items and explicitly unavailable modalities. The current Generic machine configurations and biological tissue profiles are research resources only. The base-data manager stages immutable machine-file copies and stores draft biological profiles; it does not edit, commission or install machine/kernel data.

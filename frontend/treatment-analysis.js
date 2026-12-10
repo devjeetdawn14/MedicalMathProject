@@ -12,7 +12,7 @@
 (() => {
     "use strict";
 
-    const API_BASE = "http://localhost:5000/api/matrad";
+    const API_BASE = "/api/matrad";
 
     const palette = [
         "#397d9b",

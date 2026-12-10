@@ -2493,7 +2493,8 @@ $("rtstructFile").addEventListener(
                 window.medicalMathStructureRoleReview?.render(
                     result,
                     payload.roleReview || null,
-                    savedSessionId
+                    savedSessionId,
+                    payload.patientPlan || null
                 );
                 status.textContent = "Saved matRad import restored: " +
                     result.ct.sliceCount + " CT slices and " +

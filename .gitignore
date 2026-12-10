@@ -36,3 +36,6 @@ backend/data/dicom-imports/
 
 # Local Medical Math launcher PID and log files
 .medicalmath-runtime/
+
+# Generated desktop application packages
+release/

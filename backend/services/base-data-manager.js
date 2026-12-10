@@ -8,7 +8,7 @@ const { createReadStream } = require("fs");
 const ALLOWED_MODALITIES = new Set(["photons", "protons", "carbon", "helium", "oxygen"]);
 const SAFE_MACHINE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const SAFE_ID = /^[a-z]+_[A-Za-z0-9_-]+_[a-f0-9]{12}$/;
-const BIO_MODELS = new Set(["MCN", "WED", "CAR", "LEM", "MKM", "MKM2", "LEMIV", "constRBE"]);
+const BIO_MODELS = new Set(["none", "MCN", "WED", "CAR", "LEM", "MKM", "MKM2", "LEMIV", "constRBE"]);
 
 function sha256File(filePath) {
     return new Promise((resolve, reject) => {

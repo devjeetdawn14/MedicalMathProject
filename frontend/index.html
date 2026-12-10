@@ -403,80 +403,6 @@
                         <span class="ct-status" id="ctStatus">No series loaded</span>
                     </div>
 
-                    <div class="ct-import-panel">
-                        <div class="ct-import-actions">
-                            <button id="importMatRadDicom" type="button" disabled>
-                                Import CT + RTSTRUCT into matRad
-                            </button>
-                            <button id="deleteMatRadDicomSession" type="button" disabled hidden>
-                                Delete saved import
-                            </button>
-                        </div>
-                        <p id="matRadDicomStatus" role="status" aria-live="polite">
-                            Load a CT series and its matching RTSTRUCT to enable native matRad import.
-                        </p>
-                        <p class="ct-import-privacy-note">
-                            Files are processed by the local workstation API. Raw DICOM uploads are deleted after successful import;
-                            the saved CT and structures remain locally until deleted. Review ROI names for identifying text.
-                        </p>
-                        <pre id="matRadDicomSummary" hidden></pre>
-
-                        <section class="patient-case-manager" aria-labelledby="patientCaseManagerTitle">
-                            <div class="patient-case-manager-heading">
-                                <div>
-                                    <h4 id="patientCaseManagerTitle">Saved local research cases</h4>
-                                    <p>Reopen an imported CT/RTSTRUCT case stored on this workstation. Use de-identified labels only.</p>
-                                </div>
-                                <button id="refreshPatientCases" type="button">Refresh cases</button>
-                            </div>
-                            <div class="patient-case-manager-controls">
-                                <label for="patientCaseSelect">Research case</label>
-                                <select id="patientCaseSelect">
-                                    <option value="">No saved imported cases</option>
-                                </select>
-                                <label for="patientCaseLabel">De-identified label</label>
-                                <input id="patientCaseLabel" type="text" maxlength="80" placeholder="e.g. Lung contour study A">
-                                <div class="patient-case-manager-actions">
-                                    <button id="openPatientCase" type="button" disabled>Open saved case</button>
-                                    <button id="renamePatientCase" type="button" disabled>Save label</button>
-                                </div>
-                            </div>
-                            <p id="patientCaseManagerStatus" role="status" aria-live="polite">
-                                Saved cases on this workstation will appear here.
-                            </p>
-                        </section>
-
-                        <section id="matRadStructureRoleReview" class="matrad-role-review" hidden>
-                            <div class="matrad-role-review-heading">
-                                <div>
-                                    <h3>Structure role review</h3>
-                                    <p>Confirm the intended role of each imported ROI before a patient-data planning workflow can be prepared.</p>
-                                </div>
-                                <span id="matRadRoleReviewStatus" class="matrad-role-review-status">Review required</span>
-                            </div>
-                            <div id="matRadStructureRoleList" class="matrad-role-list"></div>
-                            <div class="matrad-role-review-actions">
-                                <button id="saveMatRadStructureRoles" type="button">Save structure roles</button>
-                                <span id="matRadRoleReviewMessage" role="status" aria-live="polite"></span>
-                            </div>
-                            <p class="matrad-role-review-note">
-                                The initial role is inferred by matRad from the ROI name. Confirm every role manually. Optional AlphaX/BetaX tissue parameters are saved as research metadata on the working structure copy; the current planning workflow remains physical-dose only and does not calculate biological effect. The source DICOM and imported MAT file are never modified.
-                            </p>
-                            <div class="matrad-patient-plan-actions">
-                                <div>
-                                    <h4>Imported CT research calculation</h4>
-                                    <p>Uses the photon planning parameters and advanced structure objectives in the Treatment Analysis section below. Every TARGET must have at least one target-directed objective.</p>
-                                </div>
-                                <button id="runImportedCtPlan" type="button" disabled>
-                                    Run imported CT research calculation
-                                </button>
-                            </div>
-                            <p id="matRadPatientPlanStatus" class="matrad-patient-plan-status" role="status" aria-live="polite">
-                                Save a structure-role review with at least one TARGET to enable this workflow.
-                            </p>
-                            <pre id="matRadPatientPlanSummary" class="matrad-patient-plan-summary" hidden></pre>
-                        </section>
-                    </div>
 
                     <div class="ct-viewer" id="viewer">
                         <div class="ct-empty" id="empty">
@@ -560,6 +486,81 @@
 
                 </aside>
             </div>
+            <div class="ct-import-panel">
+                <div class="ct-import-actions">
+                    <button id="importMatRadDicom" type="button" disabled>
+                        Import CT + RTSTRUCT into matRad
+                    </button>
+                    <button id="deleteMatRadDicomSession" type="button" disabled hidden>
+                        Delete saved import
+                    </button>
+                </div>
+                <p id="matRadDicomStatus" role="status" aria-live="polite">
+                    Load a CT series and its matching RTSTRUCT to enable native matRad import.
+                </p>
+                <p class="ct-import-privacy-note">
+                    Files are processed by the local workstation API. Raw DICOM uploads are deleted after successful import;
+                    the saved CT and structures remain locally until deleted. Review ROI names for identifying text.
+                </p>
+                <pre id="matRadDicomSummary" hidden></pre>
+
+                <section class="patient-case-manager" aria-labelledby="patientCaseManagerTitle">
+                    <div class="patient-case-manager-heading">
+                        <div>
+                            <h4 id="patientCaseManagerTitle">Saved local research cases</h4>
+                            <p>Reopen an imported CT/RTSTRUCT case stored on this workstation. Use de-identified labels only.</p>
+                        </div>
+                        <button id="refreshPatientCases" type="button">Refresh cases</button>
+                    </div>
+                    <div class="patient-case-manager-controls">
+                        <label for="patientCaseSelect">Research case</label>
+                        <select id="patientCaseSelect">
+                            <option value="">No saved imported cases</option>
+                        </select>
+                        <label for="patientCaseLabel">De-identified label</label>
+                        <input id="patientCaseLabel" type="text" maxlength="80" placeholder="e.g. Lung contour study A">
+                        <div class="patient-case-manager-actions">
+                            <button id="openPatientCase" type="button" disabled>Open saved case</button>
+                            <button id="renamePatientCase" type="button" disabled>Save label</button>
+                        </div>
+                    </div>
+                    <p id="patientCaseManagerStatus" role="status" aria-live="polite">
+                        Saved cases on this workstation will appear here.
+                    </p>
+                </section>
+
+                <section id="matRadStructureRoleReview" class="matrad-role-review" hidden>
+                    <div class="matrad-role-review-heading">
+                        <div>
+                            <h3>Structure role review</h3>
+                            <p>Confirm the intended role of each imported ROI before a patient-data planning workflow can be prepared.</p>
+                        </div>
+                        <span id="matRadRoleReviewStatus" class="matrad-role-review-status">Review required</span>
+                    </div>
+                    <div id="matRadStructureRoleList" class="matrad-role-list"></div>
+                    <div class="matrad-role-review-actions">
+                        <button id="saveMatRadStructureRoles" type="button">Save structure roles</button>
+                        <span id="matRadRoleReviewMessage" role="status" aria-live="polite"></span>
+                    </div>
+                    <p class="matrad-role-review-note">
+                        The initial role is inferred by matRad from the ROI name. Confirm every role manually. Optional AlphaX/BetaX tissue parameters are saved as research metadata on the working structure copy; the current planning workflow remains physical-dose only and does not calculate biological effect. The source DICOM and imported MAT file are never modified.
+                    </p>
+                    <div class="matrad-patient-plan-actions">
+                        <div>
+                            <h4>Imported CT research calculation</h4>
+                            <p>Uses the photon planning parameters and advanced structure objectives in the Treatment Analysis section below. Every TARGET must have at least one target-directed objective.</p>
+                        </div>
+                        <button id="runImportedCtPlan" type="button" disabled>
+                            Run imported CT research calculation
+                        </button>
+                    </div>
+                    <p id="matRadPatientPlanStatus" class="matrad-patient-plan-status" role="status" aria-live="polite">
+                        Save a structure-role review with at least one TARGET to enable this workflow.
+                    </p>
+                    <pre id="matRadPatientPlanSummary" class="matrad-patient-plan-summary" hidden></pre>
+                </section>
+            </div>
+
             <p class="ct-disclaimer">Educational/research prototype only. Not for diagnosis or clinical treatment decisions.</p>
         </section>
 

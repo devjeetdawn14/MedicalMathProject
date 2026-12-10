@@ -544,3 +544,72 @@ test("BED and EQD2 tissue parameters are exported for photons only", () => {
     const source = fs.readFileSync(exporterPath, "utf8");
     assert.match(source, /strcmp\(exportData\.plan\.radiationMode, 'photons'\)/);
 });
+
+
+test("photon LQ optimization requires AlphaX and BetaX values for every TARGET and OAR", () => {
+    const missing = makePatientInputs({
+        optimizationQuantity: "effect"
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(missing.config, missing.roleReview, missing.structures),
+        /positive AlphaX and BetaX values/
+    );
+
+    const complete = makePatientInputs({
+        optimizationQuantity: "BED",
+        objectiveDefinitions: [
+            { structureName: "PTV_70", type: "squaredUnderdosing", penalty: 800, doseGy: 2 },
+            { structureName: "Lung_L", type: "squaredOverdosing", penalty: 300, doseGy: 1 }
+        ]
+    });
+    complete.roleReview.roles.forEach(item => {
+        item.alphaX = 0.15;
+        item.betaX = 0.03;
+    });
+    const plan = validatePatientPlanConfig(complete.config, complete.roleReview, complete.structures);
+    assert.equal(plan.radiationMode, "photons");
+    assert.equal(plan.bioModel, "none");
+    assert.equal(plan.optimizationQuantity, "BED");
+});
+
+test("photon RBE-weighted optimization is rejected because photon reference RBE is one", () => {
+    const args = makePatientInputs({ optimizationQuantity: "RBExDose" });
+    assert.throws(
+        () => validatePatientPlanConfig(args.config, args.roleReview, args.structures),
+        /Photon plans use RBE=1.0/
+    );
+});
+
+test("particle biological optimization requires a biological model and tissue parameters", () => {
+    const noModel = makePatientInputs({
+        radiationMode: "protons",
+        optimizationQuantity: "RBExDose"
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(noModel.config, noModel.roleReview, noModel.structures),
+        /requires a compatible biological model/
+    );
+
+    const incomplete = makePatientInputs({
+        radiationMode: "carbon",
+        bioModel: "LEM",
+        optimizationQuantity: "effect"
+    });
+    assert.throws(
+        () => validatePatientPlanConfig(incomplete.config, incomplete.roleReview, incomplete.structures),
+        /positive AlphaX and BetaX values/
+    );
+
+    const complete = makePatientInputs({
+        radiationMode: "carbon",
+        bioModel: "LEM",
+        optimizationQuantity: "effect"
+    });
+    complete.roleReview.roles.forEach(item => {
+        item.alphaX = 0.15;
+        item.betaX = 0.03;
+    });
+    const plan = validatePatientPlanConfig(complete.config, complete.roleReview, complete.structures);
+    assert.equal(plan.bioModel, "LEM");
+    assert.equal(plan.optimizationQuantity, "effect");
+});

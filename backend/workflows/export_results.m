@@ -98,6 +98,8 @@ for biologicalIndex = 1:numel(biologicalQuantityNames)
     end
 end
 
+fprintf('MEDICALMATH_STAGE|export_mat|Saving numerical MAT results.\n');
+fflush(stdout);
 save('-mat7-binary', matPath, ...
     'physicalDose', 'dvh', 'qi', ...
     'MU', 'w', 'wSequenced', 'doseGridMetadata', 'ctGridMetadata', ...
@@ -221,63 +223,6 @@ if exist('medicalMathConfig', 'var') && isfield(medicalMathConfig, 'biologicalMe
     end
 end
 
-exportData.dosePreviewBiological = struct();
-bioUnits = struct();
-bioUnits.effect = 'LQ effect (model units)';
-bioUnits.RBExDose = 'Gy(RBE)';
-bioUnits.RBE = 'dimensionless';
-bioUnits.alpha = 'Gy^-1';
-bioUnits.beta = 'Gy^-2';
-bioUnits.BED = 'Gy BED';
-bioIsDose = struct();
-bioIsDose.effect = false;
-bioIsDose.RBExDose = true;
-bioIsDose.RBE = false;
-bioIsDose.alpha = false;
-bioIsDose.beta = false;
-bioIsDose.BED = true;
-
-if exportData.dosePreview.available
-    bioNames = fieldnames(biologicalQuantities);
-    for biologicalIndex = 1:numel(bioNames)
-        biologicalName = bioNames{biologicalIndex};
-        bioCube = biologicalQuantities.(biologicalName);
-        sampledBio = double(bioCube(yIndices, xIndices, zIndices));
-        sampledBio(~isfinite(sampledBio)) = 0;
-
-        bioPreview = struct();
-        bioPreview.available = true;
-        bioPreview.reason = '';
-        bioPreview.quantity = biologicalName;
-        bioPreview.label = biologicalName;
-        bioPreview.unit = bioUnits.(biologicalName);
-        bioPreview.label = biologicalName;
-        bioPreview.isDoseQuantity = logical(bioIsDose.(biologicalName));
-        bioPreview.convention = 'per_fraction';
-        bioPreview.fractionCount = fractionCount;
-        if ~bioPreview.isDoseQuantity
-            bioPreview.fractionCount = 1;
-        end
-        bioPreview.minGyPerFraction = double(min(sampledBio(:)));
-        bioPreview.maxGyPerFraction = double(max(sampledBio(:)));
-        bioPreview.physicalDoseGyPerFraction = sampledBio;
-        bioPreview.coordinateGrid = previewGridName;
-        bioPreview.gridDimensionsXYZ = ...
-            [double(size(bioCube, 2)), double(size(bioCube, 1)), double(size(bioCube, 3))];
-        bioPreview.sampledDimensionsXYZ = ...
-            [double(numel(xIndices)), double(numel(yIndices)), double(numel(zIndices))];
-        bioPreview.samplingStride = double(stride);
-        bioPreview.xMm = axisX(xIndices);
-        bioPreview.yMm = axisY(yIndices);
-        bioPreview.zMm = axisZ(zIndices);
-        finiteValues = sampledBio(isfinite(sampledBio));
-        bioPreview.minimum = double(min(finiteValues));
-        bioPreview.maximum = double(max(finiteValues));
-        bioPreview.valuesYXZ = sampledBio;
-        bioPreview.arrayOrder = 'Y,X,Z; valuesYXZ[y][x][z].';
-        exportData.dosePreviewBiological.(biologicalName) = bioPreview;
-    end
-end
 
 exportData.provenance = struct();
 exportData.provenance.dataset = exportData.plan.dataset;
@@ -543,6 +488,65 @@ if exist('dij', 'var') && isstruct(dij) && isnumeric(physicalDose) && ...
             exportData.dosePreview.arrayOrder = ...
                 'Y,X,Z; array access is physicalDoseGyPerFraction[y][x][z].';
         end
+    end
+end
+
+
+exportData.dosePreviewBiological = struct();
+bioUnits = struct();
+bioUnits.effect = 'LQ effect (model units)';
+bioUnits.RBExDose = 'Gy(RBE)';
+bioUnits.RBE = 'dimensionless';
+bioUnits.alpha = 'Gy^-1';
+bioUnits.beta = 'Gy^-2';
+bioUnits.BED = 'Gy BED';
+bioIsDose = struct();
+bioIsDose.effect = false;
+bioIsDose.RBExDose = true;
+bioIsDose.RBE = false;
+bioIsDose.alpha = false;
+bioIsDose.beta = false;
+bioIsDose.BED = true;
+
+if exportData.dosePreview.available
+    bioNames = fieldnames(biologicalQuantities);
+    for biologicalIndex = 1:numel(bioNames)
+        biologicalName = bioNames{biologicalIndex};
+        bioCube = biologicalQuantities.(biologicalName);
+        sampledBio = double(bioCube(yIndices, xIndices, zIndices));
+        sampledBio(~isfinite(sampledBio)) = 0;
+
+        bioPreview = struct();
+        bioPreview.available = true;
+        bioPreview.reason = '';
+        bioPreview.quantity = biologicalName;
+        bioPreview.label = biologicalName;
+        bioPreview.unit = bioUnits.(biologicalName);
+        bioPreview.label = biologicalName;
+        bioPreview.isDoseQuantity = logical(bioIsDose.(biologicalName));
+        bioPreview.convention = 'per_fraction';
+        bioPreview.fractionCount = fractionCount;
+        if ~bioPreview.isDoseQuantity
+            bioPreview.fractionCount = 1;
+        end
+        bioPreview.minGyPerFraction = double(min(sampledBio(:)));
+        bioPreview.maxGyPerFraction = double(max(sampledBio(:)));
+        bioPreview.physicalDoseGyPerFraction = sampledBio;
+        bioPreview.coordinateGrid = previewGridName;
+        bioPreview.gridDimensionsXYZ = ...
+            [double(size(bioCube, 2)), double(size(bioCube, 1)), double(size(bioCube, 3))];
+        bioPreview.sampledDimensionsXYZ = ...
+            [double(numel(xIndices)), double(numel(yIndices)), double(numel(zIndices))];
+        bioPreview.samplingStride = double(stride);
+        bioPreview.xMm = axisX(xIndices);
+        bioPreview.yMm = axisY(yIndices);
+        bioPreview.zMm = axisZ(zIndices);
+        finiteValues = sampledBio(isfinite(sampledBio));
+        bioPreview.minimum = double(min(finiteValues));
+        bioPreview.maximum = double(max(finiteValues));
+        bioPreview.valuesYXZ = sampledBio;
+        bioPreview.arrayOrder = 'Y,X,Z; valuesYXZ[y][x][z].';
+        exportData.dosePreviewBiological.(biologicalName) = bioPreview;
     end
 end
 
@@ -849,8 +853,12 @@ for i = 1:numel(dvh)
     exportData.structures{i} = entry;
 end
 
+fprintf('MEDICALMATH_STAGE|export_json|Building JSON results and dose previews.\n');
+fflush(stdout);
 jsonText = jsonencode(exportData);
 
+fprintf('MEDICALMATH_STAGE|export_write|Writing final JSON result file.\n');
+fflush(stdout);
 jsonPath = fullfile(outputDir, 'matRad_results.json');
 fid = fopen(jsonPath, 'w');
 
@@ -860,6 +868,8 @@ end
 
 fprintf(fid, '%s', jsonText);
 fclose(fid);
+fprintf('MEDICALMATH_STAGE|export_complete|MAT and JSON exports completed.\n');
+fflush(stdout);
 
 fprintf('\nMedical Math matRad export completed successfully.\n');
 fprintf('Fractions: %g\n', fractionCount);

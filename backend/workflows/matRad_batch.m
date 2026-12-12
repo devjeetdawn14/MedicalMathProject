@@ -381,7 +381,28 @@ if strcmp(pln.radiationMode,'photons') && pln.propOpt.runDAO
     resultGUI = matRad_directApertureOptimization(dij,cst,resultGUI.apertureInfo,resultGUI,pln);
 end
 
-%% indicator calculation and show DVH and QI
-fprintf('MEDICALMATH_STAGE|plan_analysis|Calculating DVH and treatment quality indicators.\n');
+%% headless indicator calculation (DVH and quality indicators)
+% The OCI worker runs Octave without a desktop display. In matRad 3.2.3,
+% matRad_planAnalysis always creates a figure even when its plot flags are
+% disabled. Calculate the same numerical outputs directly to avoid invoking
+% the graphics toolkit in the server process.
+fprintf('MEDICALMATH_STAGE|plan_analysis|Calculating DVH and treatment quality indicators without GUI plotting.\n');
 fflush(stdout);
-resultGUI = matRad_planAnalysis(resultGUI,ct,cst,stf,pln);
+
+if isfield(resultGUI, 'RBExDose')
+    analysisQuantity = 'RBExDose';
+else
+    analysisQuantity = 'physicalDose';
+end
+
+if ~isfield(resultGUI, analysisQuantity)
+    error('matRad plan analysis cannot find dose quantity "%s".', analysisQuantity);
+end
+
+analysisDoseCube = resultGUI.(analysisQuantity);
+resultGUI.dvh = matRad_calcDVH(cst, analysisDoseCube, 'cum');
+resultGUI.qi = matRad_calcQualityIndicators( ...
+    cst, pln, analysisDoseCube, [40 50 60], [2 5 95 98]);
+
+fprintf('MEDICALMATH_STAGE|plan_analysis_complete|Headless DVH and quality-indicator calculations completed.\n');
+fflush(stdout);

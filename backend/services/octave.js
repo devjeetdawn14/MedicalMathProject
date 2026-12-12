@@ -36,6 +36,12 @@ const JSON_OUTPUT = path.join(
     "matRad_results.json"
 );
 
+const MAT_OUTPUT = path.join(
+    RUNTIME_SCRIPTS_ROOT,
+    "exports",
+    "matRad_numeric_results.mat"
+);
+
 const CONFIG_OUTPUT = path.join(
     RUNTIME_SCRIPTS_ROOT,
     "planning_config.json"
@@ -236,7 +242,18 @@ function runOctaveProcess(config = {}) {
                         progressBuffer = "";
                     }
 
-                    if (code !== 0) {
+                    const exportCompleted = stdout.includes(
+                        "MEDICALMATH_STAGE|export_complete|MAT and JSON exports completed."
+                    );
+                    const terminatedAfterExport = code === null &&
+                        Boolean(signal) &&
+                        exportCompleted;
+
+                    // Some native Octave builds can fault during process shutdown
+                    // after the workflow has fully written its output files. Do not
+                    // label a completed calculation as failed unless both exported
+                    // artifacts can be independently validated.
+                    if (code !== 0 && !terminatedAfterExport) {
                         const termination = code === null
                             ? `Octave was terminated by signal ${signal || "unknown"}.`
                             : `Octave exited with code ${code}.`;
@@ -247,16 +264,50 @@ function runOctaveProcess(config = {}) {
                         const json = await fs.readFile(JSON_OUTPUT, "utf8");
                         const results = JSON.parse(json);
 
+                        if (!results || typeof results !== "object" ||
+                            !results.plan || !results.dose ||
+                            !Array.isArray(results.structures) ||
+                            results.structures.length === 0) {
+                            throw new Error("The JSON export is missing required plan, dose, or structure data.");
+                        }
+
+                        const matStat = await fs.stat(MAT_OUTPUT);
+                        if (!matStat.isFile() || matStat.size < 128) {
+                            throw new Error("The numerical MAT export is missing or unexpectedly small.");
+                        }
+
+                        const matHandle = await fs.open(MAT_OUTPUT, "r");
+                        let matHeader;
+                        try {
+                            const headerBuffer = Buffer.alloc(128);
+                            const { bytesRead } = await matHandle.read(
+                                headerBuffer, 0, headerBuffer.length, 0
+                            );
+                            matHeader = headerBuffer.subarray(0, bytesRead).toString("ascii");
+                        } finally {
+                            await matHandle.close();
+                        }
+
+                        if (!matHeader.startsWith("MATLAB 5.0 MAT-file")) {
+                            throw new Error("The numerical MAT export does not have a valid MATLAB 5.0 MAT-file header.");
+                        }
+
+                        const shutdownWarning = terminatedAfterExport
+                            ? `\nWARNING: Octave terminated with signal ${signal} after export completion. Both JSON and MAT artifacts passed validation.`
+                            : "";
+
                         finish(null, {
                             status: "success",
-                            message: "matRad computation completed.",
+                            message: terminatedAfterExport
+                                ? `matRad computation and exports completed. Octave terminated with signal ${signal} during shutdown, but both result artifacts were validated.`
+                                : "matRad computation completed.",
                             results,
-                            logs: stdout
+                            logs: stdout + shutdownWarning
                         });
                     } catch (error) {
                         finish(
                             new Error(
-                                `Could not read valid matRad JSON output: ${error.message}`
+                                `Could not validate complete matRad result artifacts: ${error.message}\n${stderr}\n${stdout}`
                             )
                         );
                     }

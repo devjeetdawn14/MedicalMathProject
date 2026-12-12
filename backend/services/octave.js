@@ -228,7 +228,7 @@ function runOctaveProcess(config = {}) {
                     finish(error);
                 });
 
-                child.on("close", async code => {
+                child.on("close", async (code, signal) => {
                     if (settled) return;
 
                     if (progressBuffer) {
@@ -237,11 +237,10 @@ function runOctaveProcess(config = {}) {
                     }
 
                     if (code !== 0) {
-                        return finish(
-                            new Error(
-                                `Octave exited with code ${code}.\n${stderr}\n${stdout}`
-                            )
-                        );
+                        const termination = code === null
+                            ? `Octave was terminated by signal ${signal || "unknown"}.`
+                            : `Octave exited with code ${code}.`;
+                        return finish(new Error(`${termination}\n${stderr}\n${stdout}`));
                     }
 
                     try {

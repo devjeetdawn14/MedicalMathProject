@@ -3,126 +3,131 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7f9">
   <title>Medical Math | RTSTRUCT Workstation</title>
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-  <div class="brand-block">
-    <a class="brand-name" href="/" aria-label="Medical Math home">Medical Math</a>
-    <span class="brand-divider">/</span>
-    <div class="page-heading">
-      <h1>RTSTRUCT Workstation</h1>
-      <p>Medical imaging and structure segmentation workspace</p>
-    </div>
-  </div>
-  <div class="header-actions">
-    <span class="prototype-badge">RESEARCH PROTOTYPE</span>
-    <button id="loadButton" class="primary-button">Load CT DICOM Folder</button>
-    <input id="folderInput" type="file" webkitdirectory multiple hidden>
-  </div>
-</header>
+  <div class="app-shell">
+    <header class="app-header">
+      <a class="brand" href="/" aria-label="Medical Math home">
+        <span class="brand-mark">MM</span>
+        <span class="brand-copy"><strong>MEDICAL MATH</strong><small>Research workstation</small></span>
+      </a>
+      <div class="header-divider" aria-hidden="true"></div>
+      <div class="page-title">
+        <span class="eyebrow">IMAGING &amp; STRUCTURES</span>
+        <h1>RTSTRUCT Workstation</h1>
+      </div>
+      <div class="header-actions">
+        <span class="research-pill"><span></span> RESEARCH MODE</span>
+        <button id="loadButton" class="button button-primary" type="button">
+          <span class="button-icon" aria-hidden="true">＋</span> Load CT study
+        </button>
+        <input id="folderInput" type="file" webkitdirectory multiple hidden>
+      </div>
+    </header>
 
-    <section class="studybar">
-      <span id="studyStatus">No CT study loaded</span>
-      <span id="imageCount"></span>
+    <section class="study-strip" aria-label="Study status">
+      <div class="study-state">
+        <span class="state-indicator"></span>
+        <span id="studyStatus">No CT study loaded</span>
+      </div>
+      <div id="imageCount" class="study-count"></div>
     </section>
 
     <main class="workspace">
-      <aside class="sidebar">
-        <h3>Study</h3>
-        <p id="seriesInfo">Select a CT DICOM folder.</p>
-        <h3>Display</h3>
-        <label>Window width</label>
-        <input id="windowWidth" type="number" value="400">
-        <label>Window center</label>
-        <input id="windowCenter" type="number" value="40">
-        <button id="applyWindow">Apply window/level</button>
-        <p id="geometryInfo"></p>
+      <aside class="control-panel">
+        <section class="panel-section study-section">
+          <div class="section-heading">
+            <div><span class="section-kicker">01 / SOURCE</span><h2>Study details</h2></div>
+          </div>
+          <p id="seriesInfo" class="series-info">Select a CT DICOM folder to begin.</p>
+          <div id="geometryInfo" class="geometry-info"></div>
+        </section>
 
-        <h3>Segmentation</h3>
-        <label for="segmentName">New structure name</label>
-        <input id="segmentName" type="text" maxlength="64" value="Target" placeholder="e.g. Target">
-        <button id="addSegmentButton" type="button">Add structure</button>
-        <div id="segmentList" class="segment-list" aria-live="polite"></div>
-        <label for="brushSize">Brush diameter (mm)</label>
-        <input id="brushSize" type="number" min="0.5" max="50" step="0.5" value="5">
-        <div class="segmentation-tools">
-          <button id="paintTool" type="button" class="tool-selected">Paint</button>
-          <button id="eraseTool" type="button" class="tool-secondary">Erase</button>
-        </div>
-        <div class="segmentation-tools">
-          <button id="windowTool" type="button" class="tool-secondary">Window</button>
-          <button id="panTool" type="button" class="tool-secondary">Pan</button>
-        </div>
-        <div class="segmentation-tools">
-          <button id="zoomTool" type="button" class="tool-secondary">Zoom</button>
-          <button id="scrollTool" type="button" class="tool-secondary">Scroll</button>
-        </div>
-        <div class="segmentation-tools">
-          <button id="undoButton" type="button" class="tool-secondary">Undo</button>
-          <button id="redoButton" type="button" class="tool-secondary">Redo</button>
-        </div>
-        <button id="clearSegmentButton" type="button" class="tool-secondary">Clear active structure</button>
-        <p class="research-warning">2D editing prototype. Contours are stored in patient coordinates for this session. DICOM RTSTRUCT export is not available yet.</p>
+        <section class="panel-section display-section">
+          <div class="section-heading">
+            <div><span class="section-kicker">02 / VIEW</span><h2>Image display</h2></div>
+          </div>
+          <div class="field-grid">
+            <label class="field"><span>Window width</span><input id="windowWidth" type="number" value="400" inputmode="decimal"></label>
+            <label class="field"><span>Window level</span><input id="windowCenter" type="number" value="40" inputmode="decimal"></label>
+          </div>
+          <button id="applyWindow" class="button button-secondary button-full" type="button">Apply window / level</button>
+        </section>
+
+        <section class="panel-section segmentation-section">
+          <div class="section-heading">
+            <div><span class="section-kicker">03 / CONTOURS</span><h2>Structures</h2></div>
+            <span class="section-count" id="structureCount">0</span>
+          </div>
+          <div class="new-structure">
+            <label class="field"><span>Structure name</span><input id="segmentName" type="text" maxlength="64" value="Target" placeholder="e.g. Target"></label>
+            <button id="addSegmentButton" class="button button-primary button-full" type="button">＋ Add structure</button>
+          </div>
+          <div id="segmentList" class="segment-list" aria-live="polite"></div>
+          <div class="brush-control">
+            <label class="field"><span>Brush diameter <strong id="brushValue">5 mm</strong></span><input id="brushSize" type="number" min="0.5" max="50" step="0.5" value="5"></label>
+          </div>
+          <div class="tool-group">
+            <span class="tool-group-label">DRAWING</span>
+            <div class="tool-grid">
+              <button id="paintTool" class="tool-button tool-selected" type="button">Paint</button>
+              <button id="eraseTool" class="tool-button" type="button">Erase</button>
+            </div>
+          </div>
+          <div class="tool-group">
+            <span class="tool-group-label">VIEW CONTROLS</span>
+            <div class="tool-grid">
+              <button id="windowTool" class="tool-button" type="button">Window</button>
+              <button id="panTool" class="tool-button" type="button">Pan</button>
+              <button id="zoomTool" class="tool-button" type="button">Zoom</button>
+              <button id="scrollTool" class="tool-button" type="button">Scroll</button>
+            </div>
+          </div>
+          <div class="tool-group history-group">
+            <span class="tool-group-label">EDIT HISTORY</span>
+            <div class="tool-grid">
+              <button id="undoButton" class="tool-button" type="button">↶ Undo</button>
+              <button id="redoButton" class="tool-button" type="button">↷ Redo</button>
+            </div>
+            <button id="clearSegmentButton" class="button button-quiet button-full" type="button">Clear active structure</button>
+          </div>
+          <p class="research-warning"><strong>Research prototype</strong> Contours are held in patient coordinates for this browser session. DICOM RTSTRUCT export is not yet available. Not for clinical use.</p>
+        </section>
       </aside>
 
-      <section class="viewer-panel">
-        <div class="viewer-heading">AXIAL</div>
+      <section class="viewer-panel" aria-label="CT image viewer">
+        <div class="viewer-toolbar">
+          <div class="viewer-title"><span class="viewer-live-dot"></span><div><span class="section-kicker">IMAGE VIEWPORT</span><h2>Axial view</h2></div></div>
+          <span class="orientation-tag">AXIAL <span>·</span> LPS</span>
+        </div>
         <div id="axialViewport" class="viewport">
           <canvas id="segmentationOverlay" aria-label="Segmentation drawing layer"></canvas>
+          <div class="viewport-empty" aria-hidden="true"><span class="empty-cross">＋</span><strong>CT viewport</strong><small>Load a DICOM CT study to display images</small></div>
         </div>
-        <div class="slice-controls">
-          <button id="previousSlice">Previous</button>
-          <span id="slicePosition">Slice: —</span>
-          <button id="nextSlice">Next</button>
+        <div class="viewer-footer">
+          <div class="slice-navigation">
+            <button id="previousSlice" class="nav-button" type="button" aria-label="Previous slice">‹</button>
+            <div class="slice-readout"><span class="slice-caption">CURRENT SLICE</span><strong id="slicePosition">— / —</strong></div>
+            <button id="nextSlice" class="nav-button" type="button" aria-label="Next slice">›</button>
+          </div>
+          <span class="viewer-hint">Use the scroll tool or mouse wheel to navigate slices</span>
         </div>
       </section>
     </main>
 
-    <div id="status" class="status-bar" role="status" aria-live="polite">
-  Ready.
-</div>
+    <div id="status" class="status-bar" role="status" aria-live="polite"><span class="status-dot"></span> Ready. Load a CT study to begin.</div>
 
-<footer class="app-footer">
-  <div class="footer-content">
-    <div class="footer-brand">
-      <h3>Medical Math</h3>
-      <p>Research &amp; Educational Prototype</p>
-      <p class="footer-description">
-        A browser-based medical mathematics and imaging research workspace.
-      </p>
-    </div>
-
-    <div class="footer-developer">
-      <h4>Developed by</h4>
-      <p>Devjeet Dawn</p>
-      <div class="social-links">
-        <a href="https://github.com/devjeetdawn14"
-           target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://www.linkedin.com/in/devjeet-dawn-183b2026b/"
-           target="_blank" rel="noopener noreferrer">LinkedIn</a>
+    <footer class="app-footer">
+      <div class="footer-main">
+        <div class="footer-brand"><span class="footer-mark">MM</span><div><strong>MEDICAL MATH</strong><small>Research workstation</small></div></div>
+        <p>Browser-based medical mathematics and imaging research workspace.</p>
+        <div class="footer-links"><a href="https://github.com/devjeetdawn14" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://www.linkedin.com/in/devjeet-dawn-183b2026b/" target="_blank" rel="noopener noreferrer">LinkedIn</a></div>
       </div>
-    </div>
-
-    <div class="footer-notice">
-      <h4>Research use only</h4>
-      <p>
-        This software is an educational and research prototype. It is not
-        clinically certified and must not be used for diagnosis, treatment
-        planning approval, or clinical treatment decisions.
-      </p>
-    </div>
+      <div class="footer-bottom"><span>© 2026 Devjeet Dawn</span><span>Educational &amp; research prototype · Not clinically certified</span><span>RTSTRUCT Workstation</span></div>
+    </footer>
   </div>
-
-  <div class="footer-bottom">
-    <p>&copy; 2026 Devjeet Dawn. All rights reserved.</p>
-    <p>Project ID: MM-DEVJEET-2026</p>
-    <p>RTSTRUCT Workstation</p>
-  </div>
-</footer>
-  </div>
-
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

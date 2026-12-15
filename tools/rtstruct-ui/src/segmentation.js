@@ -142,6 +142,78 @@ export function createSegmentationModel() {
     );
   }
 
+  function exportState() {
+    return {
+      activeIndex: segments.findIndex((segment) => segment.id === activeSegmentId),
+      segments: segments.map((segment) => ({
+        name: segment.name,
+        color: segment.color,
+        visible: segment.visible,
+        strokes: segment.strokes.map((stroke) => ({
+          sliceIndex: stroke.sliceIndex,
+          mode: stroke.mode,
+          radiusMm: stroke.radiusMm,
+          points: stroke.points.map((point) => [...point])
+        }))
+      }))
+    };
+  }
+
+  function replaceState(state) {
+    if (!state || !Array.isArray(state.segments) || state.segments.length > 100) {
+      throw new Error('Invalid segmentation session: structure list is missing or too large.');
+    }
+
+    const prepared = state.segments.map((segment) => {
+      if (!segment || typeof segment.name !== 'string' || !segment.name.trim() ||
+          !/^#[0-9a-fA-F]{6}$/.test(String(segment.color)) ||
+          !Array.isArray(segment.strokes) || segment.strokes.length > 100000) {
+        throw new Error('Invalid segmentation session: a structure record is malformed.');
+      }
+
+      const strokes = segment.strokes.map((stroke) => {
+        if (!stroke || !Number.isInteger(stroke.sliceIndex) || stroke.sliceIndex < 0 ||
+            !Number.isFinite(stroke.radiusMm) || stroke.radiusMm <= 0 || stroke.radiusMm > 25 ||
+            !Array.isArray(stroke.points) || stroke.points.length < 1 || stroke.points.length > 100000 ||
+            !['paint', 'erase'].includes(stroke.mode)) {
+          throw new Error('Invalid segmentation session: a stroke record is malformed.');
+        }
+        const points = stroke.points.map((point) => {
+          if (!Array.isArray(point) || point.length !== 3 ||
+              point.some((value) => !Number.isFinite(Number(value)))) {
+            throw new Error('Invalid segmentation session: patient coordinates are invalid.');
+          }
+          return point.map(Number);
+        });
+        return { sliceIndex: stroke.sliceIndex, mode: stroke.mode, radiusMm: stroke.radiusMm, points };
+      });
+
+      return {
+        name: segment.name.trim().slice(0, 64),
+        color: segment.color.toLowerCase(),
+        visible: segment.visible !== false,
+        strokes
+      };
+    });
+
+    segments.splice(0, segments.length);
+    history.length = 0;
+    redoStack.length = 0;
+    activeSegmentId = null;
+    nextId = 1;
+
+    for (const item of prepared) {
+      const id = addSegment(item.name, item.color);
+      const segment = activeSegment();
+      segment.visible = item.visible;
+      segment.strokes = item.strokes;
+    }
+
+    const requestedIndex = Number.isInteger(state.activeIndex) ? state.activeIndex : prepared.length - 1;
+    if (prepared.length) activeSegmentId = segments[Math.max(0, Math.min(prepared.length - 1, requestedIndex))].id;
+    return true;
+  }
+
   return {
     segments,
     addSegment,
@@ -156,6 +228,8 @@ export function createSegmentationModel() {
     redo,
     clearActive,
     visibleStrokes,
+    exportState,
+    replaceState,
     get activeSegmentId() { return activeSegmentId; },
     get canUndo() { return history.length > 0; },
     get canRedo() { return redoStack.length > 0; }

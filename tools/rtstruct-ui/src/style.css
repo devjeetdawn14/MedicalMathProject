@@ -324,3 +324,24 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .quick-view-tools { display:none; }
   .quick-tool-button { padding:7px 9px; }
 }
+
+
+/* Single-source tool layout: the sticky toolbar owns editing/navigation.
+   Keep the legacy controls in the DOM for existing event/state wiring, but
+   remove their duplicate visual copies from the sidebar. */
+.control-panel .brush-control,
+.control-panel .panel-section.segmentation-section > .tool-group {
+  display: none !important;
+}
+.quick-tools {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.quick-tools-group { flex: 0 0 auto; }
+.quick-tools-hint { white-space: nowrap; }
+@media (max-width: 760px) {
+  .quick-tools { flex-wrap: wrap; }
+  .quick-view-tools { display: flex; }
+  .quick-tools-hint { display: none; }
+}

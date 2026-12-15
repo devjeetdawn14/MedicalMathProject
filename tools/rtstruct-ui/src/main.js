@@ -2,6 +2,7 @@ import './style.css';
 import { createSegmentationModel } from './segmentation.js';
 import { parseRTStructDataSet } from './rtstruct-import.js';
 import { createRTStructBlob } from './rtstruct-export.js';
+import { initializeOrthogonalMPR } from './mpr.js';
 import dicomParser from 'dicom-parser';
 import {
   init as coreInit,
@@ -386,6 +387,16 @@ async function loadDicomFolder(files) {
     setDrawingMode(drawingMode);
 
     await viewport.setStack(imageIds, currentIndex);
+
+    // Build orthogonal reformats from the same CT series. The axial StackViewport
+    // remains the editable reference so existing brush geometry is unchanged.
+    try {
+      const mpr = await initializeOrthogonalMPR(renderingEngine, imageIds);
+      setStatus(`CT loaded. Coronal and sagittal MPR ready (${mpr.sliceCounts.join(' / ')} slices).`);
+    } catch (mprError) {
+      console.error('MPR initialization failed:', mprError);
+      setStatus(`CT loaded; MPR could not initialize: ${mprError.message}`);
+    }
 
     viewport.setProperties({
       voiRange: {

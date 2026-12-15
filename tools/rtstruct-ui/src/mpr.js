@@ -6,6 +6,7 @@ const MPR_VIEWPORTS = [
 ];
 
 let activeVolumeId = null;
+const mprPositions = new Map();
 
 /**
  * Add orthogonal reformatted views from the same original CT image IDs.
@@ -37,6 +38,7 @@ export async function initializeOrthogonalMPR(renderingEngine, imageIds) {
     const viewport = renderingEngine.getViewport(config.id);
     await viewport.setVolumes([{ volumeId }], true);
     viewport.render();
+    mprPositions.set(config.id, Math.floor((viewport.getNumberOfSlices?.() || 1) / 2));
   }
   activeVolumeId = volumeId;
   return { volumeId, sliceCounts: MPR_VIEWPORTS.map((item) =>
@@ -46,4 +48,21 @@ export async function initializeOrthogonalMPR(renderingEngine, imageIds) {
 
 export function getActiveMPRVolumeId() {
   return activeVolumeId;
+}
+
+export function scrollMPRViewport(renderingEngine, viewportId, delta) {
+  const viewport = renderingEngine?.getViewport(viewportId);
+  if (!viewport || !Number.isFinite(delta) || delta === 0) return false;
+  viewport.scroll(Math.trunc(delta));
+  mprPositions.set(viewportId, (mprPositions.get(viewportId) || 0) + Math.trunc(delta));
+  return true;
+}
+
+export function getMPRViewportPosition(renderingEngine, viewportId) {
+  const viewport = renderingEngine?.getViewport(viewportId);
+  if (!viewport) return null;
+  return {
+    position: mprPositions.get(viewportId) ?? 0,
+    total: viewport.getNumberOfSlices?.() ?? 0
+  };
 }

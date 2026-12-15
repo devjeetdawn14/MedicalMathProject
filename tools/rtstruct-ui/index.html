@@ -9,23 +9,29 @@
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <a class="brand" href="/" aria-label="Medical Math home">
-        <span class="brand-mark">MM</span>
-        <span class="brand-copy"><strong>MEDICAL MATH</strong><small>Research workstation</small></span>
-      </a>
-      <div class="header-divider" aria-hidden="true"></div>
-      <div class="page-title">
-        <span class="eyebrow">IMAGING &amp; STRUCTURES</span>
-        <h1>RTSTRUCT Workstation</h1>
+      <div class="header-identity">
+        <a class="brand" href="/" aria-label="Medical Math home">
+          <span class="brand-mark">MM</span>
+          <span class="brand-copy"><strong>MEDICAL MATH</strong><small>Research workstation</small></span>
+        </a>
+        <span class="header-divider" aria-hidden="true"></span>
+        <div class="page-title">
+          <span class="eyebrow">IMAGING &amp; STRUCTURES</span>
+          <h1>RTSTRUCT Workstation</h1>
+        </div>
       </div>
       <div class="header-actions">
-        <span class="research-pill"><span></span> RESEARCH MODE</span>
+        <span class="research-pill"><span></span> EDUCATIONAL / RESEARCH USE</span>
         <button id="loadButton" class="button button-primary" type="button">
           <span class="button-icon" aria-hidden="true">＋</span> Load CT study
         </button>
         <input id="folderInput" type="file" webkitdirectory multiple hidden>
       </div>
     </header>
+    <div class="breadcrumb-bar" aria-label="Breadcrumb">
+      <span>MEDICAL MATH</span><span class="breadcrumb-separator">/</span><span>Imaging &amp; Structures</span><span class="breadcrumb-separator">/</span><strong>RTSTRUCT Workstation</strong>
+      <span class="breadcrumb-note"><i></i> Educational / research use</span>
+    </div>
 
     <section class="study-strip" aria-label="Study status">
       <div class="study-state">
@@ -119,12 +125,24 @@
     <div id="status" class="status-bar" role="status" aria-live="polite"><span class="status-dot"></span> Ready. Load a CT study to begin.</div>
 
     <footer class="app-footer">
-      <div class="footer-main">
-        <div class="footer-brand"><span class="footer-mark">MM</span><div><strong>MEDICAL MATH</strong><small>Research workstation</small></div></div>
-        <p>Browser-based medical mathematics and imaging research workspace.</p>
-        <div class="footer-links"><a href="https://github.com/devjeetdawn14" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://www.linkedin.com/in/devjeet-dawn-183b2026b/" target="_blank" rel="noopener noreferrer">LinkedIn</a></div>
+      <div class="footer-content">
+        <div class="footer-brand">
+          <h3>Medical Math</h3>
+          <p>Research &amp; Educational Prototype</p>
+        </div>
+        <div class="footer-developer">
+          <h4>Developed by</h4>
+          <p>Devjeet Dawn</p>
+          <div class="social-links">
+            <a href="https://github.com/devjeetdawn14" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://www.linkedin.com/in/devjeet-dawn-183b2026b/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          </div>
+        </div>
       </div>
-      <div class="footer-bottom"><span>© 2026 Devjeet Dawn</span><span>Educational &amp; research prototype · Not clinically certified</span><span>RTSTRUCT Workstation</span></div>
+      <div class="footer-bottom">
+        <p>© 2026 Devjeet Dawn. All rights reserved.</p>
+        <p>Project ID: MM-DEVJEET-2026</p>
+      </div>
     </footer>
   </div>
   <script type="module" src="/src/main.js"></script>

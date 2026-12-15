@@ -684,6 +684,8 @@ function refreshSegmentList() {
 
   $('undoButton').disabled = !segmentation.canUndo;
   $('redoButton').disabled = !segmentation.canRedo;
+  if ($('quickUndoButton')) $('quickUndoButton').disabled = !segmentation.canUndo;
+  if ($('quickRedoButton')) $('quickRedoButton').disabled = !segmentation.canRedo;
   updateExportButtonState();
 }
 function setDrawingMode(mode) {
@@ -692,6 +694,10 @@ function setDrawingMode(mode) {
   ['windowTool', 'panTool', 'zoomTool', 'scrollTool'].forEach((id) => $(id)?.classList.remove('tool-selected'));
   $('paintTool').classList.toggle('tool-selected', mode === 'paint');
   $('eraseTool').classList.toggle('tool-selected', mode === 'erase');
+  $('quickPaintTool')?.classList.toggle('is-active', mode === 'paint');
+  $('quickEraseTool')?.classList.toggle('is-active', mode === 'erase');
+  $('quickPaintTool')?.setAttribute('aria-pressed', String(mode === 'paint'));
+  $('quickEraseTool')?.setAttribute('aria-pressed', String(mode === 'erase'));
   if (toolGroup) {
     [WindowLevelTool, PanTool, ZoomTool, StackScrollTool].forEach((tool) => {
       try { toolGroup.setToolPassive(tool.toolName); } catch { /* tool may not be active */ }
@@ -801,6 +807,16 @@ $('windowTool')?.addEventListener('click', () => activateNavigationTool(WindowLe
 $('panTool')?.addEventListener('click', () => activateNavigationTool(PanTool, 'panTool'));
 $('zoomTool')?.addEventListener('click', () => activateNavigationTool(ZoomTool, 'zoomTool'));
 $('scrollTool')?.addEventListener('click', () => activateNavigationTool(StackScrollTool, 'scrollTool')); 
+$('quickPaintTool')?.addEventListener('click', () => setDrawingMode('paint'));
+$('quickEraseTool')?.addEventListener('click', () => setDrawingMode('erase'));
+$('quickUndoButton')?.addEventListener('click', () => { segmentation.undo(); refreshSegmentList(); renderSegmentation(); });
+$('quickRedoButton')?.addEventListener('click', () => { segmentation.redo(); refreshSegmentList(); renderSegmentation(); });
+$('quickWindowTool')?.addEventListener('click', () => activateNavigationTool(WindowLevelTool, 'windowTool'));
+$('quickPanTool')?.addEventListener('click', () => activateNavigationTool(PanTool, 'panTool'));
+$('quickZoomTool')?.addEventListener('click', () => activateNavigationTool(ZoomTool, 'zoomTool'));
+$('quickScrollTool')?.addEventListener('click', () => activateNavigationTool(StackScrollTool, 'scrollTool'));
+$('quickBrushSize')?.addEventListener('input', () => { $('brushSize').value = $('quickBrushSize').value; });
+$('brushSize')?.addEventListener('input', () => { if ($('quickBrushSize')) $('quickBrushSize').value = $('brushSize').value; });
 $('undoButton')?.addEventListener('click', () => { segmentation.undo(); refreshSegmentList(); renderSegmentation(); });
 $('redoButton')?.addEventListener('click', () => { segmentation.redo(); refreshSegmentList(); renderSegmentation(); });
 $('clearSegmentButton')?.addEventListener('click', () => {

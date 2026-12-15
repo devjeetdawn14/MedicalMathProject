@@ -43,3 +43,30 @@ test('rejects malformed stroke coordinates and clears only the active structure'
   assert.equal(model.segments[1].strokes.length, 0);
   assert.equal(model.selectSegment(first), true);
 });
+
+
+test('exports and restores a segmentation session without losing structure metadata', () => {
+  const source = createSegmentationModel();
+  const target = source.addSegment('PTV', '#aabbcc');
+  source.setVisibility(target, false);
+  source.addStroke({ sliceIndex: 3, mode: 'paint', radiusMm: 2, points: [[1, 2, 3], [4, 5, 6]] });
+  source.addSegment('Cord', '#112233');
+  const snapshot = source.exportState();
+
+  const restored = createSegmentationModel();
+  assert.equal(restored.replaceState(snapshot), true);
+  assert.equal(restored.segments.length, 2);
+  assert.equal(restored.segments[0].name, 'PTV');
+  assert.equal(restored.segments[0].color, '#aabbcc');
+  assert.equal(restored.segments[0].visible, false);
+  assert.equal(restored.segments[0].strokes.length, 1);
+  assert.equal(restored.activeSegment().name, 'Cord');
+});
+
+test('rejects malformed imported sessions without replacing current structures', () => {
+  const model = createSegmentationModel();
+  model.addSegment('Keep me');
+  assert.throws(() => model.replaceState({ segments: [{ name: 'Bad', color: 'red', strokes: [] }] }));
+  assert.equal(model.segments.length, 1);
+  assert.equal(model.segments[0].name, 'Keep me');
+});

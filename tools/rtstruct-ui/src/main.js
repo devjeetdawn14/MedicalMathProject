@@ -50,6 +50,20 @@ function setStatus(message) {
   $('status').textContent = message;
 }
 
+function updateExportButtonState() {
+  const button = $('generateRTStructButton');
+  if (!button) return;
+  const hasPaintedStructure = segmentation.segments.some((segment) =>
+    segment.strokes.some((stroke) => stroke.mode === 'paint')
+  );
+  button.disabled = !loadedGeometry.length || !hasPaintedStructure;
+  button.title = !loadedGeometry.length
+    ? 'Load a CT DICOM series first.'
+    : !hasPaintedStructure
+      ? 'Add a structure and paint at least one region first.'
+      : 'Generate a DICOM RT Structure Set from the painted structures.';
+}
+
 async function initialize() {
   setStatus('Initializing Cornerstone...');
 
@@ -418,7 +432,8 @@ async function loadDicomFolder(files) {
 
     updateSliceLabel();
     $('saveSessionButton').disabled = false;
-    setStatus('CT images loaded. Review the axial display.');
+    updateExportButtonState();
+    setStatus('CT images loaded. Add a structure, paint a region, then generate RTSTRUCT.');
 
   } catch (error) {
     console.error('CT loading error:', error);
@@ -673,6 +688,7 @@ function refreshSegmentList() {
 
   $('undoButton').disabled = !segmentation.canUndo;
   $('redoButton').disabled = !segmentation.canRedo;
+  updateExportButtonState();
 }
 function setDrawingMode(mode) {
   drawingMode = mode;
@@ -758,6 +774,7 @@ function finishStroke() {
   activeStroke = null;
   refreshSegmentList();
   renderSegmentation();
+  updateExportButtonState();
   setStatus('Segmentation stroke saved in this browser session.');
 }
 
@@ -934,6 +951,10 @@ $('rtstructInput')?.addEventListener('change', async (event) => {
 $('generateRTStructButton')?.addEventListener('click', () => {
   try {
     if (!loadedGeometry.length) throw new Error('Load a CT DICOM series before generating RTSTRUCT.');
+    if (!segmentation.segments.length) throw new Error('No structures exist yet. Enter a structure name and click Add structure.');
+    if (!segmentation.segments.some((segment) => segment.strokes.some((stroke) => stroke.mode === 'paint'))) {
+      throw new Error('No painted contours found. Select a structure, choose Paint, and draw on the axial CT image before exporting.');
+    }
     const result = createRTStructBlob({
       segments: segmentation.segments,
       geometryRecords: loadedGeometry,

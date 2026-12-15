@@ -137,8 +137,12 @@ export function masksToPatientContours(masks, geometryRecords) {
     const [rowSpacing,columnSpacing]=geometry.pixelSpacing;
 
     for (const loop of loops) {
+      // ImagePositionPatient is the centre of the first pixel. The traced
+      // mask boundary uses pixel edges, so shift grid-edge coordinates by
+      // half a pixel before converting to patient space.
       const points=loop.map(([row,col]) => geometry.position.map((v,i) =>
-        v + columnDirection[i]*col*columnSpacing + rowDirection[i]*row*rowSpacing
+        v + columnDirection[i]*(col - 0.5)*columnSpacing +
+            rowDirection[i]*(row - 0.5)*rowSpacing
       ));
       if (points.length<3) continue;
       const flat=points.flat();

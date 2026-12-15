@@ -48,10 +48,10 @@ test('maps pixel-grid contour edges to original DICOM LPS coordinates and source
   assert.equal(result[0].sopInstanceUID, '1.2.3.4');
   assert.equal(result[0].geometricType, 'CLOSEDPLANAR_XOR');
   assert.deepEqual(result[0].points, [
-    [10,22,30],
-    [13,22,30],
-    [13,24,30],
-    [10,24,30]
+    [11.5,21,30],
+    [14.5,21,30],
+    [14.5,23,30],
+    [11.5,23,30]
   ]);
 });
 

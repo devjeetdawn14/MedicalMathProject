@@ -126,6 +126,24 @@
           <span class="viewer-hint">Use the scroll tool or mouse wheel to navigate slices</span>
         </div>
       </section>
+
+      <section class="mpr-panel" aria-label="Orthogonal multiplanar reconstruction">
+        <div class="mpr-heading">
+          <div><span class="section-kicker">MULTIPLANAR RECONSTRUCTION</span><h2>Orthogonal views</h2></div>
+          <span class="orientation-tag">SAME CT VOLUME</span>
+        </div>
+        <div class="mpr-grid">
+          <article class="mpr-view-card">
+            <h3>Coronal</h3>
+            <div id="coronalViewport" class="mpr-viewport"><span>Load CT to render coronal view</span></div>
+          </article>
+          <article class="mpr-view-card">
+            <h3>Sagittal</h3>
+            <div id="sagittalViewport" class="mpr-viewport"><span>Load CT to render sagittal view</span></div>
+          </article>
+        </div>
+        <p class="mpr-note">Coronal and sagittal views are generated from the loaded CT volume for visual review. Segmentation drawing remains on the axial source-slice view.</p>
+      </section>
     </main>
 
     <div id="status" class="status-bar" role="status" aria-live="polite"><span class="status-dot"></span> Ready. Load a CT study to begin.</div>

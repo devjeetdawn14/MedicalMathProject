@@ -7,6 +7,7 @@ const MPR_VIEWPORTS = [
 
 let activeVolumeId = null;
 const mprPositions = new Map();
+const enabledMPRViewports = new Set();
 
 /**
  * Add orthogonal reformatted views from the same original CT image IDs.
@@ -23,9 +24,10 @@ export async function initializeOrthogonalMPR(renderingEngine, imageIds) {
 
   for (const config of MPR_VIEWPORTS) {
     if (!document.getElementById(config.elementId)) continue;
-    try {
+    if (enabledMPRViewports.has(config.id)) {
       renderingEngine.disableElement(config.id);
-    } catch { /* viewport has not been enabled yet */ }
+      enabledMPRViewports.delete(config.id);
+    }
     renderingEngine.enableElement({
       viewportId: config.id,
       type: Enums.ViewportType.ORTHOGRAPHIC,
@@ -35,6 +37,7 @@ export async function initializeOrthogonalMPR(renderingEngine, imageIds) {
         background: [0, 0, 0]
       }
     });
+    enabledMPRViewports.add(config.id);
     const viewport = renderingEngine.getViewport(config.id);
     await viewport.setVolumes([{ volumeId }], true);
     viewport.render();

@@ -401,6 +401,7 @@ async function loadDicomFolder(files) {
       'One series and one Frame of Reference detected.';
 
     updateSliceLabel();
+    $('saveSessionButton').disabled = false;
     setStatus('CT images loaded. Review the axial display.');
 
   } catch (error) {
@@ -742,4 +743,104 @@ $('clearSegmentButton')?.addEventListener('click', () => {
 // Keep the overlay aligned after Cornerstone viewport changes.
 $('axialViewport')?.addEventListener('cornerstoneimagerendered', renderSegmentation);
 window.addEventListener('resize', resizeSegmentationOverlay);
-refreshSegmentList();
+
+ 
+// --- Local segmentation-session save/load (never uploads patient data) ----
+function sessionGeometry() {
+  if (!loadedGeometry.length) throw new Error('Load a CT DICOM series before saving or loading a session.');
+  const first = loadedGeometry[0];
+  return {
+    studyUID: first.studyUID,
+    seriesUID: first.seriesUID,
+    frameUID: first.frameUID,
+    slices: loadedGeometry.map((record) => ({
+      sopUID: record.sopUID,
+      position: [...record.position],
+      orientation: [...record.orientation],
+      pixelSpacing: [...record.pixelSpacing],
+      rows: record.rows,
+      columns: record.columns
+    }))
+  };
+}
+
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+$('saveSessionButton')?.addEventListener('click', () => {
+  try {
+    const session = {
+      format: 'MedicalMath-RTSTRUCT-Session',
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      geometry: sessionGeometry(),
+      segmentation: segmentation.exportState()
+    };
+    downloadJson('medical-math-segmentation-session.json', session);
+    setStatus('Segmentation session saved locally as JSON.');
+  } catch (error) {
+    setStatus(error.message);
+  }
+});
+
+$('loadSessionButton')?.addEventListener('click', () => {
+  if (!imageIds.length) {
+    setStatus('Load the matching CT DICOM folder before restoring a segmentation session.');
+    return;
+  }
+  $('sessionInput').click();
+});
+
+$('sessionInput')?.addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+
+  try {
+    if (file.size > 50 * 1024 * 1024) throw new Error('Session file exceeds the 50 MB safety limit.');
+    const session = JSON.parse(await file.text());
+    if (session.format !== 'MedicalMath-RTSTRUCT-Session' || session.schemaVersion !== 1) {
+      throw new Error('Unsupported segmentation-session file or version.');
+    }
+
+    const current = sessionGeometry();
+    const saved = session.geometry;
+    if (!saved || saved.studyUID !== current.studyUID ||
+        saved.seriesUID !== current.seriesUID || saved.frameUID !== current.frameUID ||
+        !Array.isArray(saved.slices) || saved.slices.length !== current.slices.length) {
+      throw new Error('This session does not match the currently loaded CT study and series.');
+    }
+
+    const sameArray = (a, b) => Array.isArray(a) && Array.isArray(b) &&
+      a.length === b.length && a.every((value, index) =>
+        Number.isFinite(Number(value)) && Math.abs(Number(value) - Number(b[index])) <= 1e-4);
+
+    for (let i = 0; i < current.slices.length; i++) {
+      const a = current.slices[i], b = saved.slices[i];
+      if (!b || a.sopUID !== b.sopUID || a.rows !== b.rows || a.columns !== b.columns ||
+          !sameArray(a.position, b.position) ||
+          !sameArray(a.orientation, b.orientation) ||
+          !sameArray(a.pixelSpacing, b.pixelSpacing)) {
+        throw new Error('CT slice references or geometry differ. Session was not applied.');
+      }
+    }
+
+    segmentation.replaceState(session.segmentation);
+    refreshSegmentList();
+    renderSegmentation();
+    setStatus('Segmentation session restored. Verify all contours before further use.');
+  } catch (error) {
+    console.error('Session import failed:', error);
+    setStatus(`Session import failed: ${error.message}`);
+  }
+});
+

@@ -47,6 +47,28 @@
       <div id="imageCount" class="study-count"></div>
     </section>
 
+    <nav class="quick-tools" aria-label="Quick segmentation tools">
+      <div class="quick-tools-group">
+        <span class="quick-tools-label">DRAW</span>
+        <button id="quickPaintTool" class="quick-tool-button is-active" type="button" aria-pressed="true">✎ Paint</button>
+        <button id="quickEraseTool" class="quick-tool-button" type="button" aria-pressed="false">⌫ Erase</button>
+      </div>
+      <label class="quick-brush"><span>Brush</span><input id="quickBrushSize" type="number" min="0.5" max="50" step="0.5" value="5" aria-label="Brush diameter in millimetres"><small>mm</small></label>
+      <div class="quick-tools-group">
+        <span class="quick-tools-label">HISTORY</span>
+        <button id="quickUndoButton" class="quick-tool-button" type="button" disabled>↶ Undo</button>
+        <button id="quickRedoButton" class="quick-tool-button" type="button" disabled>↷ Redo</button>
+      </div>
+      <div class="quick-tools-group quick-view-tools">
+        <span class="quick-tools-label">VIEW</span>
+        <button id="quickWindowTool" class="quick-tool-button" type="button">Window</button>
+        <button id="quickPanTool" class="quick-tool-button" type="button">Pan</button>
+        <button id="quickZoomTool" class="quick-tool-button" type="button">Zoom</button>
+        <button id="quickScrollTool" class="quick-tool-button" type="button">Scroll</button>
+      </div>
+      <span class="quick-tools-hint">Select a structure in the left panel to edit it</span>
+    </nav>
+
     <main class="workspace">
       <aside class="control-panel">
         <section class="panel-section study-section">

@@ -27,8 +27,10 @@
         </button>
         <button id="saveSessionButton" class="button button-secondary" type="button" disabled>Save session</button>
         <button id="loadSessionButton" class="button button-secondary" type="button">Load session</button>
+        <button id="importRTStructButton" class="button button-secondary" type="button">Import RTSTRUCT</button>
         <input id="folderInput" type="file" webkitdirectory multiple hidden>
         <input id="sessionInput" type="file" accept="application/json,.json" hidden>
+        <input id="rtstructInput" type="file" accept=".dcm,application/dicom" hidden>
       </div>
     </header>
     <div class="breadcrumb-bar" aria-label="Breadcrumb">
@@ -101,7 +103,7 @@
             </div>
             <button id="clearSegmentButton" class="button button-quiet button-full" type="button">Clear active structure</button>
           </div>
-          <p class="research-warning"><strong>Research prototype</strong> Contours are held in patient coordinates for this browser session. DICOM RTSTRUCT export is not yet available. Not for clinical use.</p>
+          <p class="research-warning"><strong>Research prototype</strong> Imported RTSTRUCT contours are shown as a read-only reference overlay. Editing imported contours and RTSTRUCT export are not available yet. Not for clinical use.</p>
         </section>
       </aside>
 

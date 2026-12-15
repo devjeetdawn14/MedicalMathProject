@@ -216,7 +216,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 
 /* Orthogonal multiplanar reconstruction panel */
 .mpr-panel {
-  margin: 0 2rem 1.5rem;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
   padding: 1.25rem;
   border: 1px solid var(--border, #dce3e8);
   border-radius: 12px;
@@ -235,7 +238,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .mpr-view-card h3 { margin: 0 0 .6rem; font-size: .85rem; color: #334155; }
 .mpr-viewport {
   position: relative;
-  height: min(42vw, 420px);
+  width: 100%;
+  height: clamp(260px, 34vw, 460px);
   min-height: 260px;
   overflow: hidden;
   background: #000;
@@ -247,7 +251,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 }
 .mpr-note { margin: .8rem 0 0; color: #64748b; font-size: .75rem; line-height: 1.5; }
 @media (max-width: 800px) {
-  .mpr-panel { margin: 0 .75rem 1rem; padding: .8rem; }
+  .mpr-panel { margin: 0; padding: .8rem; }
   .mpr-grid { grid-template-columns: 1fr; }
   .mpr-viewport { height: 65vw; min-height: 220px; }
 }
@@ -262,3 +266,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 }
 .mpr-navigation button:hover { background: #f1f5f9; }
 .mpr-navigation output { min-width: 5rem; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Ensure the volume viewports occupy their full grid cells after layout. */
+.mpr-view-card { display: flex; flex-direction: column; }
+.mpr-viewport { flex: 0 0 auto; }

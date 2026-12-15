@@ -251,3 +251,14 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .mpr-grid { grid-template-columns: 1fr; }
   .mpr-viewport { height: 65vw; min-height: 220px; }
 }
+
+.mpr-navigation {
+  display: flex; align-items: center; justify-content: center; gap: .8rem;
+  padding-top: .65rem; color: #475569; font-size: .75rem;
+}
+.mpr-navigation button {
+  width: 2rem; height: 2rem; border: 1px solid #cbd5e1; border-radius: 6px;
+  background: #fff; color: #334155; cursor: pointer; font-weight: 700;
+}
+.mpr-navigation button:hover { background: #f1f5f9; }
+.mpr-navigation output { min-width: 5rem; text-align: center; font-variant-numeric: tabular-nums; }

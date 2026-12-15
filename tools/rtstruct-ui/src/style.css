@@ -41,7 +41,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .breadcrumb-note { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: #71808a; letter-spacing: 0; text-transform: none; }
 .breadcrumb-note i { width: 6px; height: 6px; border-radius: 50%; background: #4c947b; }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: inherit; text-decoration: none; flex: 0 0 auto; }
-.brand-mark, .footer-mark { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 7px; background: var(--navy); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: -.3px; }
+.brand-mark, .footer-mark { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 0; background: var(--navy); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: -.3px; }
 .brand-copy, .footer-brand > div { display: flex; flex-direction: column; gap: 3px; }
 .brand-copy strong, .footer-brand strong { color: var(--navy); font-size: 11px; letter-spacing: 1.05px; font-weight: 800; }
 .brand-copy small, .footer-brand small { color: var(--muted); font-size: 10px; }

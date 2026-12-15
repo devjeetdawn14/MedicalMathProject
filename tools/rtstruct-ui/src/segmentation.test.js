@@ -70,3 +70,47 @@ test('rejects malformed imported sessions without replacing current structures',
   assert.equal(model.segments.length, 1);
   assert.equal(model.segments[0].name, 'Keep me');
 });
+
+
+test('rasterizes brush strokes onto the original CT pixel grid and applies erasing in order', () => {
+  const model = createSegmentationModel();
+  const id = model.addSegment('PTV');
+  const geometry = [{
+    position: [0, 0, 0],
+    orientation: [1, 0, 0, 0, 1, 0],
+    pixelSpacing: [1, 1],
+    rows: 10,
+    columns: 10
+  }];
+
+  model.addStroke({
+    sliceIndex: 0,
+    mode: 'paint',
+    radiusMm: 1.1,
+    points: [[4, 4, 0]]
+  });
+  let masks = model.rasterizeSegment(id, geometry);
+  assert.equal(masks.get(0)[4 * 10 + 4], 1);
+  assert.equal(masks.get(0)[0], 0);
+
+  model.addStroke({
+    sliceIndex: 0,
+    mode: 'erase',
+    radiusMm: 1.1,
+    points: [[4, 4, 0]]
+  });
+  masks = model.rasterizeSegment(id, geometry);
+  assert.equal(masks.get(0)[4 * 10 + 4], 0);
+});
+
+test('rejects rasterization when a stroke references a missing CT slice', () => {
+  const model = createSegmentationModel();
+  const id = model.addSegment('PTV');
+  model.addStroke({
+    sliceIndex: 2,
+    mode: 'paint',
+    radiusMm: 1,
+    points: [[1, 1, 2]]
+  });
+  assert.throws(() => model.rasterizeSegment(id, []), /Original CT geometry/);
+});

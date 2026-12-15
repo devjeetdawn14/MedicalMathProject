@@ -1,0 +1,745 @@
+import './style.css';
+import { createSegmentationModel } from './segmentation.js';
+import dicomParser from 'dicom-parser';
+import {
+  init as coreInit,
+  RenderingEngine,
+  Enums,
+  imageLoader,
+  metaData
+} from '@cornerstonejs/core';
+
+import {
+  init as dicomImageLoaderInit,
+  wadouri
+} from '@cornerstonejs/dicom-image-loader';
+
+import {
+  init as toolsInit,
+  addTool,
+  WindowLevelTool,
+  PanTool,
+  ZoomTool,
+  StackScrollTool,
+  ToolGroupManager
+} from '@cornerstonejs/tools';
+
+const $ = (id) => document.getElementById(id);
+
+let renderingEngine;
+let viewport;
+let toolGroup;
+let imageIds = [];
+let currentIndex = 0;
+let segmentation = createSegmentationModel();
+let drawingMode = 'paint';
+let activeStroke = null;
+let loadedGeometry = [];
+let overlayCanvas;
+let overlayContext;
+
+const renderingEngineId = 'RTSTRUCT_ENGINE';
+const viewportId = 'RTSTRUCT_AXIAL';
+const toolGroupId = 'RTSTRUCT_TOOLS';
+
+function setStatus(message) {
+  $('status').textContent = message;
+}
+
+async function initialize() {
+  setStatus('Initializing Cornerstone...');
+
+  await coreInit();
+  await dicomImageLoaderInit({
+    maxWebWorkers: 4,
+    useLegacyMetadataProvider: true
+  });
+  await toolsInit();
+
+  renderingEngine = new RenderingEngine(renderingEngineId);
+
+  renderingEngine.enableElement({
+    viewportId,
+    type: Enums.ViewportType.STACK,
+    element: $('axialViewport'),
+    defaultOptions: {
+      background: [0, 0, 0]
+    }
+  });
+
+  viewport = renderingEngine.getViewport(viewportId);
+  overlayCanvas = $('segmentationOverlay');
+  overlayContext = overlayCanvas.getContext('2d');
+  resizeSegmentationOverlay();
+  setDrawingMode('paint');
+  new ResizeObserver(resizeSegmentationOverlay).observe($('axialViewport'));
+
+  [
+    WindowLevelTool,
+    PanTool,
+    ZoomTool,
+    StackScrollTool
+  ].forEach(addTool);
+
+  toolGroup = ToolGroupManager.createToolGroup(toolGroupId);
+
+  toolGroup.addViewport(viewportId, renderingEngineId);
+
+  [
+    WindowLevelTool,
+    PanTool,
+    ZoomTool,
+    StackScrollTool
+  ].forEach((tool) => toolGroup.addTool(tool.toolName));
+
+  toolGroup.setToolActive(WindowLevelTool.toolName, {
+    bindings: [{ mouseButton: 1 }]
+  });
+
+  toolGroup.setToolActive(PanTool.toolName, {
+    bindings: [{ mouseButton: 2 }]
+  });
+
+  toolGroup.setToolActive(ZoomTool.toolName, {
+    bindings: [{ mouseButton: 3 }]
+  });
+
+  toolGroup.setToolActive(StackScrollTool.toolName, {
+    bindings: [{ mouseButton: 1, modifierKey: 1 }]
+  });
+
+  $('studyStatus').textContent = 'Viewer initialized';
+  setStatus('Ready. Select a CT DICOM folder.');
+}
+
+function updateSliceLabel() {
+  $('slicePosition').textContent =
+    `Slice: ${currentIndex + 1} / ${imageIds.length}`;
+}
+// Keep the slice counter synchronized with Cornerstone scrolling and mouse-wheel events.
+$('axialViewport')?.addEventListener(Enums.Events.STACK_NEW_IMAGE, () => {
+  if (!viewport || !imageIds.length) return;
+
+  const index = viewport.getCurrentImageIdIndex();
+  if (!Number.isInteger(index) || index < 0 || index >= imageIds.length) return;
+
+  if (currentIndex !== index) {
+    currentIndex = index;
+    updateSliceLabel();
+    renderSegmentation();
+  }
+});
+
+async function loadDicomFolder(files) {
+  const selectedFiles = Array.from(files);
+
+  if (!selectedFiles.length) {
+    return;
+  }
+
+  setStatus(`Registering ${selectedFiles.length} files...`);
+
+  try {
+    // Inspect DICOM headers and retain only CT Image Storage instances.
+    const ctFiles = [];
+
+    for (const file of selectedFiles) {
+      try {
+        const buffer = await file.arrayBuffer();
+
+        const dataSet = dicomParser.parseDicom(
+          new Uint8Array(buffer),
+          { untilTag: 'x7fe00010' }
+        );
+
+        const modality = dataSet.string('x00080060');
+        const sopClassUID = dataSet.string('x00080016');
+
+        if (
+          modality === 'CT' &&
+          sopClassUID === '1.2.840.10008.5.1.4.1.1.2'
+        ) {
+          ctFiles.push(file);
+        }
+      } catch {
+        // Ignore files that are not readable DICOM CT instances.
+      }
+    }
+
+    if (ctFiles.length < 2) {
+      throw new Error(
+        `Only ${ctFiles.length} valid CT images found. At least two are required.`
+      );
+    }
+
+    setStatus(`Registering ${ctFiles.length} CT images...`);
+
+    const ids = ctFiles.map((file) => wadouri.fileManager.add(file));
+
+    // Decode images so Cornerstone's DICOM metadata provider is populated.
+    await Promise.all(
+      ids.map((id) => imageLoader.loadAndCacheImage(id))
+    );
+
+    // Read original DICOM metadata and validate the image geometry.
+    const metadataRecords = ids.map((imageId) => {
+      const imagePlane = metaData.get('imagePlaneModule', imageId);
+      const series = metaData.get('generalSeriesModule', imageId);
+      const generalImage = metaData.get('generalImageModule', imageId);
+      const sopCommon = metaData.get('sopCommonModule', imageId);
+
+      if (!imagePlane || !series) {
+        throw new Error('Required DICOM metadata is unavailable.');
+      }
+
+      if (series.modality !== 'CT') {
+        throw new Error('Only CT image series are supported.');
+      }
+
+      const position = imagePlane.imagePositionPatient;
+      const orientation = imagePlane.imageOrientationPatient;
+      const pixelSpacing = imagePlane.pixelSpacing;
+
+      const sopUID =
+        generalImage?.sopInstanceUID ||
+        sopCommon?.sopInstanceUID;
+
+      const rows = Number(imagePlane.rows);
+      const columns = Number(imagePlane.columns);
+
+      if (
+        !position ||
+        !orientation ||
+        !pixelSpacing ||
+        !imagePlane.frameOfReferenceUID ||
+        !series.seriesInstanceUID ||
+        !series.studyInstanceUID ||
+        !sopUID
+      ) {
+        throw new Error(
+          'A CT image is missing required DICOM identifiers or geometry.'
+        );
+      }
+
+      const p = Array.from(position, Number);
+      const o = Array.from(orientation, Number);
+      const spacing = Array.from(pixelSpacing, Number);
+
+      if (
+        p.length !== 3 ||
+        o.length !== 6 ||
+        spacing.length !== 2 ||
+        [...p, ...o, ...spacing].some((v) => !Number.isFinite(v)) ||
+        spacing.some((v) => v <= 0) ||
+        !Number.isInteger(rows) ||
+        !Number.isInteger(columns) ||
+        rows <= 0 ||
+        columns <= 0
+      ) {
+        throw new Error('Invalid DICOM image geometry or dimensions.');
+      }
+
+      const row = o.slice(0, 3);
+      const column = o.slice(3, 6);
+
+      const rowLength = Math.hypot(...row);
+      const columnLength = Math.hypot(...column);
+      const dot = row.reduce(
+        (sum, value, index) => sum + value * column[index],
+        0
+      );
+
+      if (
+        Math.abs(rowLength - 1) > 1e-4 ||
+        Math.abs(columnLength - 1) > 1e-4 ||
+        Math.abs(dot) > 1e-4
+      ) {
+        throw new Error(
+          'Invalid DICOM orientation: direction cosines are not orthonormal.'
+        );
+      }
+
+      const normal = [
+        row[1] * column[2] - row[2] * column[1],
+        row[2] * column[0] - row[0] * column[2],
+        row[0] * column[1] - row[1] * column[0]
+      ];
+
+      const projection =
+        p[0] * normal[0] +
+        p[1] * normal[1] +
+        p[2] * normal[2];
+
+      return {
+        imageId,
+        position: p,
+        orientation: o,
+        pixelSpacing: spacing,
+        frameUID: imagePlane.frameOfReferenceUID,
+        seriesUID: series.seriesInstanceUID,
+        studyUID: series.studyInstanceUID,
+        sopUID,
+        rows,
+        columns,
+        projection
+      };
+    });
+
+    if (metadataRecords.length < 2) {
+      throw new Error('At least two CT slices are required.');
+    }
+
+    const uniqueValues = (key) =>
+      new Set(metadataRecords.map((record) => record[key]));
+
+    if (
+      uniqueValues('seriesUID').size !== 1 ||
+      uniqueValues('studyUID').size !== 1 ||
+      uniqueValues('frameUID').size !== 1
+    ) {
+      throw new Error(
+        'Select CT images from exactly one Study, Series and Frame of Reference.'
+      );
+    }
+
+    const first = metadataRecords[0];
+
+    for (const record of metadataRecords) {
+      if (
+        record.rows !== first.rows ||
+        record.columns !== first.columns
+      ) {
+        throw new Error('CT slices have inconsistent image dimensions.');
+      }
+
+      if (
+        record.orientation.some(
+          (value, index) =>
+            Math.abs(value - first.orientation[index]) > 1e-4
+        )
+      ) {
+        throw new Error('CT slices have inconsistent orientations.');
+      }
+
+      if (
+        record.pixelSpacing.some(
+          (value, index) =>
+            Math.abs(value - first.pixelSpacing[index]) > 1e-4
+        )
+      ) {
+        throw new Error('CT slices have inconsistent pixel spacing.');
+      }
+    }
+
+    if (
+      uniqueValues('sopUID').size !== metadataRecords.length
+    ) {
+      throw new Error('Duplicate SOP Instance UID detected.');
+    }
+
+    metadataRecords.sort(
+      (a, b) => a.projection - b.projection
+    );
+
+    const sliceDistances = metadataRecords
+      .slice(1)
+      .map(
+        (record, index) =>
+          record.projection - metadataRecords[index].projection
+      );
+
+    if (sliceDistances.some((distance) => distance <= 1e-3)) {
+      throw new Error(
+        'Duplicate or invalid CT slice positions detected.'
+      );
+    }
+
+    const sortedDistances = [...sliceDistances].sort(
+      (a, b) => a - b
+    );
+
+    const medianSpacing =
+      sortedDistances[Math.floor(sortedDistances.length / 2)];
+
+    const spacingTolerance = Math.max(
+      0.1,
+      medianSpacing * 0.01
+    );
+
+    if (
+      sliceDistances.some(
+        (distance) =>
+          Math.abs(distance - medianSpacing) > spacingTolerance
+      )
+    ) {
+      throw new Error(
+        'Nonuniform CT slice spacing detected. This dataset is not supported yet; no resampling was performed.'
+      );
+    }
+
+    loadedGeometry = metadataRecords;
+    imageIds = metadataRecords.map((r) => r.imageId);
+    currentIndex = Math.floor(imageIds.length / 2);
+    setDrawingMode(drawingMode);
+
+    await viewport.setStack(imageIds, currentIndex);
+
+    viewport.setProperties({
+      voiRange: {
+        lower: -160,
+        upper: 240
+      }
+    });
+
+    viewport.render();
+    renderSegmentation();
+
+    $('studyStatus').textContent = 'CT series loaded';
+    $('imageCount').textContent = `${imageIds.length} images`;
+    $('seriesInfo').textContent = metadataRecords[0].seriesUID;
+    $('geometryInfo').textContent =
+      'One series and one Frame of Reference detected.';
+
+    updateSliceLabel();
+    setStatus('CT images loaded. Review the axial display.');
+
+  } catch (error) {
+    console.error('CT loading error:', error);
+    setStatus(`CT loading failed: ${error.message}`);
+  }
+}
+
+$('loadButton').addEventListener('click', () => {
+  $('folderInput').click();
+});
+
+$('folderInput').addEventListener('change', (event) => {
+  loadDicomFolder(event.target.files);
+});
+
+$('previousSlice').addEventListener('click', () => {
+  if (!imageIds.length) return;
+
+  currentIndex = Math.max(0, currentIndex - 1);
+  viewport.setImageIdIndex(currentIndex);
+  updateSliceLabel();
+  renderSegmentation();
+});
+
+$('nextSlice').addEventListener('click', () => {
+  if (!imageIds.length) return;
+
+  currentIndex = Math.min(imageIds.length - 1, currentIndex + 1);
+  viewport.setImageIdIndex(currentIndex);
+  updateSliceLabel();
+  renderSegmentation();
+});
+
+$('applyWindow').addEventListener('click', () => {
+  if (!viewport) return;
+
+  const width = Number($('windowWidth').value);
+  const center = Number($('windowCenter').value);
+
+  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(center)) {
+    setStatus('Enter a valid positive window width and numeric center.');
+    return;
+  }
+
+  viewport.setProperties({
+    voiRange: {
+      lower: center - width / 2,
+      upper: center + width / 2
+    }
+  });
+
+  viewport.render();
+});
+
+initialize().catch((error) => {
+  console.error(error);
+  setStatus(`Initialization failed: ${error.message}`);
+});
+
+
+
+
+// --- Session-only 2D segmentation editor ---------------------------------
+function resizeSegmentationOverlay() {
+  if (!overlayCanvas) return;
+  const rect = $('axialViewport').getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  overlayCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+  overlayCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+  overlayContext = overlayCanvas.getContext('2d');
+  overlayContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  renderSegmentation();
+}
+
+function getCanvasMetrics() {
+  const cornerstoneCanvas = $('axialViewport').querySelector('canvas:not(#segmentationOverlay)');
+  const overlayRect = overlayCanvas.getBoundingClientRect();
+  if (!cornerstoneCanvas || !viewport || !overlayRect.width || !overlayRect.height) return null;
+  const sourceRect = cornerstoneCanvas.getBoundingClientRect();
+  return {
+    sourceRect,
+    overlayRect,
+    scaleX: cornerstoneCanvas.width / sourceRect.width,
+    scaleY: cornerstoneCanvas.height / sourceRect.height,
+    displayScaleX: overlayRect.width / cornerstoneCanvas.width,
+    displayScaleY: overlayRect.height / cornerstoneCanvas.height
+  };
+}
+
+function patientToOverlay(patientPoint, metrics) {
+  const point = viewport.worldToCanvas(patientPoint);
+  return [
+    (point[0] / metrics.scaleX) * metrics.displayScaleX + (metrics.sourceRect.left - metrics.overlayRect.left),
+    (point[1] / metrics.scaleY) * metrics.displayScaleY + (metrics.sourceRect.top - metrics.overlayRect.top)
+  ];
+}
+
+function renderSegmentation() {
+  if (!overlayContext || !viewport || !imageIds.length) return;
+  const rect = overlayCanvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  overlayContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  overlayContext.clearRect(0, 0, rect.width, rect.height);
+  const metrics = getCanvasMetrics();
+  if (!metrics) return;
+
+  for (const stroke of segmentation.visibleStrokes(currentIndex)) {
+    if (!stroke.points.length) continue;
+    const first = patientToOverlay(stroke.points[0], metrics);
+    const geometry = loadedGeometry[currentIndex];
+    const orientation = geometry?.orientation;
+    if (!orientation) continue;
+    const offsetPoint = [
+      stroke.points[0][0] + orientation[0] * stroke.radiusMm,
+      stroke.points[0][1] + orientation[1] * stroke.radiusMm,
+      stroke.points[0][2] + orientation[2] * stroke.radiusMm
+    ];
+    const offset = patientToOverlay(offsetPoint, metrics);
+    const radiusPx = Math.max(1, Math.hypot(offset[0] - first[0], offset[1] - first[1]));
+    overlayContext.save();
+    overlayContext.globalCompositeOperation = stroke.mode === 'erase' ? 'destination-out' : 'source-over';
+    overlayContext.strokeStyle = stroke.color;
+    overlayContext.fillStyle = stroke.color;
+    overlayContext.lineWidth = Math.max(1, radiusPx * 2);
+    overlayContext.lineCap = 'round';
+    overlayContext.lineJoin = 'round';
+    overlayContext.beginPath();
+    const points = stroke.points.map((point) => patientToOverlay(point, metrics));
+    overlayContext.moveTo(points[0][0], points[0][1]);
+    if (points.length === 1) {
+      overlayContext.lineTo(points[0][0] + 0.01, points[0][1] + 0.01);
+    } else {
+      for (let i = 1; i < points.length; i++) overlayContext.lineTo(points[i][0], points[i][1]);
+    }
+    overlayContext.stroke();
+    overlayContext.restore();
+  }
+}
+
+function refreshSegmentList() {
+  const host = $('segmentList');
+  if (!host) return;
+
+  host.replaceChildren();
+
+  for (const segment of segmentation.segments) {
+    const item = document.createElement('div');
+    item.className = `segment-item${segment.id === segmentation.activeSegmentId ? ' active' : ''}`;
+
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.className = 'segment-color-picker';
+    color.value = segment.color;
+    color.title = `Change colour of ${segment.name}`;
+    color.setAttribute('aria-label', `Colour for ${segment.name}`);
+    color.addEventListener('input', () => {
+      if (segmentation.setColor(segment.id, color.value)) {
+        renderSegmentation();
+      }
+    });
+
+    const select = document.createElement('button');
+    select.type = 'button';
+    select.className = 'segment-select';
+    select.textContent = segment.name;
+    select.title = 'Select and rename structure';
+    select.addEventListener('click', () => {
+      segmentation.selectSegment(segment.id);
+      const renamed = window.prompt('Structure name', segment.name);
+      if (renamed !== null) segmentation.renameSegment(segment.id, renamed);
+      refreshSegmentList();
+      renderSegmentation();
+    });
+
+    const visibilityLabel = document.createElement('label');
+    visibilityLabel.className = 'segment-switch-label';
+    visibilityLabel.title = `Show or hide ${segment.name}`;
+
+    const visibility = document.createElement('input');
+    visibility.type = 'checkbox';
+    visibility.className = 'segment-switch';
+    visibility.checked = segment.visible;
+    visibility.setAttribute('role', 'switch');
+    visibility.setAttribute('aria-label', `Show ${segment.name}`);
+    visibility.addEventListener('change', () => {
+      segmentation.setVisibility(segment.id, visibility.checked);
+      refreshSegmentList();
+      renderSegmentation();
+    });
+
+    const visibilityText = document.createElement('span');
+    visibilityText.textContent = segment.visible ? 'On' : 'Off';
+    visibilityLabel.append(visibility, visibilityText);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'segment-delete';
+    remove.textContent = 'Delete';
+    remove.title = `Delete ${segment.name}`;
+    remove.addEventListener('click', () => {
+      const confirmed = window.confirm(`Delete "${segment.name}" and all its painted strokes?`);
+      if (!confirmed) return;
+
+      segmentation.deleteSegment(segment.id);
+      refreshSegmentList();
+      renderSegmentation();
+      setStatus(`Structure "${segment.name}" deleted.`);
+    });
+
+    item.append(color, select, visibilityLabel, remove);
+    host.append(item);
+  }
+
+  $('undoButton').disabled = !segmentation.canUndo;
+  $('redoButton').disabled = !segmentation.canRedo;
+}
+function setDrawingMode(mode) {
+  drawingMode = mode;
+  if (overlayCanvas) overlayCanvas.classList.toggle('drawing-enabled', Boolean(imageIds.length));
+  ['windowTool', 'panTool', 'zoomTool', 'scrollTool'].forEach((id) => $(id)?.classList.remove('tool-selected'));
+  $('paintTool').classList.toggle('tool-selected', mode === 'paint');
+  $('eraseTool').classList.toggle('tool-selected', mode === 'erase');
+  if (toolGroup) {
+    [WindowLevelTool, PanTool, ZoomTool, StackScrollTool].forEach((tool) => {
+      try { toolGroup.setToolPassive(tool.toolName); } catch { /* tool may not be active */ }
+    });
+  }
+}
+
+function pointerToPatient(event) {
+  const metrics = getCanvasMetrics();
+  if (!metrics) return null;
+  const xCss = event.clientX - metrics.sourceRect.left;
+  const yCss = event.clientY - metrics.sourceRect.top;
+  const canvasPoint = [xCss * metrics.scaleX, yCss * metrics.scaleY];
+  const world = viewport.canvasToWorld(canvasPoint);
+  return Array.from(world, Number);
+}
+
+$("segmentationOverlay")?.addEventListener('pointerdown', (event) => {
+  if (!imageIds.length || !segmentation.activeSegment()) {
+    setStatus('Load a CT series and add a structure before drawing.');
+    return;
+  }
+  const radiusMm = Number($('brushSize').value) / 2;
+  if (!Number.isFinite(radiusMm) || radiusMm <= 0 || radiusMm > 25) {
+    setStatus('Brush diameter must be between 1 and 50 mm.');
+    return;
+  }
+  const point = pointerToPatient(event);
+  if (!point || point.some((value) => !Number.isFinite(value))) return;
+  activeStroke = { sliceIndex: currentIndex, mode: drawingMode, radiusMm, points: [point] };
+  overlayCanvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+  renderPreviewStroke();
+});
+
+$("segmentationOverlay")?.addEventListener('pointermove', (event) => {
+  if (!activeStroke) return;
+  const point = pointerToPatient(event);
+  if (point && point.every(Number.isFinite)) {
+    activeStroke.points.push(point);
+    renderPreviewStroke();
+  }
+});
+
+function renderPreviewStroke() {
+  renderSegmentation();
+  if (!activeStroke) return;
+  const metrics = getCanvasMetrics();
+  if (!metrics) return;
+  const points = activeStroke.points.map((point) => patientToOverlay(point, metrics));
+  const geometry = loadedGeometry[currentIndex];
+  const o = geometry.orientation;
+  const offset = patientToOverlay([
+    activeStroke.points[0][0] + o[0] * activeStroke.radiusMm,
+    activeStroke.points[0][1] + o[1] * activeStroke.radiusMm,
+    activeStroke.points[0][2] + o[2] * activeStroke.radiusMm
+  ], metrics);
+  const radius = Math.max(1, Math.hypot(offset[0] - points[0][0], offset[1] - points[0][1]));
+  overlayContext.save();
+  overlayContext.globalCompositeOperation = activeStroke.mode === 'erase' ? 'destination-out' : 'source-over';
+  overlayContext.strokeStyle = segmentation.activeSegment()?.color || '#ff5252';
+  overlayContext.lineWidth = radius * 2;
+  overlayContext.lineCap = 'round';
+  overlayContext.lineJoin = 'round';
+  overlayContext.beginPath();
+  overlayContext.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) overlayContext.lineTo(points[i][0], points[i][1]);
+  if (points.length === 1) overlayContext.lineTo(points[0][0] + 0.01, points[0][1] + 0.01);
+  overlayContext.stroke();
+  overlayContext.restore();
+}
+
+function finishStroke() {
+  if (!activeStroke) return;
+  segmentation.addStroke(activeStroke);
+  activeStroke = null;
+  refreshSegmentList();
+  renderSegmentation();
+  setStatus('Segmentation stroke saved in this browser session.');
+}
+
+$("segmentationOverlay")?.addEventListener('pointerup', finishStroke);
+$("segmentationOverlay")?.addEventListener('pointercancel', finishStroke);
+
+$('addSegmentButton')?.addEventListener('click', () => {
+  const name = $('segmentName').value.trim();
+  if (!name) { setStatus('Enter a structure name first.'); return; }
+  segmentation.addSegment(name);
+  $('segmentName').value = '';
+  refreshSegmentList();
+  setStatus(`Structure “${name}” added.`);
+});
+$('paintTool')?.addEventListener('click', () => setDrawingMode('paint'));
+$('eraseTool')?.addEventListener('click', () => setDrawingMode('erase'));
+
+function activateNavigationTool(toolClass, buttonId) {
+  if (!toolGroup) return;
+  if (overlayCanvas) overlayCanvas.classList.remove('drawing-enabled');
+  [WindowLevelTool, PanTool, ZoomTool, StackScrollTool].forEach((tool) => {
+    try { toolGroup.setToolPassive(tool.toolName); } catch { /* no-op */ }
+  });
+  toolGroup.setToolActive(toolClass.toolName, { bindings: [{ mouseButton: 1 }] });
+  ['windowTool', 'panTool', 'zoomTool', 'scrollTool', 'paintTool', 'eraseTool'].forEach((id) => $(id)?.classList.remove('tool-selected'));
+  $(buttonId)?.classList.add('tool-selected');
+}
+$('windowTool')?.addEventListener('click', () => activateNavigationTool(WindowLevelTool, 'windowTool'));
+$('panTool')?.addEventListener('click', () => activateNavigationTool(PanTool, 'panTool'));
+$('zoomTool')?.addEventListener('click', () => activateNavigationTool(ZoomTool, 'zoomTool'));
+$('scrollTool')?.addEventListener('click', () => activateNavigationTool(StackScrollTool, 'scrollTool')); 
+$('undoButton')?.addEventListener('click', () => { segmentation.undo(); refreshSegmentList(); renderSegmentation(); });
+$('redoButton')?.addEventListener('click', () => { segmentation.redo(); refreshSegmentList(); renderSegmentation(); });
+$('clearSegmentButton')?.addEventListener('click', () => {
+  if (segmentation.clearActive()) { refreshSegmentList(); renderSegmentation(); setStatus('Active structure cleared.'); }
+});
+
+// Keep the overlay aligned after Cornerstone viewport changes.
+$('axialViewport')?.addEventListener('cornerstoneimagerendered', renderSegmentation);
+window.addEventListener('resize', resizeSegmentationOverlay);
+refreshSegmentList();

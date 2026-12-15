@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical Math | RTSTRUCT Workstation</title>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+  <div class="brand-block">
+    <a class="brand-name" href="/" aria-label="Medical Math home">Medical Math</a>
+    <span class="brand-divider">/</span>
+    <div class="page-heading">
+      <h1>RTSTRUCT Workstation</h1>
+      <p>Medical imaging and structure segmentation workspace</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <span class="prototype-badge">RESEARCH PROTOTYPE</span>
+    <button id="loadButton" class="primary-button">Load CT DICOM Folder</button>
+    <input id="folderInput" type="file" webkitdirectory multiple hidden>
+  </div>
+</header>
+
+    <section class="studybar">
+      <span id="studyStatus">No CT study loaded</span>
+      <span id="imageCount"></span>
+    </section>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <h3>Study</h3>
+        <p id="seriesInfo">Select a CT DICOM folder.</p>
+        <h3>Display</h3>
+        <label>Window width</label>
+        <input id="windowWidth" type="number" value="400">
+        <label>Window center</label>
+        <input id="windowCenter" type="number" value="40">
+        <button id="applyWindow">Apply window/level</button>
+        <p id="geometryInfo"></p>
+
+        <h3>Segmentation</h3>
+        <label for="segmentName">New structure name</label>
+        <input id="segmentName" type="text" maxlength="64" value="Target" placeholder="e.g. Target">
+        <button id="addSegmentButton" type="button">Add structure</button>
+        <div id="segmentList" class="segment-list" aria-live="polite"></div>
+        <label for="brushSize">Brush diameter (mm)</label>
+        <input id="brushSize" type="number" min="0.5" max="50" step="0.5" value="5">
+        <div class="segmentation-tools">
+          <button id="paintTool" type="button" class="tool-selected">Paint</button>
+          <button id="eraseTool" type="button" class="tool-secondary">Erase</button>
+        </div>
+        <div class="segmentation-tools">
+          <button id="windowTool" type="button" class="tool-secondary">Window</button>
+          <button id="panTool" type="button" class="tool-secondary">Pan</button>
+        </div>
+        <div class="segmentation-tools">
+          <button id="zoomTool" type="button" class="tool-secondary">Zoom</button>
+          <button id="scrollTool" type="button" class="tool-secondary">Scroll</button>
+        </div>
+        <div class="segmentation-tools">
+          <button id="undoButton" type="button" class="tool-secondary">Undo</button>
+          <button id="redoButton" type="button" class="tool-secondary">Redo</button>
+        </div>
+        <button id="clearSegmentButton" type="button" class="tool-secondary">Clear active structure</button>
+        <p class="research-warning">2D editing prototype. Contours are stored in patient coordinates for this session. DICOM RTSTRUCT export is not available yet.</p>
+      </aside>
+
+      <section class="viewer-panel">
+        <div class="viewer-heading">AXIAL</div>
+        <div id="axialViewport" class="viewport">
+          <canvas id="segmentationOverlay" aria-label="Segmentation drawing layer"></canvas>
+        </div>
+        <div class="slice-controls">
+          <button id="previousSlice">Previous</button>
+          <span id="slicePosition">Slice: —</span>
+          <button id="nextSlice">Next</button>
+        </div>
+      </section>
+    </main>
+
+    <div id="status" class="status-bar" role="status" aria-live="polite">
+  Ready.
+</div>
+
+<footer class="app-footer">
+  <div class="footer-content">
+    <div class="footer-brand">
+      <h3>Medical Math</h3>
+      <p>Research &amp; Educational Prototype</p>
+      <p class="footer-description">
+        A browser-based medical mathematics and imaging research workspace.
+      </p>
+    </div>
+
+    <div class="footer-developer">
+      <h4>Developed by</h4>
+      <p>Devjeet Dawn</p>
+      <div class="social-links">
+        <a href="https://github.com/devjeetdawn14"
+           target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://www.linkedin.com/in/devjeet-dawn-183b2026b/"
+           target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      </div>
+    </div>
+
+    <div class="footer-notice">
+      <h4>Research use only</h4>
+      <p>
+        This software is an educational and research prototype. It is not
+        clinically certified and must not be used for diagnosis, treatment
+        planning approval, or clinical treatment decisions.
+      </p>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <p>&copy; 2026 Devjeet Dawn. All rights reserved.</p>
+    <p>Project ID: MM-DEVJEET-2026</p>
+    <p>RTSTRUCT Workstation</p>
+  </div>
+</footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

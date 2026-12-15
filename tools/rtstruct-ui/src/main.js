@@ -1,5 +1,6 @@
 import './style.css';
 import { createSegmentationModel } from './segmentation.js';
+import { parseRTStructDataSet } from './rtstruct-import.js';
 import dicomParser from 'dicom-parser';
 import {
   init as coreInit,
@@ -35,6 +36,7 @@ let segmentation = createSegmentationModel();
 let drawingMode = 'paint';
 let activeStroke = null;
 let loadedGeometry = [];
+let importedRTStruct = null;
 let overlayCanvas;
 let overlayContext;
 
@@ -509,6 +511,26 @@ function renderSegmentation() {
   const metrics = getCanvasMetrics();
   if (!metrics) return;
 
+  // Imported RTSTRUCT contours are displayed as a separate read-only layer.
+  if (importedRTStruct) {
+    for (const structure of importedRTStruct.structures) {
+      overlayContext.save();
+      overlayContext.strokeStyle = structure.color;
+      overlayContext.lineWidth = 2;
+      overlayContext.setLineDash([6, 3]);
+      for (const contour of structure.contours.filter((item) => item.sliceIndex === currentIndex)) {
+        const points = contour.points.map((point) => patientToOverlay(point, metrics));
+        if (points.length < 3) continue;
+        overlayContext.beginPath();
+        overlayContext.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i++) overlayContext.lineTo(points[i][0], points[i][1]);
+        overlayContext.closePath();
+        overlayContext.stroke();
+      }
+      overlayContext.restore();
+    }
+  }
+
   for (const stroke of segmentation.visibleStrokes(currentIndex)) {
     if (!stroke.points.length) continue;
     const first = patientToOverlay(stroke.points[0], metrics);
@@ -844,3 +866,32 @@ $('sessionInput')?.addEventListener('change', async (event) => {
   }
 });
 
+
+
+// --- Strict, read-only RTSTRUCT import -------------------------------------
+$('importRTStructButton')?.addEventListener('click', () => {
+  if (!loadedGeometry.length) {
+    setStatus('Load the matching CT DICOM series before importing an RTSTRUCT.');
+    return;
+  }
+  $('rtstructInput').click();
+});
+
+$('rtstructInput')?.addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 512 * 1024 * 1024) throw new Error('RTSTRUCT file exceeds the 512 MB safety limit.');
+    const buffer = await file.arrayBuffer();
+    const dataSet = dicomParser.parseDicom(new Uint8Array(buffer));
+    const parsed = parseRTStructDataSet(dataSet, loadedGeometry);
+    importedRTStruct = parsed;
+    renderSegmentation();
+    const count = parsed.structures.reduce((sum, structure) => sum + structure.contours.length, 0);
+    setStatus(`Imported ${parsed.structures.length} structure(s), ${count} contour(s). Displayed as a read-only reference overlay.`);
+  } catch (error) {
+    console.error('RTSTRUCT import failed:', error);
+    setStatus(`RTSTRUCT import failed: ${error.message}`);
+  }
+});

@@ -99,6 +99,15 @@ export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment
   const { date, time } = dateTimeParts(now);
   const dataset = {
     SpecificCharacterSet: 'ISO_IR 192',
+    PatientName: { Alphabetic: '' },
+    PatientID: '',
+    PatientBirthDate: '',
+    PatientSex: '',
+    AccessionNumber: '',
+    StudyDate: '',
+    StudyTime: '',
+    ReferringPhysicianName: { Alphabetic: '' },
+    StudyID: '',
     SOPClassUID: RTSTRUCT_SOP_CLASS,
     SOPInstanceUID: uid(),
     StudyInstanceUID: studyUID,
@@ -107,6 +116,7 @@ export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment
     SeriesNumber: '900',
     InstanceNumber: '1',
     Manufacturer: 'Medical Math',
+    SeriesDescription: 'Medical Math RT Structure Set',
     StructureSetLabel: 'MEDMATH',
     StructureSetName: 'Medical Math Research Structures',
     StructureSetDate: date,

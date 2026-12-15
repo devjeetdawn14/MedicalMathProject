@@ -34,7 +34,9 @@ function validateSliceGeometry(geometry, maskLength) {
       Math.abs(dot(rowDirection,columnDirection))>1e-4) {
     throw new Error('CT orientation is not orthonormal; contour export was stopped.');
   }
-  return { rowDirection, columnDirection };
+  // DICOM ImageOrientationPatient: first triplet is the direction of
+  // increasing column index (first row); second triplet is increasing row.
+  return { columnDirection: rowDirection, rowDirection: columnDirection };
 }
 
 function edgeKey(a,b) { return a.join(',') + '>' + b.join(','); }
@@ -100,8 +102,17 @@ export function traceMaskContours(mask, rows, columns) {
       edge=candidates[0];
       if (++guard > edges.size) throw new Error('Mask contour tracing exceeded its safety limit.');
     }
-    // DICOM ContourData omits the duplicated closing point.
-    if (points.length >= 4) loops.push(points.slice(0,-1));
+    // Remove intermediate collinear grid vertices so rectangles and other
+    // straight-edged boundaries are represented by their true corner points.
+    const open = points.slice(0, -1);
+    const simplified = open.filter((point, index) => {
+      const previous = open[(index - 1 + open.length) % open.length];
+      const next = open[(index + 1) % open.length];
+      const cross = (point[0] - previous[0]) * (next[1] - point[1]) -
+        (point[1] - previous[1]) * (next[0] - point[0]);
+      return cross !== 0;
+    });
+    if (simplified.length >= 3) loops.push(simplified);
   }
   return loops;
 }

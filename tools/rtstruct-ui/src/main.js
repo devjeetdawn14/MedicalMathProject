@@ -802,6 +802,11 @@ function activateNavigationTool(toolClass, buttonId) {
   toolGroup.setToolActive(toolClass.toolName, { bindings: [{ mouseButton: 1 }] });
   ['windowTool', 'panTool', 'zoomTool', 'scrollTool', 'paintTool', 'eraseTool'].forEach((id) => $(id)?.classList.remove('tool-selected'));
   $(buttonId)?.classList.add('tool-selected');
+  const quickIds = { windowTool: 'quickWindowTool', panTool: 'quickPanTool', zoomTool: 'quickZoomTool', scrollTool: 'quickScrollTool' };
+  Object.values(quickIds).forEach((id) => $(id)?.classList.remove('is-active'));
+  if (quickIds[buttonId]) $(quickIds[buttonId])?.classList.add('is-active');
+  $('quickPaintTool')?.classList.remove('is-active');
+  $('quickEraseTool')?.classList.remove('is-active');
 }
 $('windowTool')?.addEventListener('click', () => activateNavigationTool(WindowLevelTool, 'windowTool'));
 $('panTool')?.addEventListener('click', () => activateNavigationTool(PanTool, 'panTool'));

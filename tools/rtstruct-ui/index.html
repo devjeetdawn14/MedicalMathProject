@@ -136,10 +136,12 @@
           <article class="mpr-view-card">
             <h3>Coronal</h3>
             <div id="coronalViewport" class="mpr-viewport"><span>Load CT to render coronal view</span></div>
+            <div class="mpr-navigation"><button id="coronalPrev" type="button" aria-label="Previous coronal slice">−</button><output id="coronalPosition">—</output><button id="coronalNext" type="button" aria-label="Next coronal slice">＋</button></div>
           </article>
           <article class="mpr-view-card">
             <h3>Sagittal</h3>
             <div id="sagittalViewport" class="mpr-viewport"><span>Load CT to render sagittal view</span></div>
+            <div class="mpr-navigation"><button id="sagittalPrev" type="button" aria-label="Previous sagittal slice">−</button><output id="sagittalPosition">—</output><button id="sagittalNext" type="button" aria-label="Next sagittal slice">＋</button></div>
           </article>
         </div>
         <p class="mpr-note">Coronal and sagittal views are generated from the loaded CT volume for visual review. Segmentation drawing remains on the axial source-slice view.</p>

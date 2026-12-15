@@ -28,6 +28,7 @@
         <button id="saveSessionButton" class="button button-secondary" type="button" disabled>Save session</button>
         <button id="loadSessionButton" class="button button-secondary" type="button">Load session</button>
         <button id="importRTStructButton" class="button button-secondary" type="button">Import RTSTRUCT</button>
+        <button id="generateRTStructButton" class="button button-primary" type="button">Generate RTSTRUCT</button>
         <input id="folderInput" type="file" webkitdirectory multiple hidden>
         <input id="sessionInput" type="file" accept="application/json,.json" hidden>
         <input id="rtstructInput" type="file" accept=".dcm,application/dicom" hidden>
@@ -103,7 +104,7 @@
             </div>
             <button id="clearSegmentButton" class="button button-quiet button-full" type="button">Clear active structure</button>
           </div>
-          <p class="research-warning"><strong>Research prototype</strong> Imported RTSTRUCT contours are shown as a read-only reference overlay. Editing imported contours and RTSTRUCT export are not available yet. Not for clinical use.</p>
+          <p class="research-warning"><strong>Research prototype</strong> RTSTRUCT generation uses the original CT image references and LPS coordinates. Imported contours are currently read-only. Validate every exported DICOM file independently; not for clinical use.</p>
         </section>
       </aside>
 

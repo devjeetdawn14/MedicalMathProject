@@ -137,7 +137,12 @@ export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment
     RTROIObservationsSequence: observations
   };
 
-  const blob = dcmjs.data.datasetToBlob(dataset);
+  // Use the DICOM dictionary writer directly. dcmjs.data.datasetToBlob()
+  // calls Node's Buffer.from(), which is not available in a browser bundle.
+  // DicomDict.write() returns the encoded byte array needed by Blob.
+  const dicomDict = dcmjs.data.datasetToDict(dataset);
+  const dicomBytes = dicomDict.write();
+  const blob = new Blob([dicomBytes], { type: 'application/dicom' });
   if (!(blob instanceof Blob) || blob.size < 132) {
     throw new Error('DICOM writer did not produce a valid Part 10 payload.');
   }

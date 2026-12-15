@@ -308,6 +308,7 @@ export function createSegmentationModel() {
     redo,
     clearActive,
     visibleStrokes,
+    rasterizeSegment,
     exportState,
     replaceState,
     get activeSegmentId() { return activeSegmentId; },

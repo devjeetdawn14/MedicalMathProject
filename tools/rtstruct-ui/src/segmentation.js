@@ -142,6 +142,86 @@ export function createSegmentationModel() {
     );
   }
 
+
+  // Convert the editable patient-coordinate brush history into per-slice
+  // binary masks on the ORIGINAL CT pixel grid. No resampling is performed.
+  function rasterizeSegment(id, geometryRecords) {
+    const segment = segments.find((item) => item.id === id);
+    if (!segment) throw new Error('Unknown structure.');
+    if (!Array.isArray(geometryRecords) || !geometryRecords.length) {
+      throw new Error('Original CT geometry is required.');
+    }
+
+    const masks = new Map();
+    const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
+    const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+    for (const stroke of segment.strokes) {
+      const g = geometryRecords[stroke.sliceIndex];
+      if (!g) throw new Error('A contour references a CT slice outside the loaded series.');
+      const [r0, r1, r2, c0, c1, c2] = g.orientation;
+      const rowDir = [r0, r1, r2];
+      const colDir = [c0, c1, c2];
+      const normal = [
+        rowDir[1] * colDir[2] - rowDir[2] * colDir[1],
+        rowDir[2] * colDir[0] - rowDir[0] * colDir[2],
+        rowDir[0] * colDir[1] - rowDir[1] * colDir[0]
+      ];
+      const [rowSpacing, colSpacing] = g.pixelSpacing;
+      const rows = Number(g.rows), columns = Number(g.columns);
+      if (!g.position || !g.orientation || !g.pixelSpacing ||
+          !Number.isInteger(rows) || !Number.isInteger(columns) ||
+          rows < 1 || columns < 1 || rowSpacing <= 0 || colSpacing <= 0) {
+        throw new Error('Invalid original CT geometry for mask generation.');
+      }
+
+      const toPixel = (p) => {
+        const delta = p.map((v, i) => v - g.position[i]);
+        return [dot(delta, colDir) / rowSpacing, dot(delta, rowDir) / colSpacing];
+      };
+      const pixelPoints = stroke.points.map(toPixel);
+      const radiusRow = stroke.radiusMm / rowSpacing;
+      const radiusCol = stroke.radiusMm / colSpacing;
+      const minRow = clamp(Math.floor(Math.min(...pixelPoints.map(p => p[0])) - radiusRow - 1), 0, rows - 1);
+      const maxRow = clamp(Math.ceil(Math.max(...pixelPoints.map(p => p[0])) + radiusRow + 1), 0, rows - 1);
+      const minCol = clamp(Math.floor(Math.min(...pixelPoints.map(p => p[1])) - radiusCol - 1), 0, columns - 1);
+      const maxCol = clamp(Math.ceil(Math.max(...pixelPoints.map(p => p[1])) + radiusCol + 1), 0, columns - 1);
+      if (!masks.has(stroke.sliceIndex)) masks.set(stroke.sliceIndex, new Uint8Array(rows * columns));
+      const mask = masks.get(stroke.sliceIndex);
+
+      const pointSegmentDistanceSquared = (p, a, b) => {
+        const ab = b.map((v, i) => v - a[i]);
+        const ap = p.map((v, i) => v - a[i]);
+        const length2 = dot(ab, ab);
+        const t = length2 ? clamp(dot(ap, ab) / length2, 0, 1) : 0;
+        return p.reduce((sum, v, i) => sum + (v - (a[i] + t * ab[i])) ** 2, 0);
+      };
+
+      for (let row = minRow; row <= maxRow; row++) {
+        for (let col = minCol; col <= maxCol; col++) {
+          const patient = g.position.map((v, i) =>
+            v + rowDir[i] * col * colSpacing + colDir[i] * row * rowSpacing
+          );
+          const planeDistance = Math.abs(dot(patient.map((v, i) => v - stroke.points[0][i]), normal));
+          if (planeDistance > 0.25) continue;
+          let distance2 = Infinity;
+          if (stroke.points.length === 1) {
+            distance2 = patient.reduce((sum, v, i) => sum + (v - stroke.points[0][i]) ** 2, 0);
+          } else {
+            for (let i = 1; i < stroke.points.length; i++) {
+              distance2 = Math.min(distance2, pointSegmentDistanceSquared(patient, stroke.points[i - 1], stroke.points[i]));
+            }
+          }
+          if (distance2 <= stroke.radiusMm ** 2) {
+            mask[row * columns + col] = stroke.mode === 'erase' ? 0 : 1;
+          }
+        }
+      }
+    }
+
+    return masks;
+  }
+
   function exportState() {
     return {
       activeIndex: segments.findIndex((segment) => segment.id === activeSegmentId),

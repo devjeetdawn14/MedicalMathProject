@@ -156,7 +156,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 
 /* Responsive layout */
 @media (min-width: 1200px) {
-  .control-panel { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d3dce1 transparent; }
+  /* Keep the control rail in normal document flow. A sticky rail overlaps
+     the full-width MPR panel when the user scrolls below the axial viewer. */
+  .control-panel { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 1000px) {
   .workspace { grid-template-columns: 270px minmax(0, 1fr); gap: 13px; padding-left: 16px; padding-right: 16px; }
@@ -270,3 +272,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 /* Ensure the volume viewports occupy their full grid cells after layout. */
 .mpr-view-card { display: flex; flex-direction: column; }
 .mpr-viewport { flex: 0 0 auto; }
+
+/* Keep the axial, controls and MPR sections in a predictable page flow. */
+.workspace { align-items: start; }
+.control-panel { position: static; }
+.mpr-panel { position: relative; z-index: 0; }

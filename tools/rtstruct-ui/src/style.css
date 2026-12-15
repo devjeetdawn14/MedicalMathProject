@@ -212,3 +212,42 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .header-actions { flex-wrap: wrap; }
   .header-actions .button { min-height: 38px; padding: 9px 12px; }
 }
+
+
+/* Orthogonal multiplanar reconstruction panel */
+.mpr-panel {
+  margin: 0 2rem 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border, #dce3e8);
+  border-radius: 12px;
+  background: var(--panel, #fff);
+}
+.mpr-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.mpr-heading h2 { margin: .2rem 0 0; font-size: 1.05rem; }
+.mpr-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.mpr-view-card { min-width: 0; padding: .75rem; border: 1px solid #dce3e8; border-radius: 8px; }
+.mpr-view-card h3 { margin: 0 0 .6rem; font-size: .85rem; color: #334155; }
+.mpr-viewport {
+  position: relative;
+  height: min(42vw, 420px);
+  min-height: 260px;
+  overflow: hidden;
+  background: #000;
+  border-radius: 6px;
+}
+.mpr-viewport > span {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: #aab4bf; font-size: .8rem; pointer-events: none;
+}
+.mpr-note { margin: .8rem 0 0; color: #64748b; font-size: .75rem; line-height: 1.5; }
+@media (max-width: 800px) {
+  .mpr-panel { margin: 0 .75rem 1rem; padding: .8rem; }
+  .mpr-grid { grid-template-columns: 1fr; }
+  .mpr-viewport { height: 65vw; min-height: 220px; }
+}

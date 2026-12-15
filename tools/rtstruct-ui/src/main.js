@@ -532,21 +532,17 @@ function getCanvasMetrics() {
   const overlayRect = overlayCanvas.getBoundingClientRect();
   if (!cornerstoneCanvas || !viewport || !overlayRect.width || !overlayRect.height) return null;
   const sourceRect = cornerstoneCanvas.getBoundingClientRect();
-  return {
-    sourceRect,
-    overlayRect,
-    scaleX: cornerstoneCanvas.width / sourceRect.width,
-    scaleY: cornerstoneCanvas.height / sourceRect.height,
-    displayScaleX: overlayRect.width / cornerstoneCanvas.width,
-    displayScaleY: overlayRect.height / cornerstoneCanvas.height
-  };
+  return { sourceRect, overlayRect };
 }
 
+// Cornerstone's canvasToWorld/worldToCanvas APIs use CSS-pixel canvas
+// coordinates. Do not multiply by the canvas backing-store size or device
+// pixel ratio: that caused pointer positions to drift away from the cursor.
 function patientToOverlay(patientPoint, metrics) {
   const point = viewport.worldToCanvas(patientPoint);
   return [
-    (point[0] / metrics.scaleX) * metrics.displayScaleX + (metrics.sourceRect.left - metrics.overlayRect.left),
-    (point[1] / metrics.scaleY) * metrics.displayScaleY + (metrics.sourceRect.top - metrics.overlayRect.top)
+    point[0] + (metrics.sourceRect.left - metrics.overlayRect.left),
+    point[1] + (metrics.sourceRect.top - metrics.overlayRect.top)
   ];
 }
 
@@ -708,8 +704,7 @@ function pointerToPatient(event) {
   if (!metrics) return null;
   const xCss = event.clientX - metrics.sourceRect.left;
   const yCss = event.clientY - metrics.sourceRect.top;
-  const canvasPoint = [xCss * metrics.scaleX, yCss * metrics.scaleY];
-  const world = viewport.canvasToWorld(canvasPoint);
+  const world = viewport.canvasToWorld([xCss, yCss]);
   return Array.from(world, Number);
 }
 

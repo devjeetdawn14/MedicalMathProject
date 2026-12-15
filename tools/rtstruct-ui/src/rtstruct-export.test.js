@@ -42,7 +42,12 @@ test('writes a Part 10 RTSTRUCT retaining original CT references and frame UID',
   const dataSet = dicomParser.parseDicom(bytes);
   assert.equal(dataSet.string('x00080016'), RTSTRUCT_SOP_CLASS);
   assert.equal(dataSet.string('x00080060'), 'RTSTRUCT');
-  assert.equal(dataSet.string('x00200052'), undefined);
+  const frameItem = dataSet.elements.x30060010.items[0].dataSet;
+  assert.equal(frameItem.string('x00200052'), geometryRecords[0].frameUID);
+  const studyItem = frameItem.elements.x30060012.items[0].dataSet;
+  const seriesItem = studyItem.elements.x30060014.items[0].dataSet;
+  assert.equal(seriesItem.string('x0020000e'), geometryRecords[0].seriesUID);
+  assert.equal(seriesItem.elements.x30060016.items.length, 2);
   assert.ok(dataSet.elements.x30060010, 'Referenced Frame of Reference Sequence exists');
   assert.ok(dataSet.elements.x30060020, 'Structure Set ROI Sequence exists');
   assert.ok(dataSet.elements.x30060039, 'ROI Contour Sequence exists');

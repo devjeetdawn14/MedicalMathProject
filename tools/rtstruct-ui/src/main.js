@@ -2,7 +2,7 @@ import './style.css';
 import { createSegmentationModel } from './segmentation.js';
 import { parseRTStructDataSet } from './rtstruct-import.js';
 import { createRTStructBlob } from './rtstruct-export.js';
-import { initializeOrthogonalMPR } from './mpr.js';
+import { initializeOrthogonalMPR, scrollMPRViewport, getMPRViewportPosition } from './mpr.js';
 import dicomParser from 'dicom-parser';
 import {
   init as coreInit,
@@ -392,6 +392,8 @@ async function loadDicomFolder(files) {
     // remains the editable reference so existing brush geometry is unchanged.
     try {
       const mpr = await initializeOrthogonalMPR(renderingEngine, imageIds);
+      refreshMPRPosition('RTSTRUCT_CORONAL', 'coronalPosition');
+      refreshMPRPosition('RTSTRUCT_SAGITTAL', 'sagittalPosition');
       setStatus(`CT loaded. Coronal and sagittal MPR ready (${mpr.sliceCounts.join(' / ')} slices).`);
     } catch (mprError) {
       console.error('MPR initialization failed:', mprError);
@@ -475,6 +477,25 @@ initialize().catch((error) => {
   console.error(error);
   setStatus(`Initialization failed: ${error.message}`);
 });
+function refreshMPRPosition(viewportId, outputId) {
+  const info = getMPRViewportPosition(renderingEngine, viewportId);
+  if (!info) return;
+  const output = $(outputId);
+  if (output) output.textContent = `${Math.max(1, info.position + 1)} / ${info.total}`;
+}
+
+function moveMPR(viewportId, outputId, delta) {
+  if (!imageIds.length) return;
+  if (scrollMPRViewport(renderingEngine, viewportId, delta)) {
+    refreshMPRPosition(viewportId, outputId);
+  }
+}
+
+$('coronalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', -1));
+$('coronalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', 1));
+$('sagittalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', -1));
+$('sagittalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', 1));
+
 
 
 

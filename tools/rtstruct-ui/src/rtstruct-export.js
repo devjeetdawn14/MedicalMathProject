@@ -140,6 +140,16 @@ export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment
   // Use the DICOM dictionary writer directly. dcmjs.data.datasetToBlob()
   // calls Node's Buffer.from(), which is not available in a browser bundle.
   // DicomDict.write() returns the encoded byte array needed by Blob.
+  // dcmjs 1.x expects the transfer syntax inside the Part 10 metadata
+  // envelope. datasetToDict reads dataset._meta.TransferSyntaxUID.
+  dataset._meta = {
+    FileMetaInformationVersion: new Uint8Array([0, 1]).buffer,
+    MediaStorageSOPClassUID: RTSTRUCT_SOP_CLASS,
+    MediaStorageSOPInstanceUID: dataset.SOPInstanceUID,
+    TransferSyntaxUID: '1.2.840.10008.1.2.1',
+    ImplementationClassUID: IMPLEMENTATION_UID,
+    ImplementationVersionName: 'MEDMATH_1'
+  };
   const dicomDict = dcmjs.data.datasetToDict(dataset);
   const dicomBytes = dicomDict.write();
   const blob = new Blob([dicomBytes], { type: 'application/dicom' });

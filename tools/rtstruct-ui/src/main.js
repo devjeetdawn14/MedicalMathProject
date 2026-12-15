@@ -1,6 +1,7 @@
 import './style.css';
 import { createSegmentationModel } from './segmentation.js';
 import { parseRTStructDataSet } from './rtstruct-import.js';
+import { createRTStructBlob } from './rtstruct-export.js';
 import dicomParser from 'dicom-parser';
 import {
   init as coreInit,
@@ -893,5 +894,30 @@ $('rtstructInput')?.addEventListener('change', async (event) => {
   } catch (error) {
     console.error('RTSTRUCT import failed:', error);
     setStatus(`RTSTRUCT import failed: ${error.message}`);
+  }
+});
+
+
+// --- RTSTRUCT generation ---------------------------------------------------
+$('generateRTStructButton')?.addEventListener('click', () => {
+  try {
+    if (!loadedGeometry.length) throw new Error('Load a CT DICOM series before generating RTSTRUCT.');
+    const result = createRTStructBlob({
+      segments: segmentation.segments,
+      geometryRecords: loadedGeometry,
+      rasterizeSegment: (id, geometry) => segmentation.rasterizeSegment(id, geometry)
+    });
+    const url = URL.createObjectURL(result.blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'medical-math-rtstruct.dcm';
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(`Generated RTSTRUCT: ${result.structureCount} structure(s), ${result.contourCount} contour(s). Validate the file independently before research use.`);
+  } catch (error) {
+    console.error('RTSTRUCT generation failed:', error);
+    setStatus(`RTSTRUCT generation failed: ${error.message}`);
   }
 });

@@ -204,3 +204,11 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .footer-developer { text-align: left; }
   .footer-bottom { align-items: flex-start; flex-direction: column; gap: 6px; }
 }
+/* Session actions */
+.header-actions .button-secondary { background: #fff; color: var(--navy); border-color: var(--border); }
+.header-actions .button-secondary:hover:not(:disabled) { background: #f1f5f9; border-color: #9aabbc; }
+.header-actions button:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 900px) {
+  .header-actions { flex-wrap: wrap; }
+  .header-actions .button { min-height: 38px; padding: 9px 12px; }
+}

@@ -10,8 +10,8 @@ const uid = {
   sop2: '1.2.3.4.5'
 };
 const geometry = [
-  { frameUID: uid.frame, studyUID: uid.study, seriesUID: uid.series, sopUID: uid.sop1 },
-  { frameUID: uid.frame, studyUID: uid.study, seriesUID: uid.series, sopUID: uid.sop2 }
+  { frameUID: uid.frame, studyUID: uid.study, seriesUID: uid.series, sopUID: uid.sop1, position: [0, 0, 0], orientation: [1, 0, 0, 0, 1, 0] },
+  { frameUID: uid.frame, studyUID: uid.study, seriesUID: uid.series, sopUID: uid.sop2, position: [0, 0, 0], orientation: [1, 0, 0, 0, 1, 0] }
 ];
 
 function item(fields = {}, sequences = {}) {
@@ -105,4 +105,19 @@ test('rejects non-planar or open contour types', () => {
   }, { x30060016: [item({ x00081155: uid.sop1 })] });
   const badRoiContour = item({ x30060084: '1' }, { x30060040: [badContour] });
   assert.throws(() => parseRTStructDataSet(fixture({ x30060039: [badRoiContour] }), geometry), /Unsupported contour type/);
+});
+
+test('rejects contour coordinates outside the referenced CT image plane', () => {
+  const offPlaneContour = item({
+    x30060042: 'CLOSED_PLANAR',
+    x30060046: '4',
+    x30060050: '0\\\\0\\\\4\\\\10\\\\0\\\\4\\\\10\\\\10\\\\4\\\\0\\\\10\\\\4'
+  }, {
+    x30060016: [item({ x00081155: uid.sop2 })]
+  });
+  const badRoiContour = item({ x30060084: '1' }, { x30060040: [offPlaneContour] });
+  assert.throws(
+    () => parseRTStructDataSet(fixture({ x30060039: [badRoiContour] }), geometry),
+    /do not lie on their referenced CT image plane/
+  );
 });

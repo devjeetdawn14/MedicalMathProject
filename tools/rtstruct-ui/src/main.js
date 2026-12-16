@@ -155,6 +155,14 @@ async function loadDicomFolder(files) {
     return;
   }
 
+  const hasExistingWork = segmentation.segments.length > 0 || Boolean(importedRTStruct);
+  if (hasExistingWork && !window.confirm(
+    'Loading a different CT series will clear the current editable and imported structures because they belong to the existing CT geometry. Save your session first if you need to keep them. Continue?'
+  )) {
+    setStatus('CT loading cancelled. Your current study and structures are unchanged.');
+    return;
+  }
+
   setStatus(`Registering ${selectedFiles.length} files...`);
 
   try {
@@ -394,6 +402,14 @@ async function loadDicomFolder(files) {
         'Nonuniform CT slice spacing detected. This dataset is not supported yet; no resampling was performed.'
       );
     }
+
+    // A validated new source series invalidates all geometry-bound contours.
+    // Reset only after the new CT headers pass validation, preserving the
+    // current work if loading or validation fails.
+    segmentation = createSegmentationModel();
+    importedRTStruct = null;
+    refreshSegmentList();
+    refreshImportedStructureList();
 
     loadedGeometry = metadataRecords;
     imageIds = metadataRecords.map((r) => r.imageId);

@@ -427,6 +427,7 @@ async function loadDicomFolder(files) {
     refreshImportedStructureList();
 
     loadedGeometry = metadataRecords;
+    refreshSegmentList();
     imageIds = metadataRecords.map((r) => r.imageId);
     currentIndex = Math.floor(imageIds.length / 2);
     setDrawingMode(drawingMode);

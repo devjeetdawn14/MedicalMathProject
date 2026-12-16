@@ -478,14 +478,18 @@ $('applyWindow').addEventListener('click', () => {
     return;
   }
 
-  viewport.setProperties({
-    voiRange: {
-      lower: center - width / 2,
-      upper: center + width / 2
-    }
-  });
-
+  const voiRange = { lower: center - width / 2, upper: center + width / 2 };
+  viewport.setProperties({ voiRange });
   viewport.render();
+
+  // Keep the orthogonal views on the same display window as the axial view.
+  for (const id of ['RTSTRUCT_CORONAL', 'RTSTRUCT_SAGITTAL']) {
+    const mprViewport = renderingEngine?.getViewport(id);
+    if (!mprViewport) continue;
+    mprViewport.setProperties({ voiRange });
+    mprViewport.render();
+  }
+  setStatus(`Window/level applied to all views (W ${width}, L ${center}).`);
 });
 
 initialize().catch((error) => {
@@ -510,6 +514,56 @@ $('coronalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'c
 $('coronalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', 1));
 $('sagittalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', -1));
 $('sagittalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', 1));
+
+/* Keyboard shortcuts: ignored while typing in a form field. */
+function isTypingTarget(target) {
+  return target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+}
+function runUndo() {
+  if (segmentation.undo()) { refreshSegmentList(); renderSegmentation(); }
+}
+function runRedo() {
+  if (segmentation.redo()) { refreshSegmentList(); renderSegmentation(); }
+}
+window.addEventListener('keydown', (event) => {
+  if (isTypingTarget(event.target) || event.altKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  if ((event.ctrlKey || event.shiftKey) && key === 'z') {
+    event.preventDefault();
+    if (event.shiftKey) runRedo(); else runUndo();
+    return;
+  }
+  if (event.ctrlKey && key === 'y') { event.preventDefault(); runRedo(); return; }
+  if (event.ctrlKey) return;
+  if (key === 'b') { event.preventDefault(); setDrawingMode('paint'); }
+  else if (key === 'e') { event.preventDefault(); setDrawingMode('erase'); }
+  else if (key === 'w') { event.preventDefault(); activateNavigationTool(WindowLevelTool, 'windowTool'); }
+  else if (key === 'h') { event.preventDefault(); activateNavigationTool(PanTool, 'panTool'); }
+  else if (key === 'z') { event.preventDefault(); activateNavigationTool(ZoomTool, 'zoomTool'); }
+  else if (key === 's') { event.preventDefault(); activateNavigationTool(StackScrollTool, 'scrollTool'); }
+  else if (key === 'ArrowLeft' || key === 'ArrowDown') {
+    if (!imageIds.length) return;
+    event.preventDefault();
+    currentIndex = Math.max(0, currentIndex - 1);
+    viewport.setImageIdIndex(currentIndex);
+    updateSliceLabel(); renderSegmentation();
+  } else if (key === 'ArrowRight' || key === 'ArrowUp') {
+    if (!imageIds.length) return;
+    event.preventDefault();
+    currentIndex = Math.min(imageIds.length - 1, currentIndex + 1);
+    viewport.setImageIdIndex(currentIndex);
+    updateSliceLabel(); renderSegmentation();
+  } else if (key === '[') {
+    event.preventDefault(); moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', -1);
+  } else if (key === ']') {
+    event.preventDefault(); moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', 1);
+  } else if (key === ',') {
+    event.preventDefault(); moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', -1);
+  } else if (key === '.') {
+    event.preventDefault(); moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', 1);
+  }
+});
 
 
 

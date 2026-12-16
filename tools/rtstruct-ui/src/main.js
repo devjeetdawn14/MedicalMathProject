@@ -546,6 +546,53 @@ function patientToOverlay(patientPoint, metrics) {
   ];
 }
 
+function refreshImportedStructureList() {
+  const panel = $('importedStructuresPanel');
+  const host = $('importedStructureList');
+  if (!panel || !host) return;
+  panel.hidden = !importedRTStruct;
+  host.replaceChildren();
+  if (!importedRTStruct) return;
+  $('importedRTStructLabel').textContent = importedRTStruct.label || 'Imported RTSTRUCT';
+  for (const structure of importedRTStruct.structures) {
+    const item = document.createElement('div');
+    item.className = 'segment-item';
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.className = 'segment-color-picker';
+    color.value = structure.color;
+    color.setAttribute('aria-label', `Reference colour for ${structure.name}`);
+    color.addEventListener('input', () => {
+      structure.color = color.value;
+      renderSegmentation();
+    });
+    const name = document.createElement('span');
+    name.className = 'segment-select';
+    name.textContent = structure.name;
+    name.title = `${structure.contours.length} imported contours (read-only)`;
+    const visibilityLabel = document.createElement('label');
+    visibilityLabel.className = 'segment-switch-label';
+    const visible = document.createElement('input');
+    visible.type = 'checkbox';
+    visible.className = 'segment-switch';
+    visible.checked = structure.visible !== false;
+    visible.addEventListener('change', () => {
+      structure.visible = visible.checked;
+      renderSegmentation();
+    });
+    visibilityLabel.append(visible, document.createTextNode('Show'));
+    item.append(color, name, visibilityLabel);
+    host.append(item);
+  }
+}
+
+$('clearImportedRTStruct')?.addEventListener('click', () => {
+  importedRTStruct = null;
+  refreshImportedStructureList();
+  renderSegmentation();
+  setStatus('Imported RTSTRUCT reference cleared. Your editable structures were not changed.');
+});
+
 function renderSegmentation() {
   if (!overlayContext || !viewport || !imageIds.length) return;
   const rect = overlayCanvas.getBoundingClientRect();
@@ -557,7 +604,7 @@ function renderSegmentation() {
 
   // Imported RTSTRUCT contours are displayed as a separate read-only layer.
   if (importedRTStruct) {
-    for (const structure of importedRTStruct.structures) {
+    for (const structure of importedRTStruct.structures.filter((item) => item.visible !== false)) {
       overlayContext.save();
       overlayContext.strokeStyle = structure.color;
       overlayContext.lineWidth = 2;
@@ -953,6 +1000,7 @@ $('rtstructInput')?.addEventListener('change', async (event) => {
     const dataSet = dicomParser.parseDicom(new Uint8Array(buffer));
     const parsed = parseRTStructDataSet(dataSet, loadedGeometry);
     importedRTStruct = parsed;
+    refreshImportedStructureList();
     renderSegmentation();
     const count = parsed.structures.reduce((sum, structure) => sum + structure.contours.length, 0);
     setStatus(`Imported ${parsed.structures.length} structure(s), ${count} contour(s). Displayed as a read-only reference overlay.`);

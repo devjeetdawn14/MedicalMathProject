@@ -801,6 +801,23 @@ function refreshSegmentList() {
     visibilityText.textContent = segment.visible ? 'On' : 'Off';
     visibilityLabel.append(visibility, visibilityText);
 
+    const duplicate = document.createElement('button');
+    duplicate.type = 'button';
+    duplicate.className = 'segment-duplicate';
+    duplicate.textContent = 'Copy';
+    duplicate.title = `Duplicate ${segment.name} with its current contours`;
+    duplicate.addEventListener('click', () => {
+      try {
+        const copyId = segmentation.duplicateSegment(segment.id);
+        if (!copyId) return;
+        refreshSegmentList();
+        renderSegmentation();
+        setStatus(`Created editable copy of "${segment.name}". The original structure is unchanged.`);
+      } catch (error) {
+        setStatus(`Could not duplicate structure: ${error.message}`);
+      }
+    });
+
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'segment-delete';
@@ -816,7 +833,7 @@ function refreshSegmentList() {
       setStatus(`Structure "${segment.name}" deleted.`);
     });
 
-    item.append(color, select, visibilityLabel, remove);
+    item.append(color, select, visibilityLabel, duplicate, remove);
     host.append(item);
   }
 

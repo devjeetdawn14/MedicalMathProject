@@ -151,8 +151,8 @@ test('optional interpolation fills only slices between manually painted keyframe
     columns: 9,
     sopUID: `1.2.3.${sliceIndex + 1}`
   }));
-  model.addStroke({ sliceIndex: 0, mode: 'paint', radiusMm: 1.1, points: [[3, 3, 0]] });
-  model.addStroke({ sliceIndex: 4, mode: 'paint', radiusMm: 1.1, points: [[5, 5, 8]] });
+  model.addStroke({ sliceIndex: 0, mode: 'paint', radiusMm: 2.5, points: [[3, 3, 0]] });
+  model.addStroke({ sliceIndex: 4, mode: 'paint', radiusMm: 2.5, points: [[5, 5, 8]] });
 
   const without = model.rasterizeSegment(id, geometry);
   assert.deepEqual([...without.keys()].sort((a, b) => a - b), [0, 4]);

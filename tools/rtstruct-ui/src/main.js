@@ -1066,18 +1066,35 @@ $('rtstructInput')?.addEventListener('change', async (event) => {
 
 
 // --- RTSTRUCT generation ---------------------------------------------------
-$('generateRTStructButton')?.addEventListener('click', () => {
+$('generateRTStructButton')?.addEventListener('click', async () => {
+  const button = $('generateRTStructButton');
   try {
     if (!loadedGeometry.length) throw new Error('Load a CT DICOM series before generating RTSTRUCT.');
     if (!segmentation.segments.length) throw new Error('No structures exist yet. Enter a structure name and click Add structure.');
     if (!segmentation.segments.some((segment) => segment.strokes.some((stroke) => stroke.mode === 'paint'))) {
       throw new Error('No painted contours found. Select a structure, choose Paint, and draw on the axial CT image before exporting.');
     }
+    button.disabled = true;
+    setStatus('Rasterizing structures and creating DICOM RTSTRUCT...');
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     const result = createRTStructBlob({
       segments: segmentation.segments,
       geometryRecords: loadedGeometry,
       rasterizeSegment: (id, geometry) => segmentation.rasterizeSegment(id, geometry)
     });
+
+    // Round-trip parse the actual Part 10 bytes and validate all source
+    // references before offering the download to the user.
+    const bytes = new Uint8Array(await result.blob.arrayBuffer());
+    if (bytes.length < 132 || String.fromCharCode(...bytes.slice(128, 132)) !== 'DICM') {
+      throw new Error('Generated file is missing the DICOM Part 10 preamble. Download cancelled.');
+    }
+    const generatedDataSet = dicomParser.parseDicom(bytes);
+    const verified = parseRTStructDataSet(generatedDataSet, loadedGeometry);
+    if (verified.structures.length !== result.structureCount ||
+        verified.structures.reduce((sum, structure) => sum + structure.contours.length, 0) !== result.contourCount) {
+      throw new Error('Generated RTSTRUCT failed its internal structure/contour round-trip check. Download cancelled.');
+    }
     const url = URL.createObjectURL(result.blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -1086,9 +1103,11 @@ $('generateRTStructButton')?.addEventListener('click', () => {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus(`Generated RTSTRUCT: ${result.structureCount} structure(s), ${result.contourCount} contour(s). Validate the file independently before research use.`);
+    setStatus(`RTSTRUCT generated and internally verified: ${result.structureCount} structure(s), ${result.contourCount} contour(s). Still validate independently before research use.`);
   } catch (error) {
     console.error('RTSTRUCT generation failed:', error);
     setStatus(`RTSTRUCT generation failed: ${error.message}`);
+  } finally {
+    updateExportButtonState();
   }
 });

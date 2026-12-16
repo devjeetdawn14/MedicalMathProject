@@ -10,9 +10,13 @@ function validateInputs(keyframeMasks, geometryRecords) {
   }
   const first = geometryRecords[0];
   if (!first || !Number.isInteger(first.rows) || !Number.isInteger(first.columns) ||
-      first.rows < 1 || first.columns < 1 || !Array.isArray(first.pixelSpacing) ||
-      first.pixelSpacing.length !== 2 || first.pixelSpacing.some(v => !Number.isFinite(Number(v)) || Number(v) <= 0)) {
-    throw new Error('Invalid CT matrix dimensions or pixel spacing for interpolation.');
+      first.rows < 1 || first.columns < 1 || !Array.isArray(first.position) || first.position.length !== 3 ||
+      first.position.some(v => !Number.isFinite(Number(v))) ||
+      !Array.isArray(first.orientation) || first.orientation.length !== 6 ||
+      first.orientation.some(v => !Number.isFinite(Number(v))) ||
+      !Array.isArray(first.pixelSpacing) || first.pixelSpacing.length !== 2 ||
+      first.pixelSpacing.some(v => !Number.isFinite(Number(v)) || Number(v) <= 0)) {
+    throw new Error('Invalid CT matrix dimensions or geometry for interpolation.');
   }
   const [r0, r1, r2, c0, c1, c2] = first.orientation.map(Number);
   const rowDirection = [r0, r1, r2], columnDirection = [c0, c1, c2];
@@ -25,7 +29,7 @@ function validateInputs(keyframeMasks, geometryRecords) {
   }
   for (const g of geometryRecords) {
     if (!g || g.rows !== first.rows || g.columns !== first.columns ||
-        !Array.isArray(g.position) || g.position.length !== 3 ||
+        !Array.isArray(g.position) || g.position.length !== 3 || g.position.some(v => !Number.isFinite(Number(v))) ||
         !Array.isArray(g.orientation) || g.orientation.length !== 6 ||
         !Array.isArray(g.pixelSpacing) || g.pixelSpacing.length !== 2 ||
         g.pixelSpacing.some((v, i) => Math.abs(Number(v) - Number(first.pixelSpacing[i])) > 1e-4) ||

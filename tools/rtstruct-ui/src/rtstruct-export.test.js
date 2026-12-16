@@ -82,7 +82,10 @@ test('exports imported planar contours with their original CT SOP references', a
   assert.equal(result.contourCount, 1);
   assert.equal(contour.string('x30060042'), 'CLOSED_PLANAR');
   assert.equal(contour.string('x30060046'), '4');
-  assert.equal(contour.string('x30060050').split('\\').length, 12);
+  assert.deepEqual(
+    contour.string('x30060050').split('\\').map(Number),
+    [1, 1, 2, 4, 1, 2, 4, 4, 2, 1, 4, 2]
+  );
   const imageRef = contour.elements.x30060016.items[0].dataSet;
   assert.equal(imageRef.string('x00081155'), geometryRecords[1].sopUID);
 });

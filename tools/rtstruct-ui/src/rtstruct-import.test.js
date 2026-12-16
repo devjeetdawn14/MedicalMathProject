@@ -111,7 +111,7 @@ test('rejects contour coordinates outside the referenced CT image plane', () => 
   const offPlaneContour = item({
     x30060042: 'CLOSED_PLANAR',
     x30060046: '4',
-    x30060050: '0\\\\0\\\\4\\\\10\\\\0\\\\4\\\\10\\\\10\\\\4\\\\0\\\\10\\\\4'
+    x30060050: '0\\0\\4\\10\\0\\4\\10\\10\\4\\0\\10\\4'
   }, {
     x30060016: [item({ x00081155: uid.sop2 })]
   });

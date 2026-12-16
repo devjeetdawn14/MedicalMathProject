@@ -50,7 +50,8 @@ test('rejects a wrong referenced CT SOP Class UID', async () => {
   const image = dataSet.elements.x30060010.items[0].dataSet
     .elements.x30060012.items[0].dataSet.elements.x30060014.items[0].dataSet
     .elements.x30060016.items[0].dataSet;
-  image.string = (tag) => tag === 'x00081150' ? '1.2.3.999' : '';
+  const originalString = image.string.bind(image);
+  image.string = (tag) => tag === 'x00081150' ? '1.2.3.999' : originalString(tag);
   assert.throws(() => validateRTStructDataSet(dataSet, geometryRecords), /referenced CT SOP Class UID/);
 });
 

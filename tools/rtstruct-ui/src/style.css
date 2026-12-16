@@ -362,3 +362,26 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .imported-structures-heading .button { min-height:28px; padding:5px 8px; font-size:9px; }
 .imported-structures-note { margin:8px 0 2px; color:#788791; font-size:9px; line-height:1.5; }
 .imported-structures-panel .segment-list { margin:8px 0 0; }
+
+
+/* Compact discoverable keyboard-shortcut reference */
+.quick-shortcuts { position:relative; flex:0 0 auto; color:#667783; font-size:9px; }
+.quick-shortcuts summary { cursor:pointer; list-style:none; padding:8px 9px; border:1px solid #d8e1e7; border-radius:5px; background:#fff; font-weight:700; white-space:nowrap; }
+.quick-shortcuts summary::-webkit-details-marker { display:none; }
+.quick-shortcuts summary::after { content:'⌄'; margin-left:6px; color:#82919b; }
+.quick-shortcuts[open] summary { border-color:#83a5b9; background:#f3f7f9; }
+.quick-shortcuts-popover {
+  position:absolute; top:calc(100% + 7px); right:0; z-index:60;
+  display:grid; grid-template-columns:repeat(2,max-content); gap:8px 16px;
+  min-width:260px; padding:13px; border:1px solid #dbe3e8; border-radius:7px;
+  background:#fff; box-shadow:0 8px 28px rgba(30,48,61,.16);
+}
+.quick-shortcuts-popover span { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+.quick-shortcuts kbd {
+  min-width:18px; padding:2px 5px; border:1px solid #d8e1e7; border-bottom-width:2px;
+  border-radius:4px; background:#f7f9fa; color:#3f5665; text-align:center;
+  font:700 9px/1.3 inherit;
+}
+@media (max-width:600px) {
+  .quick-shortcuts-popover { position:fixed; top:auto; right:10px; bottom:12px; }
+}

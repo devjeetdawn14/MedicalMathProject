@@ -82,6 +82,47 @@ function getExecutionStatus() {
     return { ...executionStatus, elapsedMs };
 }
 
+function validatePatientResearchResults(results) {
+    if (!results || typeof results !== "object" ||
+        !results.plan || !results.dose ||
+        !Array.isArray(results.structures) || results.structures.length === 0) {
+        throw new Error("Research result JSON is missing its plan, dose or structure data.");
+    }
+    if (!results.provenance ||
+        results.provenance.resultIntegrityValidated !== true) {
+        throw new Error("Research result export is missing its integrity-validation provenance.");
+    }
+    if (results.dose.unit !== "Gy" ||
+        !Number.isInteger(Number(results.dose.fractionCount)) ||
+        Number(results.dose.fractionCount) < 1) {
+        throw new Error("Research result dose units or fraction metadata are invalid.");
+    }
+
+    const names = new Set();
+    for (const structure of results.structures) {
+        if (!structure || typeof structure.name !== "string" ||
+            !structure.name.trim() || names.has(structure.name.trim())) {
+            throw new Error("Research result contains an empty or duplicate structure name.");
+        }
+        names.add(structure.name.trim());
+        const dose = structure.dvh && structure.dvh.doseGridPerFractionGy;
+        const volume = structure.dvh && structure.dvh.volumePoints;
+        if (!Array.isArray(dose) || !Array.isArray(volume) ||
+            dose.length === 0 || dose.length !== volume.length ||
+            dose.some(value => !Number.isFinite(value) || value < 0) ||
+            volume.some(value => !Number.isFinite(value) || value < 0 || value > 100)) {
+            throw new Error("Research result contains an invalid DVH for structure " + structure.name + ".");
+        }
+        for (let index = 1; index < dose.length; index += 1) {
+            if (dose[index] < dose[index - 1] - 1e-9 ||
+                volume[index] > volume[index - 1] + 1e-7) {
+                throw new Error("Research result contains a non-monotonic DVH for structure " + structure.name + ".");
+            }
+        }
+    }
+    return results;
+}
+
 async function installWorkflowScripts() {
     await fs.mkdir(RUNTIME_SCRIPTS_ROOT, { recursive: true });
 
@@ -772,7 +813,7 @@ function runPatientPlanningProcess(sessionDirectory, planConfig, roleReview) {
 
                     try {
                         const resultText = await fs.readFile(outputJsonPath, "utf8");
-                        const results = JSON.parse(resultText);
+                        const results = validatePatientResearchResults(JSON.parse(resultText));
                         await fs.access(outputMatPath);
 
                         finish(null, {
@@ -816,5 +857,6 @@ module.exports = {
     getExecutionStatus,
     inspectEngineResources,
     runPatientDicomImport,
-    runPatientMatRad
+    runPatientMatRad,
+    validatePatientResearchResults
 };

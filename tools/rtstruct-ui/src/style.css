@@ -371,11 +371,17 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .quick-shortcuts summary::after { content:'⌄'; margin-left:6px; color:#82919b; }
 .quick-shortcuts[open] summary { border-color:#83a5b9; background:#f3f7f9; }
 .quick-shortcuts-popover {
-  position:absolute; top:calc(100% + 7px); right:0; z-index:60;
-  display:grid; grid-template-columns:repeat(2,max-content); gap:8px 16px;
+  display:none;
+  position:absolute; top:calc(100% + 7px); right:0; z-index:1000;
+  grid-template-columns:repeat(2,max-content); gap:8px 16px;
   min-width:260px; padding:13px; border:1px solid #dbe3e8; border-radius:7px;
   background:#fff; box-shadow:0 8px 28px rgba(30,48,61,.16);
 }
+.quick-shortcuts[open] .quick-shortcuts-popover { display:grid; }
+.quick-shortcuts { align-self:center; }
+.quick-shortcuts summary { user-select:none; }
+.quick-shortcuts-popover span { font-size:10px; line-height:1.5; }
+.quick-shortcuts-popover kbd { font-family:inherit; }
 .quick-shortcuts-popover span { display:flex; align-items:center; gap:4px; white-space:nowrap; }
 .quick-shortcuts kbd {
   min-width:18px; padding:2px 5px; border:1px solid #d8e1e7; border-bottom-width:2px;

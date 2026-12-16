@@ -2,6 +2,7 @@ import './style.css';
 import { createSegmentationModel } from './segmentation.js';
 import { calculateSegmentMetrics } from './volume-operations.js';
 import { parseRTStructDataSet } from './rtstruct-import.js';
+import { validateRTStructDataSet } from './rtstruct-validation.js';
 import { createRTStructBlob } from './rtstruct-export.js';
 import { moveContourVertex, deleteContour, validateEditableContour } from './rtstruct-contour-edit.js';
 import {
@@ -1403,10 +1404,12 @@ $('generateRTStructButton')?.addEventListener('click', async () => {
       throw new Error('Generated file is missing the DICOM Part 10 preamble. Download cancelled.');
     }
     const generatedDataSet = dicomParser.parseDicom(bytes);
-    const verified = parseRTStructDataSet(generatedDataSet, loadedGeometry);
-    if (verified.structures.length !== result.structureCount ||
-        verified.structures.reduce((sum, structure) => sum + structure.contours.length, 0) !== result.contourCount) {
-      throw new Error('Generated RTSTRUCT failed its internal structure/contour round-trip check. Download cancelled.');
+    const verified = validateRTStructDataSet(generatedDataSet, loadedGeometry, {
+      structureCount: result.structureCount,
+      contourCount: result.contourCount
+    });
+    if (!verified.valid) {
+      throw new Error('Generated RTSTRUCT failed strict DICOM interoperability validation. Download cancelled.');
     }
     const url = URL.createObjectURL(result.blob);
     const anchor = document.createElement('a');
@@ -1416,7 +1419,7 @@ $('generateRTStructButton')?.addEventListener('click', async () => {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus(`RTSTRUCT generated and internally verified: ${result.structureCount} structure(s), ${result.contourCount} contour(s), including imported contour edits where present. Validate independently before research use.`);
+    setStatus(`RTSTRUCT generated and internally validated: ${verified.structureCount} structure(s), ${verified.contourCount} contour(s), ${verified.referencedCTInstances} CT references. Independent external validation is still required.`);
   } catch (error) {
     console.error('RTSTRUCT generation failed:', error);
     setStatus(`RTSTRUCT generation failed: ${error.message}`);

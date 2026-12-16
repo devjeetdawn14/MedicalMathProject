@@ -55,6 +55,25 @@ export function createSegmentationModel() {
     return true;
   }
 
+  function duplicateSegment(id) {
+    const source = segments.find((item) => item.id === id);
+    if (!source) return null;
+    if (segments.length >= 100) throw new Error('A maximum of 100 structures is supported.');
+    const copyNumber = segments.filter((item) => item.name.startsWith(`${source.name} copy`)).length + 1;
+    const name = copyNumber === 1 ? `${source.name} copy` : `${source.name} copy ${copyNumber}`;
+    const newId = addSegment(name.slice(0, 64));
+    const duplicate = activeSegment();
+    duplicate.color = source.color;
+    duplicate.visible = source.visible;
+    duplicate.strokes = source.strokes.map((stroke) => ({
+      sliceIndex: stroke.sliceIndex,
+      mode: stroke.mode,
+      radiusMm: stroke.radiusMm,
+      points: stroke.points.map((point) => [...point])
+    }));
+    return newId;
+  }
+
   function deleteSegment(id) {
     const index = segments.findIndex((item) => item.id === id);
     if (index < 0) return false;
@@ -303,6 +322,7 @@ export function createSegmentationModel() {
     setVisibility,
     setColor,
     deleteSegment,
+    duplicateSegment,
     addStroke,
     undo,
     redo,

@@ -127,7 +127,7 @@ export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment
           const scientific = Number(value).toExponential(8);
           if (scientific.length > 16) throw new Error('Contour coordinate cannot be represented safely as a DICOM DS value.');
           return scientific;
-        }).join('\\\\'),
+        }).join('\\'),
         ContourImageSequence: [{
           ReferencedSOPClassUID: CT_IMAGE_STORAGE,
           ReferencedSOPInstanceUID: source.sopUID

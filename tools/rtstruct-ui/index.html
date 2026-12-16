@@ -68,7 +68,12 @@
       </div>
       <details class="quick-shortcuts">
         <summary>Shortcuts</summary>
-        <div class="quick-shortcuts-popover">
+        <button class="quick-shortcuts-backdrop" type="button" aria-label="Close keyboard shortcuts"></button>
+        <div class="quick-shortcuts-popover" role="dialog" aria-modal="true" aria-labelledby="quickShortcutsTitle">
+          <div class="quick-shortcuts-header">
+            <strong id="quickShortcutsTitle">Keyboard shortcuts</strong>
+            <button class="quick-shortcuts-close" type="button" aria-label="Close keyboard shortcuts" title="Close">×</button>
+          </div>
           <span><kbd>B</kbd> Paint</span><span><kbd>E</kbd> Erase</span>
           <span><kbd>W</kbd> Window</span><span><kbd>H</kbd> Pan</span>
           <span><kbd>Z</kbd> Zoom</span><span><kbd>S</kbd> Scroll</span>

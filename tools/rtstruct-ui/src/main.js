@@ -1027,6 +1027,13 @@ function refreshSegmentList() {
   }
 
   if ($('calculateMetricsButton')) $('calculateMetricsButton').disabled = !loadedGeometry.length || !segmentation.activeSegment();
+  const interpolationButton = $('interpolateContoursButton');
+  if (interpolationButton) {
+    const active = segmentation.activeSegment();
+    interpolationButton.disabled = !loadedGeometry.length || !active;
+    interpolationButton.textContent = active?.interpolationEnabled ? 'Disable contour interpolation' : 'Interpolate between segmented slices';
+    interpolationButton.setAttribute('aria-pressed', String(active?.interpolationEnabled === true));
+  }
   $('undoButton').disabled = !segmentation.canUndo;
   $('redoButton').disabled = !segmentation.canRedo;
   if ($('quickUndoButton')) $('quickUndoButton').disabled = !segmentation.canUndo;
@@ -1188,6 +1195,43 @@ $("segmentationOverlay")?.addEventListener('pointerup', finishStroke);
 $("segmentationOverlay")?.addEventListener('pointercancel', finishStroke);
 
 $('calculateMetricsButton')?.addEventListener('click', calculateActiveSegmentMetrics);
+
+$('interpolateContoursButton')?.addEventListener('click', () => {
+  const segment = segmentation.activeSegment();
+  if (!segment || !loadedGeometry.length) {
+    setStatus('Load a CT series and select a structure before interpolation.');
+    return;
+  }
+  try {
+    if (!segment.interpolationEnabled) {
+      const keyframeSlices = new Set(segment.strokes
+        .filter((stroke) => stroke.mode === 'paint')
+        .map((stroke) => stroke.sliceIndex));
+      if (keyframeSlices.size < 2) {
+        throw new Error('Paint the structure on at least two different axial slices before interpolation.');
+      }
+      segmentation.setInterpolation(segment.id, true);
+      // Run once now so geometry and mask errors are reported before export.
+      const masks = segmentation.rasterizeSegment(segment.id, loadedGeometry);
+      const generatedSlices = [...masks.keys()].filter((index) => !keyframeSlices.has(index));
+      if (!generatedSlices.length) {
+        segmentation.setInterpolation(segment.id, false);
+        throw new Error('No empty slices exist between the manually segmented keyframes.');
+      }
+      setStatus(`Interpolated ${generatedSlices.length} intermediate CT slice(s) for "${segment.name}". Review the result before export.`);
+    } else {
+      segmentation.setInterpolation(segment.id, false);
+      setStatus(`Contour interpolation disabled for "${segment.name}".`);
+    }
+    refreshSegmentList();
+    renderSegmentation();
+    if ($('segmentMetrics') && !$('segmentMetrics').hidden) calculateActiveSegmentMetrics();
+  } catch (error) {
+    segmentation.setInterpolation(segment.id, false);
+    refreshSegmentList();
+    setStatus(`Contour interpolation failed: ${error.message}`);
+  }
+});
 
 $('addSegmentButton')?.addEventListener('click', () => {
   const name = $('segmentName').value.trim();

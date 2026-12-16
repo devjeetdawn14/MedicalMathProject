@@ -30,7 +30,7 @@ function colorComponents(hex) {
  * Create a classic single-frame RT Structure Set Part 10 Blob from the
  * workstation's binary masks. The source CT series identifiers are retained.
  */
-export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment }) {
+export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment, importedStructures = [] }) {
   if (!Array.isArray(segments) || !segments.length ||
       !Array.isArray(geometryRecords) || geometryRecords.length < 2 ||
       typeof rasterizeSegment !== 'function') {
@@ -91,8 +91,73 @@ export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment
     totalContours += contours.length;
   }
 
+  // Preserve imported RTSTRUCT contours (including local vertex edits/deletions)
+  // as patient-space LPS DS values. Never rasterize or resample these contours.
+  for (const imported of importedStructures) {
+    if (!imported || typeof imported.name !== 'string' || !imported.name.trim()) continue;
+    const validContours = [];
+    for (const contour of imported.contours || []) {
+      if (!contour || !['CLOSED_PLANAR', 'CLOSEDPLANAR_XOR'].includes(contour.geometricType) ||
+          !Number.isInteger(contour.sliceIndex) || contour.sliceIndex < 0 ||
+          contour.sliceIndex >= geometryRecords.length ||
+          !Array.isArray(contour.points) || contour.points.length < 3 ||
+          contour.points.some((point) => !Array.isArray(point) || point.length !== 3 ||
+            point.some((value) => !Number.isFinite(Number(value))))) {
+        throw new Error(`Imported structure "${imported.name}" contains an invalid contour; export cancelled.`);
+      }
+      const source = geometryRecords[contour.sliceIndex];
+      if (!source || source.sopUID !== contour.sopInstanceUID) {
+        throw new Error(`Imported structure "${imported.name}" has a contour whose source CT SOP UID does not match; export cancelled.`);
+      }
+      const [r0, r1, r2, c0, c1, c2] = source.orientation;
+      const normal = [r1*c2-r2*c1, r2*c0-r0*c2, r0*c1-r1*c0];
+      const planeOffset = source.position.reduce((sum, value, i) => sum + value * normal[i], 0);
+      for (const point of contour.points) {
+        const offset = point.reduce((sum, value, i) => sum + Number(value) * normal[i], 0);
+        if (Math.abs(offset - planeOffset) > 0.5) {
+          throw new Error(`Imported structure "${imported.name}" contains a point outside its referenced CT plane; export cancelled.`);
+        }
+      }
+      validContours.push({
+        ContourGeometricType: contour.geometricType,
+        NumberOfContourPoints: contour.points.length,
+        ContourData: contour.points.flat().map((value) => {
+          const text = Number(value).toString();
+          if (text.length <= 16) return text;
+          const scientific = Number(value).toExponential(8);
+          if (scientific.length > 16) throw new Error('Contour coordinate cannot be represented safely as a DICOM DS value.');
+          return scientific;
+        }).join('\\\\'),
+        ContourImageSequence: [{
+          ReferencedSOPClassUID: CT_IMAGE_STORAGE,
+          ReferencedSOPInstanceUID: source.sopUID
+        }]
+      });
+    }
+    if (!validContours.length) continue;
+    const roi = roiNumber++;
+    structureSetROIs.push({
+      ROINumber: roi,
+      ReferencedFrameOfReferenceUID: frameUID,
+      ROIName: imported.name.trim().slice(0, 64),
+      ROIGenerationAlgorithm: 'MANUAL'
+    });
+    roiContours.push({
+      ReferencedROINumber: roi,
+      ROIDisplayColor: colorComponents(imported.color),
+      ContourSequence: validContours
+    });
+    observations.push({
+      ObservationNumber: roi,
+      ReferencedROINumber: roi,
+      RTROIInterpretedType: 'ORGAN',
+      ROIInterpreter: ''
+    });
+    totalContours += validContours.length;
+  }
+
   if (!structureSetROIs.length) {
-    throw new Error('No non-empty structures to export. Paint at least one structure first.');
+    throw new Error('No non-empty structures to export. Paint a structure or import a non-empty RTSTRUCT first.');
   }
 
   const now = new Date();

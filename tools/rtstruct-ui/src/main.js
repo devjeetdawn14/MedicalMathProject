@@ -771,6 +771,7 @@ function refreshImportedStructureList() {
     item.append(color, name, visibilityLabel, edit, removeContour);
     host.append(item);
   }
+  updateExportButtonState();
 }
 
 $('clearImportedRTStruct')?.addEventListener('click', () => {

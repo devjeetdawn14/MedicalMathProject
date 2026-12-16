@@ -22,7 +22,7 @@ async function exportedDataSet() {
   return dicomParser.parseDicom(new Uint8Array(await result.blob.arrayBuffer()));
 }
 
-test('validates Part 10 RTSTRUCT against the complete source CT series', async () => {
+test('validates Part 10 RTSTRUCT envelope and complete source CT series', async () => {
   const dataSet = await exportedDataSet();
   const result = validateRTStructDataSet(dataSet, geometryRecords, {
     structureCount: 1,
@@ -33,6 +33,25 @@ test('validates Part 10 RTSTRUCT against the complete source CT series', async (
   assert.equal(result.contourCount, 1);
   assert.equal(result.referencedCTInstances, 2);
   assert.equal(result.frameOfReferenceUID, geometryRecords[0].frameUID);
+  assert.equal(result.studyInstanceUID, geometryRecords[0].studyUID);
+  assert.equal(result.transferSyntaxUID, '1.2.840.10008.1.2.1');
+  assert.ok(result.sopInstanceUID);
+});
+
+test('rejects a mismatched Part 10 Media Storage SOP Instance UID', async () => {
+  const dataSet = await exportedDataSet();
+  dataSet.elements.x00020003.value = new Uint8Array([0x31, 0x2e, 0x32, 0x00]).buffer;
+  dataSet.elements.x00020003.length = 4;
+  assert.throws(() => validateRTStructDataSet(dataSet, geometryRecords), /file-meta SOP Instance UID/);
+});
+
+test('rejects a wrong referenced CT SOP Class UID', async () => {
+  const dataSet = await exportedDataSet();
+  const image = dataSet.elements.x30060010.items[0].dataSet
+    .elements.x30060012.items[0].dataSet.elements.x30060014.items[0].dataSet
+    .elements.x30060016.items[0].dataSet;
+  image.string = (tag) => tag === 'x00081150' ? '1.2.3.999' : '';
+  assert.throws(() => validateRTStructDataSet(dataSet, geometryRecords), /referenced CT SOP Class UID/);
 });
 
 test('rejects an RTSTRUCT that references only part of the loaded CT series', async () => {
@@ -40,10 +59,7 @@ test('rejects an RTSTRUCT that references only part of the loaded CT series', as
   const series = dataSet.elements.x30060010.items[0].dataSet
     .elements.x30060012.items[0].dataSet.elements.x30060014.items[0].dataSet;
   series.elements.x30060016.items.pop();
-  assert.throws(
-    () => validateRTStructDataSet(dataSet, geometryRecords),
-    /do not exactly match/
-  );
+  assert.throws(() => validateRTStructDataSet(dataSet, geometryRecords), /do not exactly match/);
 });
 
 test('rejects missing ROI observations and mismatched expected counts', async () => {

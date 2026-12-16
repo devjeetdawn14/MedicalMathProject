@@ -116,6 +116,11 @@
             <button id="addSegmentButton" class="button button-primary button-full" type="button">＋ Add structure</button>
           </div>
           <div id="segmentList" class="segment-list" aria-live="polite"></div>
+          <div class="segment-metrics-controls">
+            <button id="calculateMetricsButton" class="button button-secondary button-full" type="button" disabled>Calculate 3D volume &amp; statistics</button>
+            <div id="segmentMetrics" class="segment-metrics" hidden aria-live="polite"></div>
+            <p class="mpr-note">Measurements use the original CT pixel grid and validated uniform slice spacing. Empty slices are counted as zero; no resampling is performed.</p>
+          </div>
           <section id="importedStructuresPanel" class="imported-structures-panel" hidden aria-label="Imported RTSTRUCT reference structures">
             <div class="imported-structures-heading">
               <div><span class="tool-group-label">IMPORTED RTSTRUCT</span><strong id="importedRTStructLabel">Reference structures</strong></div>

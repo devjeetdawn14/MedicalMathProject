@@ -31,7 +31,7 @@ function colorComponents(hex) {
  * workstation's binary masks. The source CT series identifiers are retained.
  */
 export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment, importedStructures = [] }) {
-  if (!Array.isArray(segments) || !segments.length ||
+  if (!Array.isArray(segments) || (!segments.length && !importedStructures.length) ||
       !Array.isArray(geometryRecords) || geometryRecords.length < 2 ||
       typeof rasterizeSegment !== 'function') {
     throw new Error('A loaded CT series and at least one structure are required.');

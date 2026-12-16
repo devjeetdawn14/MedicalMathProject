@@ -131,6 +131,20 @@ export function parseRTStructDataSet(dataSet, geometryRecords) {
       }
       const sliceIndex = geometryRecords.findIndex((record) => record.sopUID === imageRefs[0]);
       if (sliceIndex < 0) throw new Error('Contour source CT image could not be matched.');
+      const sourceGeometry = geometryRecords[sliceIndex];
+      const orientation = sourceGeometry.orientation;
+      const normal = [
+        orientation[1] * orientation[5] - orientation[2] * orientation[4],
+        orientation[2] * orientation[3] - orientation[0] * orientation[5],
+        orientation[0] * orientation[4] - orientation[1] * orientation[3]
+      ];
+      const planeOffset = sourceGeometry.position.reduce((sum, value, index) => sum + value * normal[index], 0);
+      for (const point of points) {
+        const pointOffset = point.reduce((sum, value, index) => sum + value * normal[index], 0);
+        if (Math.abs(pointOffset - planeOffset) > 0.5) {
+          throw new Error('RTSTRUCT contour points do not lie on their referenced CT image plane.');
+        }
+      }
       roi.contours.push({ sliceIndex, sopInstanceUID: imageRefs[0], geometricType, points });
     }
   }

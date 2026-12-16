@@ -515,6 +515,27 @@ $('coronalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'c
 $('sagittalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', -1));
 $('sagittalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', 1));
 
+// Accessible open/close behaviour for the keyboard-shortcut dialog.
+const shortcutsDialog = document.querySelector('.quick-shortcuts');
+const shortcutsSummary = shortcutsDialog?.querySelector('summary');
+const closeShortcutsDialog = () => {
+  if (!shortcutsDialog?.open) return;
+  shortcutsDialog.open = false;
+  shortcutsSummary?.focus();
+};
+shortcutsDialog?.querySelector('.quick-shortcuts-close')?.addEventListener('click', closeShortcutsDialog);
+shortcutsDialog?.querySelector('.quick-shortcuts-backdrop')?.addEventListener('click', closeShortcutsDialog);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && shortcutsDialog?.open) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeShortcutsDialog();
+  }
+});
+shortcutsDialog?.addEventListener('click', (event) => {
+  if (event.target === shortcutsDialog) closeShortcutsDialog();
+});
+
 /* Keyboard shortcuts: ignored while typing in a form field. */
 function isTypingTarget(target) {
   return target instanceof HTMLElement &&

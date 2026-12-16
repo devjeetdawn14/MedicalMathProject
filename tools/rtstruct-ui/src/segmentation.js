@@ -248,10 +248,14 @@ export function createSegmentationModel() {
     }
 
     if (segment.interpolationEnabled) {
-      const interpolated = interpolateBetweenKeyframes(masks, geometryRecords);
-      for (const [sliceIndex, mask] of interpolated) {
-        if (!masks.has(sliceIndex)) masks.set(sliceIndex, mask);
-      }
+      // Only slices with a manual paint stroke are interpolation keyframes.
+      // Erase-only slices must not become artificial empty keyframes.
+      const paintedSlices = new Set(segment.strokes
+        .filter((stroke) => stroke.mode === 'paint')
+        .map((stroke) => stroke.sliceIndex));
+      const keyframes = new Map([...masks].filter(([sliceIndex]) => paintedSlices.has(sliceIndex)));
+      const interpolated = interpolateBetweenKeyframes(keyframes, geometryRecords);
+      for (const [sliceIndex, mask] of interpolated) masks.set(sliceIndex, mask);
     }
     return masks;
   }

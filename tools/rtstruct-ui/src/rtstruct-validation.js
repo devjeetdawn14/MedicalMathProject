@@ -85,17 +85,21 @@ export function validateRTStructDataSet(dataSet, geometryRecords, expected = {})
     }
   }
 
-  const roiNumbers = items(dataSet, 'x30060020').map((roi) =>
-    required(roi, 'x30060022', 'ROI Number')
+  const positiveInteger = (value, label) => {
+    const number = Number(required(value.item, value.tag, label));
+    if (!Number.isSafeInteger(number) || number < 1) {
+      throw new Error(`RTSTRUCT validation failed: ${label} is not a positive integer.`);
+    }
+    return number;
+  };
+  const roiNumbers = items(dataSet, 'x30060020').map((item) =>
+    positiveInteger({ item, tag: 'x30060022' }, 'ROI Number')
   );
-  if (roiNumbers.some((number) => !/^\\d+$/.test(number) || Number(number) < 1)) {
-    throw new Error('RTSTRUCT validation failed: an ROI Number is not a positive integer.');
-  }
-  const contourNumbers = items(dataSet, 'x30060039').map((roi) =>
-    required(roi, 'x30060084', 'Referenced ROI Number')
+  const contourNumbers = items(dataSet, 'x30060039').map((item) =>
+    positiveInteger({ item, tag: 'x30060084' }, 'Referenced ROI Number')
   );
-  const observationNumbers = items(dataSet, 'x30060080').map((observation) =>
-    required(observation, 'x30060084', 'Observation Referenced ROI Number')
+  const observationNumbers = items(dataSet, 'x30060080').map((item) =>
+    positiveInteger({ item, tag: 'x30060084' }, 'Observation Referenced ROI Number')
   );
 
   const unique = (values) => new Set(values);

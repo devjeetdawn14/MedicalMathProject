@@ -478,3 +478,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .segment-item { grid-template-columns:30px minmax(0,1fr) auto auto; }
   .segment-item .segment-duplicate { grid-column:2; justify-self:start; }
 }
+
+/* MPR panes accept patient-space click navigation. */
+.mpr-viewport { cursor: crosshair; }
+.mpr-viewport:focus-visible { outline: 2px solid #4a91b5; outline-offset: -2px; }

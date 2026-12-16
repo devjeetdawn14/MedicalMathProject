@@ -121,13 +121,16 @@ export function createRTStructBlob({ segments, geometryRecords, rasterizeSegment
       validContours.push({
         ContourGeometricType: contour.geometricType,
         NumberOfContourPoints: contour.points.length,
+        // Keep DS values as a multi-value array. Joining them into one string
+        // makes dcmjs treat the entire ContourData as a single DS value and
+        // truncate it at the 16-character per-value limit.
         ContourData: contour.points.flat().map((value) => {
           const text = Number(value).toString();
           if (text.length <= 16) return text;
           const scientific = Number(value).toExponential(8);
           if (scientific.length > 16) throw new Error('Contour coordinate cannot be represented safely as a DICOM DS value.');
           return scientific;
-        }).join('\\'),
+        }),
         ContourImageSequence: [{
           ReferencedSOPClassUID: CT_IMAGE_STORAGE,
           ReferencedSOPInstanceUID: source.sopUID

@@ -65,6 +65,7 @@
         <button id="quickPanTool" class="quick-tool-button" type="button">Pan</button>
         <button id="quickZoomTool" class="quick-tool-button" type="button">Zoom</button>
         <button id="quickScrollTool" class="quick-tool-button" type="button">Scroll</button>
+        <button id="quickPointerTool" class="quick-tool-button" type="button" aria-pressed="false" title="Click a point in any view to synchronize the other planes">↖ Pointer</button>
       </div>
       <details class="quick-shortcuts">
         <summary>Shortcuts</summary>
@@ -140,6 +141,7 @@
               <button id="panTool" class="tool-button" type="button">Pan</button>
               <button id="zoomTool" class="tool-button" type="button">Zoom</button>
               <button id="scrollTool" class="tool-button" type="button">Scroll</button>
+              <button id="pointerTool" class="tool-button" type="button" title="Click the axial image to synchronize coronal and sagittal views">Pointer / crosshair</button>
             </div>
           </div>
           <div class="tool-group history-group">
@@ -190,7 +192,7 @@
             <div class="mpr-navigation"><button id="sagittalPrev" type="button" aria-label="Previous sagittal slice">−</button><output id="sagittalPosition">—</output><button id="sagittalNext" type="button" aria-label="Next sagittal slice">＋</button></div>
           </article>
         </div>
-        <p class="mpr-note">Click a location in either MPR view to navigate the other plane and the nearest axial source slice using patient-space coordinates. Segmentation drawing remains on the axial source-slice view.</p>
+        <p class="mpr-note">Select Pointer / crosshair, then click a location in any of the three views to navigate the other planes using patient-space coordinates. Paint and erase remain separate axial editing tools. Segmentation drawing remains on the axial source-slice view.</p>
       </section>
     </main>
 

@@ -45,7 +45,7 @@ function fixture(overrides = {}) {
       item({ x00081155: uid.sop2 })
     ]
   });
-  const study = item({}, { x30060014: [series] });
+  const study = item({ x00081155: uid.study }, { x30060014: [series] });
   const frame = item({ x00200052: uid.frame }, { x30060012: [study] });
   return item({
     x00080016: RTSTRUCT_SOP_CLASS,
@@ -74,6 +74,11 @@ test('rejects a different Frame of Reference', () => {
     { ...geometry[1], frameUID: '9.9.9' }
   ];
   assert.throws(() => parseRTStructDataSet(fixture(), mismatched), /Frame of Reference/);
+});
+
+test('rejects a different CT Study Instance UID', () => {
+  const mismatched = geometry.map((record) => ({ ...record, studyUID: '9.9.7' }));
+  assert.throws(() => parseRTStructDataSet(fixture(), mismatched), /Study Instance UID/);
 });
 
 test('rejects a different CT series', () => {

@@ -118,6 +118,8 @@
           <div id="segmentList" class="segment-list" aria-live="polite"></div>
           <div class="segment-metrics-controls">
             <button id="calculateMetricsButton" class="button button-secondary button-full" type="button" disabled>Calculate 3D volume &amp; statistics</button>
+            <button id="interpolateContoursButton" class="button button-secondary button-full" type="button" disabled>Interpolate between segmented slices</button>
+            <p class="mpr-note">Interpolation is optional and derived from manually painted keyframe slices. It fills only gaps between keyframes on existing CT slices; review the result before export.</p>
             <div id="segmentMetrics" class="segment-metrics" hidden aria-live="polite"></div>
             <p class="mpr-note">Measurements use the original CT pixel grid and validated uniform slice spacing. Empty slices are counted as zero; no resampling is performed.</p>
           </div>

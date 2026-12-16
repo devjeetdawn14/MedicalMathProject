@@ -59,7 +59,7 @@ test("rejects non-monotonic cumulative DVH curves", () => {
 test("MATLAB/Octave planning revalidates native CT geometry and structure voxel indices", () => {
     const sourcePath = path.join(__dirname, "..", "workflows", "matRad_patient_batch.m");
     const source = fs.readFileSync(sourcePath, "utf8");
-    assert.match(source, /MEDICALMATH_STAGE\\|integrity_validation\\|/);
+    assert.match(source, /MEDICALMATH_STAGE\|integrity_validation\|/);
     assert.match(source, /CT patient-coordinate axes do not match the native voxel grid/);
     assert.match(source, /structure .* has invalid or duplicate CT voxel indices/);
 });

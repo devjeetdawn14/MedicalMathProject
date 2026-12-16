@@ -138,3 +138,34 @@ test('rejects rasterization when a stroke references a missing CT slice', () => 
   });
   assert.throws(() => model.rasterizeSegment(id, []), /Original CT geometry/);
 });
+
+
+test('optional interpolation fills only slices between manually painted keyframes and survives session restore', () => {
+  const model = createSegmentationModel();
+  const id = model.addSegment('PTV');
+  const geometry = Array.from({ length: 5 }, (_, sliceIndex) => ({
+    position: [0, 0, sliceIndex * 2],
+    orientation: [1, 0, 0, 0, 1, 0],
+    pixelSpacing: [1, 1],
+    rows: 9,
+    columns: 9,
+    sopUID: `1.2.3.${sliceIndex + 1}`
+  }));
+  model.addStroke({ sliceIndex: 0, mode: 'paint', radiusMm: 1.1, points: [[3, 3, 0]] });
+  model.addStroke({ sliceIndex: 4, mode: 'paint', radiusMm: 1.1, points: [[5, 5, 8]] });
+
+  const without = model.rasterizeSegment(id, geometry);
+  assert.deepEqual([...without.keys()].sort((a, b) => a - b), [0, 4]);
+  assert.equal(model.setInterpolation(id, true), true);
+  const withInterpolation = model.rasterizeSegment(id, geometry);
+  assert.deepEqual([...withInterpolation.keys()].sort((a, b) => a - b), [0, 1, 2, 3, 4]);
+  assert.ok(withInterpolation.get(2).some(value => value === 1));
+
+  const snapshot = model.exportState();
+  const restored = createSegmentationModel();
+  restored.replaceState(snapshot);
+  assert.equal(restored.activeSegment().interpolationEnabled, true);
+  assert.deepEqual([...restored.rasterizeSegment(restored.activeSegmentId, geometry).keys()].sort((a, b) => a - b), [0, 1, 2, 3, 4]);
+  assert.equal(model.setInterpolation(id, false), true);
+  assert.deepEqual([...model.rasterizeSegment(id, geometry).keys()].sort((a, b) => a - b), [0, 4]);
+});

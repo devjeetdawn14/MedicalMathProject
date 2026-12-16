@@ -482,3 +482,13 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 /* MPR panes accept patient-space click navigation. */
 .mpr-viewport { cursor: crosshair; }
 .mpr-viewport:focus-visible { outline: 2px solid #4a91b5; outline-offset: -2px; }
+
+
+/* Original-grid 3D structure measurement panel */
+.segment-metrics-controls { margin-top: 12px; }
+.segment-metrics { margin-top: 10px; padding: 10px; border: 1px solid #dce6ec; border-radius: 6px; background: #f8fafb; }
+.segment-metrics[hidden] { display: none !important; }
+.segment-metric-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 6px 0; border-bottom: 1px solid #e7edf0; font-size: 10px; }
+.segment-metric-row:last-child { border-bottom: 0; }
+.segment-metric-row span { color: #75848e; flex: 0 0 38%; }
+.segment-metric-row strong { color: #344f60; text-align: right; font-size: 10px; overflow-wrap: anywhere; }

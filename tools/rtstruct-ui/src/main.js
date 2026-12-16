@@ -548,15 +548,6 @@ function moveMPR(viewportId, outputId, delta) {
 function navigateToWorldPoint(worldPoint) {
   if (!loadedGeometry.length || !renderingEngine || !worldPoint || worldPoint.length !== 3 || worldPoint.some((value) => !Number.isFinite(value))) return;
 
-  if (!loadedGeometry.length || !renderingEngine) return;
-  const element = event.currentTarget;
-  const rect = element.getBoundingClientRect();
-  const worldPoint = getMPRWorldPoint(renderingEngine, viewportId, [
-    event.clientX - rect.left,
-    event.clientY - rect.top
-  ]);
-  if (!worldPoint || worldPoint.some((value) => !Number.isFinite(value))) return;
-
   const reference = loadedGeometry[0];
   const [r0, r1, r2, c0, c1, c2] = reference.orientation;
   const normal = [

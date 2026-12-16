@@ -99,6 +99,14 @@
             <button id="addSegmentButton" class="button button-primary button-full" type="button">＋ Add structure</button>
           </div>
           <div id="segmentList" class="segment-list" aria-live="polite"></div>
+          <section id="importedStructuresPanel" class="imported-structures-panel" hidden aria-label="Imported RTSTRUCT reference structures">
+            <div class="imported-structures-heading">
+              <div><span class="tool-group-label">IMPORTED RTSTRUCT</span><strong id="importedRTStructLabel">Reference structures</strong></div>
+              <button id="clearImportedRTStruct" class="button button-quiet" type="button">Clear</button>
+            </div>
+            <p class="imported-structures-note">Reference contours are read-only and are not included in generated output.</p>
+            <div id="importedStructureList" class="segment-list" aria-live="polite"></div>
+          </section>
           <div class="brush-control">
             <label class="field"><span>Brush diameter (mm)</span><input id="brushSize" type="number" min="0.5" max="50" step="0.5" value="5"></label>
           </div>

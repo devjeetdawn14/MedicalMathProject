@@ -1,5 +1,6 @@
 import './style.css';
 import { createSegmentationModel } from './segmentation.js';
+import { calculateSegmentMetrics } from './volume-operations.js';
 import { parseRTStructDataSet } from './rtstruct-import.js';
 import { createRTStructBlob } from './rtstruct-export.js';
 import { moveContourVertex, deleteContour, validateEditableContour } from './rtstruct-contour-edit.js';
@@ -895,6 +896,43 @@ function renderSegmentation() {
   }
 }
 
+function calculateActiveSegmentMetrics() {
+  const segment = segmentation.activeSegment();
+  if (!segment || !loadedGeometry.length) {
+    setStatus('Load a CT series and select a structure before calculating measurements.');
+    return;
+  }
+  try {
+    const masks = segmentation.rasterizeSegment(segment.id, loadedGeometry);
+    const result = calculateSegmentMetrics(masks, loadedGeometry);
+    const host = $('segmentMetrics');
+    host.hidden = false;
+    host.replaceChildren();
+    const rows = [
+      ['Structure', segment.name],
+      ['Voxels', result.voxelCount.toLocaleString()],
+      ['Volume', `${result.volumeCm3.toFixed(4)} cm³ (${result.volumeMm3.toFixed(2)} mm³)`],
+      ['Voxel dimensions', `${result.pixelSpacingMm[0]} × ${result.pixelSpacingMm[1]} × ${result.sliceSpacingMm.toFixed(3)} mm`],
+      ['Centroid (LPS)', result.centroidLPS ? result.centroidLPS.map((value) => value.toFixed(2)).join(', ') + ' mm' : '—'],
+      ['Slice range', result.bounds ? `${result.bounds.slice[0] + 1}–${result.bounds.slice[1] + 1}` : 'Empty'],
+      ['Pixel bounds', result.bounds ? `Rows ${result.bounds.row[0]}–${result.bounds.row[1]}, columns ${result.bounds.column[0]}–${result.bounds.column[1]}` : '—']
+    ];
+    for (const [label, value] of rows) {
+      const row = document.createElement('div');
+      row.className = 'segment-metric-row';
+      const name = document.createElement('span');
+      name.textContent = label;
+      const output = document.createElement('strong');
+      output.textContent = value;
+      row.append(name, output);
+      host.append(row);
+    }
+    setStatus(`Calculated original-grid measurements for "${segment.name}". No resampling or interpolation was performed.`);
+  } catch (error) {
+    setStatus(`Could not calculate structure measurements: ${error.message}`);
+  }
+}
+
 function refreshSegmentList() {
   const host = $('segmentList');
   if (!host) return;
@@ -986,6 +1024,7 @@ function refreshSegmentList() {
     host.append(item);
   }
 
+  if ($('calculateMetricsButton')) $('calculateMetricsButton').disabled = !loadedGeometry.length || !segmentation.activeSegment();
   $('undoButton').disabled = !segmentation.canUndo;
   $('redoButton').disabled = !segmentation.canRedo;
   if ($('quickUndoButton')) $('quickUndoButton').disabled = !segmentation.canUndo;
@@ -1145,6 +1184,8 @@ function finishStroke() {
 
 $("segmentationOverlay")?.addEventListener('pointerup', finishStroke);
 $("segmentationOverlay")?.addEventListener('pointercancel', finishStroke);
+
+$('calculateMetricsButton')?.addEventListener('click', calculateActiveSegmentMetrics);
 
 $('addSegmentButton')?.addEventListener('click', () => {
   const name = $('segmentName').value.trim();

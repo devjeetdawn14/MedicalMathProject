@@ -465,3 +465,16 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .segment-list::-webkit-scrollbar-thumb { background: #b5c3cc; border-radius: 8px; }
 .segment-list::-webkit-scrollbar-thumb:hover { background: #8298a7; }
 .imported-structures-panel .segment-list { max-height: 190px; }
+
+
+.segment-item { grid-template-columns:34px minmax(0,1fr) auto auto auto; }
+.segment-item .segment-duplicate {
+  width:auto; min-width:0; margin:0; padding:6px 7px;
+  border:1px solid #d8e3e9; border-radius:4px;
+  background:#f7fafb; color:#526e7e; font-size:9px; font-weight:650;
+}
+.segment-item .segment-duplicate:hover { border-color:#9eb6c5; background:#edf4f7; color:#315d77; }
+@media (max-width:420px) {
+  .segment-item { grid-template-columns:30px minmax(0,1fr) auto auto; }
+  .segment-item .segment-duplicate { grid-column:2; justify-self:start; }
+}

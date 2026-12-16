@@ -54,3 +54,53 @@ test('writes a Part 10 RTSTRUCT retaining original CT references and frame UID',
   assert.equal(result.structureCount, 1);
   assert.equal(result.contourCount, 1);
 });
+
+
+test('exports imported planar contours with their original CT SOP references', async () => {
+  const importedStructures = [{
+    number: 7,
+    name: 'Imported Target - edited',
+    color: '#00aaff',
+    contours: [{
+      sliceIndex: 1,
+      sopInstanceUID: geometryRecords[1].sopUID,
+      geometricType: 'CLOSED_PLANAR',
+      points: [[1, 1, 2], [4, 1, 2], [4, 4, 2], [1, 4, 2]]
+    }]
+  }];
+  const result = createRTStructBlob({
+    segments: [],
+    importedStructures,
+    geometryRecords,
+    rasterizeSegment: () => new Map()
+  });
+  const bytes = new Uint8Array(await result.blob.arrayBuffer());
+  const dataSet = dicomParser.parseDicom(bytes);
+  const roiContour = dataSet.elements.x30060039.items[0].dataSet;
+  const contour = roiContour.elements.x30060040.items[0].dataSet;
+  assert.equal(result.structureCount, 1);
+  assert.equal(result.contourCount, 1);
+  assert.equal(contour.string('x30060042'), 'CLOSED_PLANAR');
+  assert.equal(contour.string('x30060046'), '4');
+  assert.equal(contour.string('x30060050').split('\\\\').length, 12);
+  const imageRef = contour.elements.x30060016.items[0].dataSet;
+  assert.equal(imageRef.string('x00081155'), geometryRecords[1].sopUID);
+});
+
+test('refuses to export an imported contour moved off its referenced CT plane', () => {
+  assert.throws(() => createRTStructBlob({
+    segments: [],
+    importedStructures: [{
+      name: 'Invalid',
+      color: '#ff0000',
+      contours: [{
+        sliceIndex: 0,
+        sopInstanceUID: geometryRecords[0].sopUID,
+        geometricType: 'CLOSED_PLANAR',
+        points: [[1, 1, 1], [4, 1, 1], [4, 4, 1]]
+      }]
+    }],
+    geometryRecords,
+    rasterizeSegment: () => new Map()
+  }), /outside its referenced CT plane/);
+});

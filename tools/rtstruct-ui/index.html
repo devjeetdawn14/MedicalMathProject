@@ -120,7 +120,7 @@
               <div><span class="tool-group-label">IMPORTED RTSTRUCT</span><strong id="importedRTStructLabel">Reference structures</strong></div>
               <button id="clearImportedRTStruct" class="button button-quiet" type="button">Clear</button>
             </div>
-            <p class="imported-structures-note">Reference contours are read-only and are not included in generated output.</p>
+            <p class="imported-structures-note">Imported contours can be edited on their source axial slices and included in a revised RTSTRUCT export. Changes remain local until exported.</p>
             <div id="importedStructureList" class="segment-list" aria-live="polite"></div>
           </section>
           <div class="brush-control">
@@ -150,7 +150,7 @@
             </div>
             <button id="clearSegmentButton" class="button button-quiet button-full" type="button">Clear active structure</button>
           </div>
-          <p class="research-warning"><strong>Research prototype</strong> RTSTRUCT generation uses the original CT image references and LPS coordinates. Imported contours are currently read-only. Validate every exported DICOM file independently; not for clinical use.</p>
+          <p class="research-warning"><strong>Research prototype</strong> RTSTRUCT export preserves original CT image references and patient LPS contour coordinates. Independently validate every exported DICOM file; not for clinical use.</p>
         </section>
       </aside>
 

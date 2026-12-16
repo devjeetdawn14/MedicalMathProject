@@ -1,3 +1,5 @@
+import { interpolateBetweenKeyframes } from './contour-interpolation.js';
+
 /**
  * Lightweight world-coordinate stroke model for the RTSTRUCT research UI.
  * Strokes are stored in DICOM patient coordinates (LPS as supplied by
@@ -18,6 +20,7 @@ export function createSegmentationModel() {
       name: String(name).trim() || `Structure ${nextId - 1}`,
       color: color || ['#ff5252', '#40c4ff', '#69f0ae', '#ffd740', '#e040fb'][segments.length % 5],
       visible: true,
+      interpolationEnabled: false,
       strokes: []
     });
     activeSegmentId = id;
@@ -48,6 +51,13 @@ export function createSegmentationModel() {
     return true;
   }
 
+  function setInterpolation(id, enabled) {
+    const segment = segments.find((item) => item.id === id);
+    if (!segment) return false;
+    segment.interpolationEnabled = Boolean(enabled);
+    return true;
+  }
+
   function setColor(id, color) {
     const segment = segments.find((item) => item.id === id);
     if (!segment || !/^#[0-9a-fA-F]{6}$/.test(String(color))) return false;
@@ -65,6 +75,7 @@ export function createSegmentationModel() {
     const duplicate = activeSegment();
     duplicate.color = source.color;
     duplicate.visible = source.visible;
+    duplicate.interpolationEnabled = source.interpolationEnabled;
     duplicate.strokes = source.strokes.map((stroke) => ({
       ...stroke,
       points: stroke.points.map((point) => [...point])
@@ -236,6 +247,12 @@ export function createSegmentationModel() {
       }
     }
 
+    if (segment.interpolationEnabled) {
+      const interpolated = interpolateBetweenKeyframes(masks, geometryRecords);
+      for (const [sliceIndex, mask] of interpolated) {
+        if (!masks.has(sliceIndex)) masks.set(sliceIndex, mask);
+      }
+    }
     return masks;
   }
 
@@ -246,6 +263,7 @@ export function createSegmentationModel() {
         name: segment.name,
         color: segment.color,
         visible: segment.visible,
+        interpolationEnabled: segment.interpolationEnabled === true,
         strokes: segment.strokes.map((stroke) => ({
           sliceIndex: stroke.sliceIndex,
           mode: stroke.mode,
@@ -289,6 +307,7 @@ export function createSegmentationModel() {
         name: segment.name.trim().slice(0, 64),
         color: segment.color.toLowerCase(),
         visible: segment.visible !== false,
+        interpolationEnabled: segment.interpolationEnabled === true,
         strokes
       };
     });
@@ -303,6 +322,7 @@ export function createSegmentationModel() {
       const id = addSegment(item.name, item.color);
       const segment = activeSegment();
       segment.visible = item.visible;
+      segment.interpolationEnabled = item.interpolationEnabled;
       segment.strokes = item.strokes;
     }
 
@@ -319,6 +339,7 @@ export function createSegmentationModel() {
     renameSegment,
     setVisibility,
     setColor,
+    setInterpolation,
     deleteSegment,
     duplicateSegment,
     addStroke,

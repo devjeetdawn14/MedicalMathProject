@@ -2,7 +2,13 @@ import './style.css';
 import { createSegmentationModel } from './segmentation.js';
 import { parseRTStructDataSet } from './rtstruct-import.js';
 import { createRTStructBlob } from './rtstruct-export.js';
-import { initializeOrthogonalMPR, scrollMPRViewport, getMPRViewportPosition } from './mpr.js';
+import {
+  initializeOrthogonalMPR,
+  scrollMPRViewport,
+  getMPRViewportPosition,
+  getMPRWorldPoint,
+  jumpMPRToWorld
+} from './mpr.js';
 import dicomParser from 'dicom-parser';
 import {
   init as coreInit,
@@ -526,10 +532,59 @@ function moveMPR(viewportId, outputId, delta) {
   }
 }
 
+/*
+ * Clicking either reformatted plane selects the corresponding patient-space
+ * location in the other MPR plane and the nearest original axial CT slice.
+ * Navigation uses the same LPS coordinates; it never changes CT geometry.
+ */
+function navigateFromMPR(viewportId, event) {
+  if (!loadedGeometry.length || !renderingEngine) return;
+  const element = event.currentTarget;
+  const rect = element.getBoundingClientRect();
+  const worldPoint = getMPRWorldPoint(renderingEngine, viewportId, [
+    event.clientX - rect.left,
+    event.clientY - rect.top
+  ]);
+  if (!worldPoint || worldPoint.some((value) => !Number.isFinite(value))) return;
+
+  const reference = loadedGeometry[0];
+  const [r0, r1, r2, c0, c1, c2] = reference.orientation;
+  const normal = [
+    r1 * c2 - r2 * c1,
+    r2 * c0 - r0 * c2,
+    r0 * c1 - r1 * c0
+  ];
+  const targetProjection = worldPoint.reduce((sum, value, index) => sum + value * normal[index], 0);
+  let nearestIndex = 0;
+  let nearestDistance = Infinity;
+  loadedGeometry.forEach((record, index) => {
+    const distance = Math.abs(record.projection - targetProjection);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  });
+
+  if (viewport && nearestIndex !== currentIndex) {
+    currentIndex = nearestIndex;
+    viewport.setImageIdIndex(currentIndex);
+    updateSliceLabel();
+    renderSegmentation();
+  }
+
+  jumpMPRToWorld(renderingEngine, 'RTSTRUCT_CORONAL', worldPoint);
+  jumpMPRToWorld(renderingEngine, 'RTSTRUCT_SAGITTAL', worldPoint);
+  refreshMPRPosition('RTSTRUCT_CORONAL', 'coronalPosition');
+  refreshMPRPosition('RTSTRUCT_SAGITTAL', 'sagittalPosition');
+  setStatus('Cross-plane navigation moved to the selected patient-space location.');
+}
+
 $('coronalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', -1));
 $('coronalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', 1));
 $('sagittalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', -1));
 $('sagittalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', 1));
+$('coronalViewport')?.addEventListener('click', (event) => navigateFromMPR('RTSTRUCT_CORONAL', event));
+$('sagittalViewport')?.addEventListener('click', (event) => navigateFromMPR('RTSTRUCT_SAGITTAL', event));
 
 // Accessible open/close behaviour for the keyboard-shortcut dialog.
 const shortcutsDialog = document.querySelector('.quick-shortcuts');

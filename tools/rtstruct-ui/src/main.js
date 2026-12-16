@@ -66,12 +66,15 @@ function updateExportButtonState() {
   const hasPaintedStructure = segmentation.segments.some((segment) =>
     segment.strokes.some((stroke) => stroke.mode === 'paint')
   );
-  button.disabled = !loadedGeometry.length || !hasPaintedStructure;
+  const hasImportedContours = Boolean(importedRTStruct?.structures?.some((structure) =>
+    Array.isArray(structure.contours) && structure.contours.length
+  ));
+  button.disabled = !loadedGeometry.length || (!hasPaintedStructure && !hasImportedContours);
   button.title = !loadedGeometry.length
     ? 'Load a CT DICOM series first.'
-    : !hasPaintedStructure
-      ? 'Add a structure and paint at least one region first.'
-      : 'Generate a DICOM RT Structure Set from the painted structures.';
+    : !hasPaintedStructure && !hasImportedContours
+      ? 'Paint a structure or import a non-empty RTSTRUCT first.'
+      : 'Export painted structures and imported RTSTRUCT contours, including local edits.';
 }
 
 async function initialize() {
@@ -1276,7 +1279,8 @@ $('rtstructInput')?.addEventListener('change', async (event) => {
     refreshImportedStructureList();
     renderSegmentation();
     const count = parsed.structures.reduce((sum, structure) => sum + structure.contours.length, 0);
-    setStatus(`Imported ${parsed.structures.length} structure(s), ${count} contour(s). Displayed as a read-only reference overlay.`);
+    updateExportButtonState();
+    setStatus(`Imported ${parsed.structures.length} structure(s), ${count} contour(s). You can edit vertices and export a revised RTSTRUCT.`);
   } catch (error) {
     console.error('RTSTRUCT import failed:', error);
     setStatus(`RTSTRUCT import failed: ${error.message}`);
@@ -1289,9 +1293,11 @@ $('generateRTStructButton')?.addEventListener('click', async () => {
   const button = $('generateRTStructButton');
   try {
     if (!loadedGeometry.length) throw new Error('Load a CT DICOM series before generating RTSTRUCT.');
-    if (!segmentation.segments.length) throw new Error('No structures exist yet. Enter a structure name and click Add structure.');
-    if (!segmentation.segments.some((segment) => segment.strokes.some((stroke) => stroke.mode === 'paint'))) {
-      throw new Error('No painted contours found. Select a structure, choose Paint, and draw on the axial CT image before exporting.');
+    const hasPaintedStructure = segmentation.segments.some((segment) => segment.strokes.some((stroke) => stroke.mode === 'paint'));
+    const importedStructures = importedRTStruct?.structures || [];
+    const hasImportedContours = importedStructures.some((structure) => structure.contours?.length);
+    if (!hasPaintedStructure && !hasImportedContours) {
+      throw new Error('No contours to export. Paint a structure or import a non-empty RTSTRUCT first.');
     }
     button.disabled = true;
     setStatus('Rasterizing structures and creating DICOM RTSTRUCT...');
@@ -1299,7 +1305,8 @@ $('generateRTStructButton')?.addEventListener('click', async () => {
     const result = createRTStructBlob({
       segments: segmentation.segments,
       geometryRecords: loadedGeometry,
-      rasterizeSegment: (id, geometry) => segmentation.rasterizeSegment(id, geometry)
+      rasterizeSegment: (id, geometry) => segmentation.rasterizeSegment(id, geometry),
+      importedStructures
     });
 
     // Round-trip parse the actual Part 10 bytes and validate all source
@@ -1322,7 +1329,7 @@ $('generateRTStructButton')?.addEventListener('click', async () => {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus(`RTSTRUCT generated and internally verified: ${result.structureCount} structure(s), ${result.contourCount} contour(s). Still validate independently before research use.`);
+    setStatus(`RTSTRUCT generated and internally verified: ${result.structureCount} structure(s), ${result.contourCount} contour(s), including imported contour edits where present. Validate independently before research use.`);
   } catch (error) {
     console.error('RTSTRUCT generation failed:', error);
     setStatus(`RTSTRUCT generation failed: ${error.message}`);

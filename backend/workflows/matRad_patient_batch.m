@@ -109,7 +109,7 @@ for validationIndex = 1:size(cst, 1)
     end
 end
 
-fprintf('MEDICALMATH_STAGE|integrity_validation|CT geometry and %d structure masks passed pre-calculation validation.\\n', size(cst, 1));
+fprintf('MEDICALMATH_STAGE|integrity_validation|CT geometry and %d structure masks passed pre-calculation validation.\n', size(cst, 1));
 fflush(stdout);
 
 % Normalize role names only by trimming surrounding whitespace. The

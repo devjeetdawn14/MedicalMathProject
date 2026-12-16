@@ -69,6 +69,7 @@ export function parseRTStructDataSet(dataSet, geometryRecords) {
     for (const studyItem of sequenceItems(frameItem, 'x30060012')) {
       for (const seriesItem of sequenceItems(studyItem, 'x30060014')) {
         referencedSeries.push({
+          studyUID: requiredString(studyItem, 'x00081155', 'Referenced Study Instance UID'),
           seriesUID: requiredString(seriesItem, 'x0020000e', 'Referenced Series Instance UID'),
           imageUIDs: sequenceItems(seriesItem, 'x30060016')
             .map((image) => requiredString(image, 'x00081155', 'Referenced SOP Instance UID'))
@@ -80,6 +81,11 @@ export function parseRTStructDataSet(dataSet, geometryRecords) {
     throw new Error('RTSTRUCT must reference exactly one CT series in this workstation.');
   }
   const seriesUID = referencedSeries[0].seriesUID;
+  const studyUID = referencedSeries[0].studyUID;
+  if (new Set(geometryRecords.map((record) => record.studyUID)).size !== 1 ||
+      geometryRecords[0].studyUID !== studyUID) {
+    throw new Error('RTSTRUCT references a different CT Study Instance UID.');
+  }
   if (new Set(geometryRecords.map((record) => record.seriesUID)).size !== 1 ||
       geometryRecords[0].seriesUID !== seriesUID) {
     throw new Error('RTSTRUCT references a different CT Series Instance UID.');

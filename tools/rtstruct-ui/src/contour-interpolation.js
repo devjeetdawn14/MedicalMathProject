@@ -14,6 +14,15 @@ function validateInputs(keyframeMasks, geometryRecords) {
       first.pixelSpacing.length !== 2 || first.pixelSpacing.some(v => !Number.isFinite(Number(v)) || Number(v) <= 0)) {
     throw new Error('Invalid CT matrix dimensions or pixel spacing for interpolation.');
   }
+  const [r0, r1, r2, c0, c1, c2] = first.orientation.map(Number);
+  const rowDirection = [r0, r1, r2], columnDirection = [c0, c1, c2];
+  const normal = [r1*c2-r2*c1, r2*c0-r0*c2, r0*c1-r1*c0];
+  const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+  if (Math.abs(Math.hypot(...rowDirection) - 1) > 1e-4 ||
+      Math.abs(Math.hypot(...columnDirection) - 1) > 1e-4 ||
+      Math.abs(dot(rowDirection, columnDirection)) > 1e-4) {
+    throw new Error('CT orientation is not orthonormal; interpolation was stopped.');
+  }
   for (const g of geometryRecords) {
     if (!g || g.rows !== first.rows || g.columns !== first.columns ||
         !Array.isArray(g.position) || g.position.length !== 3 ||
@@ -23,6 +32,16 @@ function validateInputs(keyframeMasks, geometryRecords) {
         g.orientation.some((v, i) => Math.abs(Number(v) - Number(first.orientation[i])) > 1e-4)) {
       throw new Error('CT geometry is inconsistent; interpolation was stopped.');
     }
+  }
+  const projections = geometryRecords.map(g => dot(g.position.map(Number), normal));
+  const gaps = projections.slice(1).map((value, i) => value - projections[i]);
+  if (gaps.some(value => !Number.isFinite(value) || value <= 1e-3)) {
+    throw new Error('CT slices must have ordered, unique positions for interpolation.');
+  }
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  if (gaps.some(value => Math.abs(value - median) > Math.max(0.1, median * 0.01))) {
+    throw new Error('Nonuniform CT slice spacing is unsupported for interpolation.');
   }
   for (const [index, mask] of keyframeMasks) {
     if (!Number.isInteger(index) || index < 0 || index >= geometryRecords.length ||
@@ -64,7 +83,10 @@ function distanceField(mask, rows, columns, target, rowSpacing, columnSpacing) {
     if (mask[i] === target) { distance[i] = 0; push([0, i]); seeds++; }
     else distance[i] = Infinity;
   }
-  if (!seeds) return distance;
+  if (!seeds) {
+    distance.fill(Math.hypot(rows * rowSpacing, columns * columnSpacing));
+    return distance;
+  }
   const neighbors = [
     [-1,0,rowSpacing],[1,0,rowSpacing],[0,-1,columnSpacing],[0,1,columnSpacing],
     [-1,-1,Math.hypot(rowSpacing,columnSpacing)],[-1,1,Math.hypot(rowSpacing,columnSpacing)],

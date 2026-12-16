@@ -102,8 +102,14 @@ test("sidebar links follow the actual top-to-bottom website section order", () =
 test("dashboard is simplified to five primary workspaces while preserving connection controls", () => {
     assert.match(html, /id="connectionStatus"/);
     assert.match(html, /id="connectButton"/);
-    const tiles = html.match(/class="dashboard-module-tile"/g) || [];
-    assert.equal(tiles.length, 5);
+    const tiles = html.match(/<a class="dashboard-module-tile"[\\s\\S]*?<\\/a>/g) || [];
+    const primaryTiles = tiles.filter(tile => !tile.includes("01A · SEGMENTATION"));
+    const segmentationTiles = tiles.filter(tile => tile.includes("01A · SEGMENTATION"));
+
+    assert.equal(primaryTiles.length, 5, "the five primary workspaces remain available");
+    assert.equal(segmentationTiles.length, 1, "the RTSTRUCT segmentation shortcut is present exactly once");
+    assert.match(segmentationTiles[0], /href="\\/rtstruct-workstation\\/"/);
+    assert.match(segmentationTiles[0], /Create RTSTRUCT/);
     assert.match(html, /id="dashboardModulesTitle"/);
     assert.doesNotMatch(html, /class="dashboard-workflow"/);
 });

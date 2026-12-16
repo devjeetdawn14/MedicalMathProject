@@ -2,6 +2,7 @@ import './style.css';
 import { createSegmentationModel } from './segmentation.js';
 import { parseRTStructDataSet } from './rtstruct-import.js';
 import { createRTStructBlob } from './rtstruct-export.js';
+import { moveContourVertex, deleteContour, validateEditableContour } from './rtstruct-contour-edit.js';
 import {
   initializeOrthogonalMPR,
   scrollMPRViewport,
@@ -45,6 +46,9 @@ let drawingMode = 'paint';
 let activeStroke = null;
 let loadedGeometry = [];
 let importedRTStruct = null;
+let importedEditStructureId = null;
+let activeImportedVertex = null;
+let selectedImportedContour = null;
 let overlayCanvas;
 let overlayContext;
 
@@ -727,7 +731,41 @@ function refreshImportedStructureList() {
       renderSegmentation();
     });
     visibilityLabel.append(visible, document.createTextNode('Show'));
-    item.append(color, name, visibilityLabel);
+
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'segment-duplicate';
+    edit.textContent = importedEditStructureId === structure.number ? 'Editing' : 'Edit';
+    edit.setAttribute('aria-pressed', String(importedEditStructureId === structure.number));
+    edit.title = 'Enable axial contour vertex editing for this imported structure';
+    edit.addEventListener('click', () => {
+      importedEditStructureId = importedEditStructureId === structure.number ? null : structure.number;
+      activeImportedVertex = null;
+      selectedImportedContour = null;
+      refreshImportedStructureList();
+      renderSegmentation();
+      setStatus(importedEditStructureId === null
+        ? 'Imported contour editing disabled.'
+        : 'Contour editing enabled. Drag an existing contour vertex on its source axial slice.');
+    });
+
+    const removeContour = document.createElement('button');
+    removeContour.type = 'button';
+    removeContour.className = 'segment-delete';
+    removeContour.textContent = 'Del contour';
+    removeContour.disabled = !selectedImportedContour || selectedImportedContour.structureNumber !== structure.number;
+    removeContour.title = 'Delete the currently selected contour from this imported structure';
+    removeContour.addEventListener('click', () => {
+      if (!selectedImportedContour || selectedImportedContour.structureNumber !== structure.number) return;
+      if (!window.confirm('Delete this imported contour? This edit is local until you export a revised RTSTRUCT.')) return;
+      deleteContour(structure, selectedImportedContour.contourIndex);
+      selectedImportedContour = null;
+      refreshImportedStructureList();
+      renderSegmentation();
+      setStatus('Imported contour deleted from the in-memory editing session.');
+    });
+
+    item.append(color, name, visibilityLabel, edit, removeContour);
     host.append(item);
   }
 }
@@ -755,7 +793,8 @@ function renderSegmentation() {
       overlayContext.strokeStyle = structure.color;
       overlayContext.lineWidth = 2;
       overlayContext.setLineDash([6, 3]);
-      for (const contour of structure.contours.filter((item) => item.sliceIndex === currentIndex)) {
+      for (const [contourIndex, contour] of structure.contours.entries()) {
+        if (contour.sliceIndex !== currentIndex) continue;
         const points = contour.points.map((point) => patientToOverlay(point, metrics));
         if (points.length < 3) continue;
         overlayContext.beginPath();
@@ -763,6 +802,21 @@ function renderSegmentation() {
         for (let i = 1; i < points.length; i++) overlayContext.lineTo(points[i][0], points[i][1]);
         overlayContext.closePath();
         overlayContext.stroke();
+        if (importedEditStructureId === structure.number) {
+          overlayContext.setLineDash([]);
+          overlayContext.fillStyle = structure.color;
+          points.forEach((point) => {
+            overlayContext.beginPath();
+            overlayContext.arc(point[0], point[1], 4, 0, Math.PI * 2);
+            overlayContext.fill();
+          });
+          if (selectedImportedContour?.structureNumber === structure.number &&
+              selectedImportedContour.contourIndex === contourIndex) {
+            overlayContext.strokeStyle = '#ffffff';
+            overlayContext.lineWidth = 1;
+            overlayContext.stroke();
+          }
+        }
       }
       overlayContext.restore();
     }
@@ -925,6 +979,38 @@ function pointerToPatient(event) {
 }
 
 $("segmentationOverlay")?.addEventListener('pointerdown', (event) => {
+  if (importedEditStructureId !== null && importedRTStruct) {
+    const structure = importedRTStruct.structures.find((item) => item.number === importedEditStructureId);
+    const metrics = getCanvasMetrics();
+    if (!structure || !metrics) return;
+    const x = event.clientX - metrics.overlayRect.left;
+    const y = event.clientY - metrics.overlayRect.top;
+    let nearest = null;
+    let nearestDistance = 11;
+    structure.contours.forEach((contour, contourIndex) => {
+      if (contour.sliceIndex !== currentIndex) return;
+      validateEditableContour(contour, loadedGeometry);
+      contour.points.forEach((point, vertexIndex) => {
+        const screen = patientToOverlay(point, metrics);
+        const distance = Math.hypot(screen[0] - x, screen[1] - y);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = { structureNumber: structure.number, contourIndex, vertexIndex };
+        }
+      });
+    });
+    if (!nearest) {
+      setStatus('Select an existing contour vertex to edit; freehand imported-contour creation is not enabled.');
+      return;
+    }
+    activeImportedVertex = nearest;
+    selectedImportedContour = { structureNumber: nearest.structureNumber, contourIndex: nearest.contourIndex };
+    overlayCanvas.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    refreshImportedStructureList();
+    renderSegmentation();
+    return;
+  }
   if (!imageIds.length || !segmentation.activeSegment()) {
     setStatus('Load a CT series and add a structure before drawing.');
     return;
@@ -943,6 +1029,23 @@ $("segmentationOverlay")?.addEventListener('pointerdown', (event) => {
 });
 
 $("segmentationOverlay")?.addEventListener('pointermove', (event) => {
+  if (activeImportedVertex && importedRTStruct) {
+    const point = pointerToPatient(event);
+    if (!point || point.some((value) => !Number.isFinite(value))) return;
+    const structure = importedRTStruct.structures.find((item) => item.number === activeImportedVertex.structureNumber);
+    const contour = structure?.contours[activeImportedVertex.contourIndex];
+    if (!contour) return;
+    const geometry = loadedGeometry[currentIndex];
+    const [a,b,c,d,e,f] = geometry.orientation;
+    const normal = [b*f-c*e, c*d-a*f, a*e-b*d];
+    const offset = point.map((value,index) => value - geometry.position[index]);
+    const planeDistance = Math.abs(offset.reduce((sum,value,index) => sum + value*normal[index],0));
+    if (planeDistance > 0.25) return;
+    structure.contours[activeImportedVertex.contourIndex] =
+      moveContourVertex(contour, activeImportedVertex.vertexIndex, point);
+    renderSegmentation();
+    return;
+  }
   if (!activeStroke) return;
   const point = pointerToPatient(event);
   if (point && point.every(Number.isFinite)) {
@@ -980,6 +1083,13 @@ function renderPreviewStroke() {
 }
 
 function finishStroke() {
+  if (activeImportedVertex) {
+    activeImportedVertex = null;
+    refreshImportedStructureList();
+    renderSegmentation();
+    setStatus('Imported contour vertex updated in patient LPS coordinates. Remember to export/save a revised RTSTRUCT separately.');
+    return;
+  }
   if (!activeStroke) return;
   segmentation.addStroke(activeStroke);
   activeStroke = null;

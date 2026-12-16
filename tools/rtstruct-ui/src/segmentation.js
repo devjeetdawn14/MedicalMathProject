@@ -66,6 +66,7 @@ export function createSegmentationModel() {
     duplicate.color = source.color;
     duplicate.visible = source.visible;
     duplicate.strokes = source.strokes.map((stroke) => ({
+      segmentId: newId,
       sliceIndex: stroke.sliceIndex,
       mode: stroke.mode,
       radiusMm: stroke.radiusMm,

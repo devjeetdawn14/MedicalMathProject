@@ -5,6 +5,7 @@ import { parseRTStructDataSet } from './rtstruct-import.js';
 import { validateRTStructDataSet } from './rtstruct-validation.js';
 import { createRTStructBlob } from './rtstruct-export.js';
 import { moveContourVertex, deleteContour, validateEditableContour } from './rtstruct-contour-edit.js';
+import { masksToPatientContours } from './rtstruct-contours.js';
 import {
   initializeOrthogonalMPR,
   scrollMPRViewport,
@@ -862,6 +863,43 @@ function renderSegmentation() {
         }
       }
       overlayContext.restore();
+    }
+  }
+
+  // Render derived interpolation masks as a distinct review layer. Manual
+  // keyframe slices remain represented by their editable brush strokes below.
+  const activeSegment = segmentation.activeSegment();
+  if (activeSegment?.visible !== false && activeSegment?.interpolationEnabled) {
+    try {
+      const manualKeyframes = new Set(activeSegment.strokes
+        .filter((stroke) => stroke.mode === 'paint' && stroke.points?.length)
+        .map((stroke) => stroke.sliceIndex));
+      const masks = segmentation.rasterizeSegment(activeSegment.id, loadedGeometry);
+      const derivedContours = masksToPatientContours(masks, loadedGeometry)
+        .filter((contour) => contour.sliceIndex === currentIndex &&
+          !manualKeyframes.has(contour.sliceIndex));
+      if (derivedContours.length) {
+        overlayContext.save();
+        overlayContext.strokeStyle = activeSegment.color;
+        overlayContext.fillStyle = activeSegment.color;
+        overlayContext.lineWidth = 2;
+        overlayContext.setLineDash([5, 3]);
+        overlayContext.globalAlpha = 0.9;
+        for (const contour of derivedContours) {
+          const points = contour.points.map((point) => patientToOverlay(point, metrics));
+          if (points.length < 3) continue;
+          overlayContext.beginPath();
+          overlayContext.moveTo(points[0][0], points[0][1]);
+          for (let i = 1; i < points.length; i++) {
+            overlayContext.lineTo(points[i][0], points[i][1]);
+          }
+          overlayContext.closePath();
+          overlayContext.stroke();
+        }
+        overlayContext.restore();
+      }
+    } catch (error) {
+      setStatus(`Could not render interpolated review contours: ${error.message}`);
     }
   }
 

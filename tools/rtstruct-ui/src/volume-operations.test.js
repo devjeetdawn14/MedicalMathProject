@@ -31,7 +31,9 @@ test('calculates voxel count, physical volume, per-slice area and patient-space 
   });
   assert.deepEqual(result.perSlice.map((item) => item.voxelCount), [2, 0, 1]);
   assert.deepEqual(result.perSlice.map((item) => item.areaMm2), [0.5, 0, 0.25]);
-  assert.deepEqual(result.centroidLPS, [10.25, 20.25, 2]);
+  assert.ok(Math.abs(result.centroidLPS[0] - 10.5) < 1e-12);
+  assert.ok(Math.abs(result.centroidLPS[1] - (20 + 0.5 / 6 * 2)) < 1e-12);
+  assert.ok(Math.abs(result.centroidLPS[2] - (4 / 3)) < 1e-12);
   assert.equal(result.perSlice[0].sopInstanceUID, '1.2.3.1');
 });
 

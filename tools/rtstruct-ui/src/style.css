@@ -446,3 +446,22 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
     padding:18px;
   }
 }
+
+
+/* Keep long structure collections inside their own scroll area so the
+   sidebar does not grow and push the viewport/MPR workspace down. */
+.segment-list {
+  max-height: 260px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  align-content: start;
+  padding: 2px 6px 2px 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #aebec8 #f1f4f6;
+}
+.segment-list::-webkit-scrollbar { width: 7px; }
+.segment-list::-webkit-scrollbar-track { background: #f1f4f6; border-radius: 8px; }
+.segment-list::-webkit-scrollbar-thumb { background: #b5c3cc; border-radius: 8px; }
+.segment-list::-webkit-scrollbar-thumb:hover { background: #8298a7; }
+.imported-structures-panel .segment-list { max-height: 190px; }

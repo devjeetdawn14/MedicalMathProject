@@ -57,15 +57,42 @@ export function scrollMPRViewport(renderingEngine, viewportId, delta) {
   const viewport = renderingEngine?.getViewport(viewportId);
   if (!viewport || !Number.isFinite(delta) || delta === 0) return false;
   viewport.scroll(Math.trunc(delta));
-  mprPositions.set(viewportId, (mprPositions.get(viewportId) || 0) + Math.trunc(delta));
+  const actualIndex = viewport.getSliceIndex?.();
+  if (Number.isFinite(actualIndex)) mprPositions.set(viewportId, actualIndex);
   return true;
 }
 
 export function getMPRViewportPosition(renderingEngine, viewportId) {
   const viewport = renderingEngine?.getViewport(viewportId);
   if (!viewport) return null;
+  const actualIndex = viewport.getSliceIndex?.();
+  const position = Number.isFinite(actualIndex)
+    ? actualIndex
+    : (mprPositions.get(viewportId) ?? 0);
+  mprPositions.set(viewportId, position);
   return {
-    position: mprPositions.get(viewportId) ?? 0,
+    position,
     total: viewport.getNumberOfSlices?.() ?? 0
   };
+}
+
+/** Convert a viewport-local CSS pixel coordinate to the patient world point. */
+export function getMPRWorldPoint(renderingEngine, viewportId, canvasPoint) {
+  const viewport = renderingEngine?.getViewport(viewportId);
+  if (!viewport || !Array.isArray(canvasPoint) || canvasPoint.length !== 2 ||
+      canvasPoint.some((value) => !Number.isFinite(value))) return null;
+  const point = viewport.canvasToWorld(canvasPoint);
+  return Array.from(point, Number);
+}
+
+/** Move an orthogonal viewport to the slice intersecting the supplied LPS point. */
+export function jumpMPRToWorld(renderingEngine, viewportId, worldPoint) {
+  const viewport = renderingEngine?.getViewport(viewportId);
+  if (!viewport || !Array.isArray(worldPoint) || worldPoint.length !== 3 ||
+      worldPoint.some((value) => !Number.isFinite(value)) ||
+      typeof viewport.jumpToWorld !== 'function') return false;
+  viewport.jumpToWorld(worldPoint);
+  const actualIndex = viewport.getSliceIndex?.();
+  if (Number.isFinite(actualIndex)) mprPositions.set(viewportId, actualIndex);
+  return true;
 }

@@ -14,6 +14,30 @@ test('creates, selects, renames and toggles structures', () => {
   assert.equal(model.segments[0].visible, false);
 });
 
+test('duplicates a structure with independent copied strokes and metadata', () => {
+  const model = createSegmentationModel();
+  const sourceId = model.addSegment('Target', '#12abef');
+  model.setVisibility(sourceId, false);
+  model.addStroke({ sliceIndex: 2, mode: 'paint', radiusMm: 1.5, points: [[1, 2, 3], [4, 5, 6]] });
+  const copyId = model.duplicateSegment(sourceId);
+  assert.ok(copyId);
+  assert.notEqual(copyId, sourceId);
+  assert.equal(model.activeSegmentId, copyId);
+  assert.equal(model.activeSegment().name, 'Target copy');
+  assert.equal(model.activeSegment().color, '#12abef');
+  assert.equal(model.activeSegment().visible, false);
+  assert.deepEqual(model.activeSegment().strokes, model.segments[0].strokes);
+  model.activeSegment().strokes[0].points[0][0] = 99;
+  assert.equal(model.segments[0].strokes[0].points[0][0], 1);
+});
+
+test('refuses to duplicate an unknown structure or exceed the structure limit', () => {
+  const model = createSegmentationModel();
+  assert.equal(model.duplicateSegment('missing'), null);
+  for (let i = 0; i < 100; i++) model.addSegment(`ROI ${i}`);
+  assert.throws(() => model.duplicateSegment(model.activeSegmentId), /maximum of 100/);
+});
+
 test('stores patient-coordinate strokes and supports undo/redo', () => {
   const model = createSegmentationModel();
   const id = model.addSegment('Target');

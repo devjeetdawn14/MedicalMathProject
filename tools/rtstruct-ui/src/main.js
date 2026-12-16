@@ -43,6 +43,7 @@ let imageIds = [];
 let currentIndex = 0;
 let segmentation = createSegmentationModel();
 let drawingMode = 'paint';
+let crosshairNavigationEnabled = false;
 let activeStroke = null;
 let loadedGeometry = [];
 let importedRTStruct = null;
@@ -544,7 +545,9 @@ function moveMPR(viewportId, outputId, delta) {
  * location in the other MPR plane and the nearest original axial CT slice.
  * Navigation uses the same LPS coordinates; it never changes CT geometry.
  */
-function navigateFromMPR(viewportId, event) {
+function navigateToWorldPoint(worldPoint) {
+  if (!loadedGeometry.length || !renderingEngine || !worldPoint || worldPoint.length !== 3 || worldPoint.some((value) => !Number.isFinite(value))) return;
+
   if (!loadedGeometry.length || !renderingEngine) return;
   const element = event.currentTarget;
   const rect = element.getBoundingClientRect();
@@ -586,6 +589,48 @@ function navigateFromMPR(viewportId, event) {
   setStatus('Cross-plane navigation moved to the selected patient-space location.');
 }
 
+function navigateFromMPR(viewportId, event) {
+  if (!loadedGeometry.length || !renderingEngine) return;
+  const element = event.currentTarget;
+  const rect = element.getBoundingClientRect();
+  const worldPoint = getMPRWorldPoint(renderingEngine, viewportId, [
+    event.clientX - rect.left,
+    event.clientY - rect.top
+  ]);
+  navigateToWorldPoint(worldPoint);
+}
+
+function navigateFromAxial(event) {
+  if (!crosshairNavigationEnabled || !loadedGeometry.length || !viewport) return;
+  const canvas = $('axialViewport').querySelector('canvas:not(#segmentationOverlay)');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const worldPoint = Array.from(viewport.canvasToWorld([
+    event.clientX - rect.left,
+    event.clientY - rect.top
+  ]), Number);
+  navigateToWorldPoint(worldPoint);
+}
+
+function activatePointerTool() {
+  crosshairNavigationEnabled = true;
+  if (overlayCanvas) overlayCanvas.classList.remove('drawing-enabled');
+  if (toolGroup) {
+    [WindowLevelTool, PanTool, ZoomTool, StackScrollTool].forEach((tool) => {
+      try { toolGroup.setToolPassive(tool.toolName); } catch { /* no-op */ }
+    });
+  }
+  ['windowTool', 'panTool', 'zoomTool', 'scrollTool', 'paintTool', 'eraseTool'].forEach((id) => $(id)?.classList.remove('tool-selected'));
+  ['quickWindowTool', 'quickPanTool', 'quickZoomTool', 'quickScrollTool', 'quickPaintTool', 'quickEraseTool'].forEach((id) => $(id)?.classList.remove('is-active'));
+  $('pointerTool')?.classList.add('tool-selected');
+  $('quickPointerTool')?.classList.add('is-active');
+  $('quickPointerTool')?.setAttribute('aria-pressed', 'true');
+  setStatus('Pointer / crosshair active. Click any image plane to navigate the other views.');
+}
+
+$('axialViewport')?.addEventListener('click', navigateFromAxial);
+$('pointerTool')?.addEventListener('click', activatePointerTool);
+$('quickPointerTool')?.addEventListener('click', activatePointerTool);
 $('coronalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', -1));
 $('coronalNext')?.addEventListener('click', () => moveMPR('RTSTRUCT_CORONAL', 'coronalPosition', 1));
 $('sagittalPrev')?.addEventListener('click', () => moveMPR('RTSTRUCT_SAGITTAL', 'sagittalPosition', -1));
@@ -958,6 +1003,10 @@ function refreshSegmentList() {
 }
 function setDrawingMode(mode) {
   drawingMode = mode;
+  crosshairNavigationEnabled = false;
+  $('pointerTool')?.classList.remove('tool-selected');
+  $('quickPointerTool')?.classList.remove('is-active');
+  $('quickPointerTool')?.setAttribute('aria-pressed', 'false');
   if (overlayCanvas) overlayCanvas.classList.toggle('drawing-enabled', Boolean(imageIds.length));
   ['windowTool', 'panTool', 'zoomTool', 'scrollTool'].forEach((id) => $(id)?.classList.remove('tool-selected'));
   $('paintTool').classList.toggle('tool-selected', mode === 'paint');
@@ -1119,6 +1168,10 @@ $('eraseTool')?.addEventListener('click', () => setDrawingMode('erase'));
 
 function activateNavigationTool(toolClass, buttonId) {
   if (!toolGroup) return;
+  crosshairNavigationEnabled = false;
+  $('pointerTool')?.classList.remove('tool-selected');
+  $('quickPointerTool')?.classList.remove('is-active');
+  $('quickPointerTool')?.setAttribute('aria-pressed', 'false');
   if (overlayCanvas) overlayCanvas.classList.remove('drawing-enabled');
   [WindowLevelTool, PanTool, ZoomTool, StackScrollTool].forEach((tool) => {
     try { toolGroup.setToolPassive(tool.toolName); } catch { /* no-op */ }

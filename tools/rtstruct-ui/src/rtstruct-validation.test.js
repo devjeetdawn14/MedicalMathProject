@@ -40,8 +40,8 @@ test('validates Part 10 RTSTRUCT envelope and complete source CT series', async 
 
 test('rejects a mismatched Part 10 Media Storage SOP Instance UID', async () => {
   const dataSet = await exportedDataSet();
-  dataSet.elements.x00020003.value = new Uint8Array([0x31, 0x2e, 0x32, 0x00]).buffer;
-  dataSet.elements.x00020003.length = 4;
+  const originalString = dataSet.string.bind(dataSet);
+  dataSet.string = (tag) => tag === 'x00020003' ? '1.2.3.999' : originalString(tag);
   assert.throws(() => validateRTStructDataSet(dataSet, geometryRecords), /file-meta SOP Instance UID/);
 });
 

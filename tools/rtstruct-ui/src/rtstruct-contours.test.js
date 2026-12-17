@@ -21,12 +21,24 @@ test('preserves holes as separate XOR contours', () => {
   assert.ok(loops.every((loop) => loop.length === 4));
 });
 
-test('rejects diagonal-touching topology instead of guessing connectivity', () => {
+test('traces diagonally touching foreground pixels as separate simple contours', () => {
   const mask = new Uint8Array([
     1,0,
     0,1
   ]);
-  assert.throws(() => traceMaskContours(mask, 2, 2), /Ambiguous mask topology/);
+  const loops = traceMaskContours(mask, 2, 2);
+  assert.equal(loops.length, 2);
+  assert.ok(loops.every((loop) => loop.length === 4));
+});
+
+test('traces the opposite diagonal pattern as separate simple contours', () => {
+  const mask = new Uint8Array([
+    0,1,
+    1,0
+  ]);
+  const loops = traceMaskContours(mask, 2, 2);
+  assert.equal(loops.length, 2);
+  assert.ok(loops.every((loop) => loop.length === 4));
 });
 
 test('maps pixel-grid contour edges to original DICOM LPS coordinates and source SOP UID', () => {

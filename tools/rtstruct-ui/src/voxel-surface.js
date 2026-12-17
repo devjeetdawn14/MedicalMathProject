@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Interactive voxel-surface preview for editable RTSTRUCT masks.
  * Geometry is measured on the original CT pixel/slice grid; no resampling.
  */
@@ -90,7 +90,7 @@ export function createVoxelSurfaceRenderer(canvas) {
       context.fill();context.strokeStyle='rgba(35,55,70,.22)';context.lineWidth=.55;context.stroke();
     }
     context.fillStyle='#73818b';context.font='10px Segoe UI, sans-serif';context.textAlign='left';
-    context.fillText('Voxel surface preview Â· drag to rotate Â· wheel to zoom',12,height-12);
+    context.fillText('Voxel surface preview · drag to rotate · wheel to zoom',12,height-12);
   }
   function resize(){
     const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);

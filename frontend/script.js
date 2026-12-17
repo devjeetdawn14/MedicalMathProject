@@ -1044,7 +1044,7 @@ function drawRTStructMPRContours() {
 
         for (const contour of roi.contours) {
 
-            if (contour.geometricType !== "CLOSED_PLANAR") {
+            if (!["CLOSED_PLANAR", "CLOSEDPLANAR_XOR"].includes(contour.geometricType)) {
                 continue;
             }
 
@@ -1607,7 +1607,7 @@ function drawRTStructAxialContours(slice) {
                 continue;
             }
 
-            if (contour.geometricType !== "CLOSED_PLANAR") {
+            if (!["CLOSED_PLANAR", "CLOSEDPLANAR_XOR"].includes(contour.geometricType)) {
                 console.warn(
                     "Unsupported contour geometry:",
                     contour.geometricType

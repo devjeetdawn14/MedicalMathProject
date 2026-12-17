@@ -90,7 +90,7 @@ export function createVoxelSurfaceRenderer(canvas) {
     return 'rgb('+channels.map(v=>Math.max(0,Math.min(255,Math.round(v*factor))).join(',')+')';
   }
 
-  function build(masks, geometryRecords, color) {
+  export function buildVoxelSurface(masks, geometryRecords, color) {
     if (!(masks instanceof Map) || !Array.isArray(geometryRecords) || geometryRecords.length < 2) {
       throw new Error('A segmentation mask and original CT geometry are required.');
     }
@@ -131,10 +131,10 @@ export function createVoxelSurfaceRenderer(canvas) {
       const x0=c*columnSpacing,x1=x0+columnSpacing;
       const y0=r*rowSpacing,y1=y0+rowSpacing;
       const z0=s*sliceSpacing,z1=z0+sliceSpacing;
-      const xyz=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+      
       for(const side of dirs){
         if(has(s+side.d[2],r+side.d[1],c+side.d[0])) continue;
-        const points=side.corners.map(([ix,iy,iz])=>xyz[ix+iy*3+iz*4] || [ix?x1:x0,iy?y1:y0,iz?z1:z0]);
+        const points=side.corners.map(([ix,iy,iz])=>[ix?x1:x0,iy?y1:y0,iz?z1:z0]);
         for(const p of points) for(let axis=0;axis<3;axis++){bounds.min[axis]=Math.min(bounds.min[axis],p[axis]);bounds.max[axis]=Math.max(bounds.max[axis],p[axis]);}
         faces.push({points,shade:side.shade});
       }
@@ -143,7 +143,7 @@ export function createVoxelSurfaceRenderer(canvas) {
   }
 
   function update(masks, geometry, color) {
-    const scene=build(masks,geometry,color);
+    const scene=buildVoxelSurface(masks,geometry,color);
     draw(scene);
     return {voxelCount:masks instanceof Map?[...masks.values()].reduce((n,m)=>n+m.reduce((a,v)=>a+(v===1),0),0):0,faceCount:scene.faces.length};
   }

@@ -36,10 +36,42 @@ end
 physicalDose = resultGUI.physicalDose;
 dvh = resultGUI.dvh;
 qi = resultGUI.qi;
-if ~isnumeric(physicalDose) || ~isreal(physicalDose) || isempty(physicalDose) || ...
-        ndims(physicalDose) ~= 3 || any(~isfinite(double(physicalDose(:)))) || ...
-        any(double(physicalDose(:)) < 0)
-    error('Result integrity validation failed: physical dose must be a finite, non-negative real 3D volume.');
+doseTypeValid = isnumeric(physicalDose);
+doseRealValid = doseTypeValid && isreal(physicalDose);
+doseNonEmpty = ~isempty(physicalDose);
+doseDimensions = size(physicalDose);
+doseIs3D = ndims(physicalDose) == 3;
+doseNaNCount = NaN;
+doseInfCount = NaN;
+doseNegativeCount = NaN;
+doseFiniteCount = NaN;
+doseFiniteMinimum = NaN;
+doseFiniteMaximum = NaN;
+
+if doseRealValid && doseNonEmpty
+    doseValues = double(physicalDose(:));
+    finiteDoseMask = isfinite(doseValues);
+    doseNaNCount = nnz(isnan(doseValues));
+    doseInfCount = nnz(isinf(doseValues));
+    doseNegativeCount = nnz(doseValues < 0);
+    doseFiniteCount = nnz(finiteDoseMask);
+    if any(finiteDoseMask)
+        doseFiniteMinimum = min(doseValues(finiteDoseMask));
+        doseFiniteMaximum = max(doseValues(finiteDoseMask));
+    end
+end
+
+if ~doseTypeValid || ~doseRealValid || ~doseNonEmpty || ~doseIs3D || ...
+        ~isfinite(doseNaNCount) || doseNaNCount > 0 || ...
+        ~isfinite(doseInfCount) || doseInfCount > 0 || ...
+        ~isfinite(doseNegativeCount) || doseNegativeCount > 0
+    error(['Result integrity validation failed for physicalDose: ' ...
+        'numeric=%d, real=%d, nonEmpty=%d, ndims=%d, size=[%s], ' ...
+        'finiteVoxels=%g, NaN=%g, Inf=%g, negative=%g, ' ...
+        'finiteMinGy=%g, finiteMaxGy=%g.'], ...
+        doseTypeValid, doseRealValid, doseNonEmpty, ndims(physicalDose), ...
+        num2str(doseDimensions), doseFiniteCount, doseNaNCount, ...
+        doseInfCount, doseNegativeCount, doseFiniteMinimum, doseFiniteMaximum);
 end
 if ~isstruct(dvh) || isempty(dvh) || ~isstruct(qi) || numel(qi) ~= numel(dvh)
     error('Result integrity validation failed: DVH and quality-indicator structure counts do not match.');

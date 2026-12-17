@@ -492,3 +492,36 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .segment-metric-row:last-child { border-bottom: 0; }
 .segment-metric-row span { color: #75848e; flex: 0 0 38%; }
 .segment-metric-row strong { color: #344f60; text-align: right; font-size: 10px; overflow-wrap: anywhere; }
+\n
+/* Dedicated interactive 3D voxel-surface review */
+.surface-review-panel {
+  width: min(100% - 32px, 1704px);
+  margin: 0 auto 24px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.surface-review-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:12px; }
+.surface-review-heading h2 { margin:4px 0 0; color:var(--ink); font-size:14px; }
+.surface-review-actions { display:flex; align-items:center; gap:8px; }
+.segmentation-3d-canvas {
+  display:block;
+  width:100%;
+  height:420px;
+  border:1px solid #dfe6ea;
+  border-radius:6px;
+  background:#f6f8fa;
+  touch-action:none;
+  cursor:grab;
+}
+.segmentation-3d-canvas:active { cursor:grabbing; }
+.surface-review-footer { display:flex; justify-content:space-between; gap:12px; margin-top:10px; color:#75838d; font-size:10px; }
+@media (max-width:760px) {
+  .surface-review-panel { width:calc(100% - 26px); padding:12px; }
+  .surface-review-heading { align-items:flex-start; flex-direction:column; }
+  .surface-review-actions { width:100%; flex-wrap:wrap; }
+  .segmentation-3d-canvas { height:320px; }
+  .surface-review-footer { flex-direction:column; }
+}

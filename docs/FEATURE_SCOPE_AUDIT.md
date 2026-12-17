@@ -12,7 +12,6 @@
 | Code path present | 152 | A corresponding browser/API workflow or invoked matRad capability exists in the repository. |
 | Partial — safe research-only tools | 2 | Feature 148 stages immutable machine-file copies; feature 149 manages draft tissue parameter profiles. Neither is an editor or commissioning system. |
 | Out of scope | 1 | Feature 150, MATLAB graphical user interface. The selected product is a browser workstation. |
-| Optional acceptance pending | 1 | Feature 158, Electron distribution. The wrapper/build configuration exists; a Windows installer still needs local smoke testing. |
 | **Total** | **156** | |
 
 ## Counting rule
@@ -31,9 +30,6 @@ Named AlphaX/BetaX research profiles, validation, storage, list/delete and exact
 
 ### Feature 150 — MATLAB graphical user interface
 Not implemented by design. Medical Math is a browser application; HTML/CSS/JavaScript is the selected UI. This catalogue item is not a remaining website implementation.
-
-### Feature 158 — Standalone GUI distribution
-An optional Electron wrapper and Windows NSIS configuration exist. GNU Octave remains separately installed. A Windows installer build/install smoke test has not been recorded. This is optional for browser website delivery.
 
 ## Project completion
 

@@ -56,6 +56,62 @@ if isempty(cst) || size(cst, 2) < 6
     error('The imported matRad structure set is invalid.');
 end
 
+% Revalidate the native CT grid and every imported structure mask immediately
+% before planning. This guards against stale, edited or mismatched MAT data.
+ctVolume = ct.cubeHU{1};
+ctDimensions = size(ctVolume);
+if numel(ctDimensions) ~= 3 || any(ctDimensions < 1) || ...
+        ~isnumeric(ctVolume) || ~isreal(ctVolume) || ...
+        any(~isfinite(double(ctVolume(:))))
+    error('Pre-calculation validation failed: CT must be a finite real 3D voxel volume.');
+end
+if ~isfield(ct, 'resolution') || ~all(isfield(ct.resolution, {'x', 'y', 'z'}))
+    error('Pre-calculation validation failed: CT voxel spacing is missing.');
+end
+ctSpacingMm = [double(ct.resolution.x), double(ct.resolution.y), double(ct.resolution.z)];
+if any(~isfinite(ctSpacingMm)) || any(ctSpacingMm <= 0)
+    error('Pre-calculation validation failed: CT voxel spacing must be positive and finite.');
+end
+if ~all(isfield(ct, {'x', 'y', 'z'})) || ...
+        numel(ct.x) ~= ctDimensions(2) || ...
+        numel(ct.y) ~= ctDimensions(1) || ...
+        numel(ct.z) ~= ctDimensions(3) || ...
+        any(~isfinite(double(ct.x(:)))) || ...
+        any(~isfinite(double(ct.y(:)))) || ...
+        any(~isfinite(double(ct.z(:))))
+    error('Pre-calculation validation failed: CT patient-coordinate axes do not match the native voxel grid.');
+end
+if ~isfield(ct, 'cubeDim') || ~isequal(double(ct.cubeDim(:)'), double(ctDimensions(:)'))
+    error('Pre-calculation validation failed: CT cube dimensions disagree with the voxel volume.');
+end
+
+validatedNames = cell(size(cst, 1), 1);
+for validationIndex = 1:size(cst, 1)
+    roiName = strtrim(char(cst{validationIndex, 2}));
+    if isempty(roiName) || any(strcmp(validatedNames(1:validationIndex-1), roiName))
+        error('Pre-calculation validation failed: structure names must be non-empty and unique.');
+    end
+    validatedNames{validationIndex} = roiName;
+    roiIndices = cst{validationIndex, 4};
+    if iscell(roiIndices)
+        if numel(roiIndices) ~= 1
+            error('Pre-calculation validation failed: structure "%s" is not one supported 3D mask.', roiName);
+        end
+        roiIndices = roiIndices{1};
+    end
+    if ~isempty(roiIndices) && (~isnumeric(roiIndices) || ~isreal(roiIndices) || ...
+            any(~isfinite(double(roiIndices(:)))) || ...
+            any(double(roiIndices(:)) ~= fix(double(roiIndices(:)))) || ...
+            any(double(roiIndices(:)) < 1) || ...
+            any(double(roiIndices(:)) > numel(ctVolume)) || ...
+            numel(unique(double(roiIndices(:)))) ~= numel(roiIndices))
+        error('Pre-calculation validation failed: structure "%s" has invalid or duplicate CT voxel indices.', roiName);
+    end
+end
+
+fprintf('MEDICALMATH_STAGE|integrity_validation|CT geometry and %d structure masks passed pre-calculation validation.\n', size(cst, 1));
+fflush(stdout);
+
 % Normalize role names only by trimming surrounding whitespace. The
 % original structure names in the MAT file are not changed.
 reviewNames = cell(1, numel(roleEntries));

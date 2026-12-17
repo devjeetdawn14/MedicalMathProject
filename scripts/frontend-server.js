@@ -19,6 +19,8 @@ const CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".wasm": "application/wasm",
     ".json": "application/json; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
@@ -119,7 +121,13 @@ function createFrontendServer(options = {}) {
             return;
         }
 
-        const filePath = resolveFrontendPath(pathname);
+        // The RTSTRUCT Vite build is published as a self-contained static
+        // sub-application under frontend/rtstruct-workstation.
+        const routedPath = pathname === "/rtstruct-workstation" ||
+            pathname === "/rtstruct-workstation/"
+            ? "/rtstruct-workstation/index.html"
+            : pathname;
+        const filePath = resolveFrontendPath(routedPath);
         if (!filePath) {
             response.writeHead(404);
             response.end("Not Found");

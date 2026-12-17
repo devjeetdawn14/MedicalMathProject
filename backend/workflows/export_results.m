@@ -28,11 +28,92 @@ if ~isfield(pln, 'numOfFractions') || ...
 end
 
 fractionCount = double(pln.numOfFractions);
+if ~isfinite(fractionCount) || fractionCount ~= fix(fractionCount)
+    error('Treatment fraction count must be a positive finite integer.');
+end
 
-% Extract numerical results.
+% Validate numerical dose and analysis outputs before any result is written.
 physicalDose = resultGUI.physicalDose;
 dvh = resultGUI.dvh;
 qi = resultGUI.qi;
+doseTypeValid = isnumeric(physicalDose);
+doseRealValid = doseTypeValid && isreal(physicalDose);
+doseNonEmpty = ~isempty(physicalDose);
+doseDimensions = size(physicalDose);
+doseIs3D = ndims(physicalDose) == 3;
+doseNaNCount = NaN;
+doseInfCount = NaN;
+doseNegativeCount = NaN;
+doseFiniteCount = NaN;
+doseFiniteMinimum = NaN;
+doseFiniteMaximum = NaN;
+
+if doseRealValid && doseNonEmpty
+    doseValues = double(physicalDose(:));
+    finiteDoseMask = isfinite(doseValues);
+    doseNaNCount = nnz(isnan(doseValues));
+    doseInfCount = nnz(isinf(doseValues));
+    doseNegativeCount = nnz(doseValues < 0);
+    doseFiniteCount = nnz(finiteDoseMask);
+    if any(finiteDoseMask)
+        doseFiniteMinimum = min(doseValues(finiteDoseMask));
+        doseFiniteMaximum = max(doseValues(finiteDoseMask));
+    end
+end
+
+if ~doseTypeValid || ~doseRealValid || ~doseNonEmpty || ~doseIs3D || ...
+        ~isfinite(doseNaNCount) || doseNaNCount > 0 || ...
+        ~isfinite(doseInfCount) || doseInfCount > 0 || ...
+        ~isfinite(doseNegativeCount) || doseNegativeCount > 0
+    error(['Result integrity validation failed for physicalDose: ' ...
+        'numeric=%d, real=%d, nonEmpty=%d, ndims=%d, size=[%s], ' ...
+        'finiteVoxels=%g, NaN=%g, Inf=%g, negative=%g, ' ...
+        'finiteMinGy=%g, finiteMaxGy=%g.'], ...
+        doseTypeValid, doseRealValid, doseNonEmpty, ndims(physicalDose), ...
+        num2str(doseDimensions), doseFiniteCount, doseNaNCount, ...
+        doseInfCount, doseNegativeCount, doseFiniteMinimum, doseFiniteMaximum);
+end
+if ~isstruct(dvh) || isempty(dvh) || ~isstruct(qi) || numel(qi) ~= numel(dvh)
+    error('Result integrity validation failed: DVH and quality-indicator structure counts do not match.');
+end
+if exist('cst', 'var') && iscell(cst) && size(cst, 2) >= 4
+    if size(physicalDose, 1) * size(physicalDose, 2) * size(physicalDose, 3) < 1
+        error('Result integrity validation failed: physical dose grid is empty.');
+    end
+end
+
+for validationIndex = 1:numel(dvh)
+    if ~isfield(dvh(validationIndex), 'name') || ...
+            ~isfield(dvh(validationIndex), 'doseGrid') || ...
+            ~isfield(dvh(validationIndex), 'volumePoints')
+        error('Result integrity validation failed: DVH %d is missing required fields.', validationIndex);
+    end
+    dvhName = strtrim(char(dvh(validationIndex).name));
+    doseAxis = double(dvh(validationIndex).doseGrid(:));
+    volumeAxis = double(dvh(validationIndex).volumePoints(:));
+    if isempty(dvhName) || isempty(doseAxis) || numel(doseAxis) ~= numel(volumeAxis) || ...
+            any(~isfinite(doseAxis)) || any(~isfinite(volumeAxis)) || ...
+            any(doseAxis < 0) || any(volumeAxis < 0) || any(volumeAxis > 100)
+        error('Result integrity validation failed: DVH arrays for structure %d are invalid.', validationIndex);
+    end
+    if any(diff(doseAxis) < -1e-9) || any(diff(volumeAxis) > 1e-7)
+        error('Result integrity validation failed: DVH for structure "%s" is not ordered by ascending dose and descending volume.', dvhName);
+    end
+    if isfield(qi(validationIndex), 'name') && ...
+            ~strcmp(strtrim(char(qi(validationIndex).name)), dvhName)
+        error('Result integrity validation failed: DVH and quality-indicator names do not match.');
+    end
+end
+
+if exist('dij', 'var') && isstruct(dij) && isfield(dij, 'ctGrid') && ...
+        isstruct(dij.ctGrid) && isfield(dij.ctGrid, 'dimensions')
+    ctGridDimensions = double(dij.ctGrid.dimensions(:)');
+    if numel(ctGridDimensions) ~= 3 || any(~isfinite(ctGridDimensions)) || ...
+            any(ctGridDimensions < 1) || any(ctGridDimensions ~= fix(ctGridDimensions)) || ...
+            ~isequal(ctGridDimensions, double(size(physicalDose)))
+        error('Result integrity validation failed: physical dose dimensions do not match the native CT grid.');
+    end
+end
 
 if isfield(resultGUI, 'MU')
     MU = resultGUI.MU;
@@ -239,6 +320,14 @@ if exist('medicalMathConfig', 'var') && ...
     exportData.provenance.patientSpecific = logical(medicalMathConfig.patientSpecific);
 end
 exportData.provenance.clinicallyValidated = false;
+exportData.provenance.exportedAtUtc = datestr(now, 'yyyy-mm-ddTHH:MM:SS');
+exportData.provenance.resultIntegrityValidated = true;
+exportData.provenance.validationChecks = { ...
+    'finite non-negative 3D physical dose', ...
+    'matching DVH and quality-indicator structure counts', ...
+    'finite monotonic DVH dose and volume axes', ...
+    'DVH dose and volume bounds', ...
+    'native CT-grid dimension agreement when grid metadata is available'};
 exportData.provenance.disclaimer = ...
     'Educational and research results only. Not for clinical decisions.';
 

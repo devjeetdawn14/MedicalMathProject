@@ -1,69 +1,10 @@
 {
-  "name": "medical-math-desktop",
+  "name": "medical-math-web",
   "version": "1.0.0",
-  "description": "Medical Math educational and research workstation desktop shell",
+  "description": "Medical Math browser-based research workstation using GNU Octave and matRad",
   "private": true,
-  "main": "desktop/main.js",
   "scripts": {
-    "desktop:dev": "electron .",
-    "desktop:build:win": "electron-builder --win nsis",
-    "desktop:build:dir": "electron-builder --dir"
-  },
-  "dependencies": {
-    "cors": "^2.8.6",
-    "express": "^5.3.0"
-  },
-  "devDependencies": {
-    "electron": "45.7.0",
-    "electron-builder": "26.18.1"
-  },
-  "build": {
-    "appId": "org.medicalmath.researchworkstation",
-    "productName": "Medical Math Research Workstation",
-    "directories": {
-      "output": "release"
-    },
-    "asar": true,
-    "files": [
-      "desktop/**/*",
-      "backend/**/*",
-      "frontend/**/*",
-      "scripts/**/*",
-      "package.json",
-      "!backend/data/**",
-      "!backend/tests/**",
-      "!backend/node_modules/**",
-      "!backend/package-lock.json"
-    ],
-    "extraResources": [
-      {
-        "from": "matRad",
-        "to": "matRad",
-        "filter": [
-          "**/*",
-          "!userdata/**",
-          "!.git/**",
-          "**/.git/**"
-        ]
-      }
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Medical Math Research Workstation"
-    }
+    "start": "node scripts/start-web.js",
+    "start:browser": "node scripts/start-web.js"
   }
 }

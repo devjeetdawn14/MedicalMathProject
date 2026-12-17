@@ -73,28 +73,84 @@ if isfield(ct, 'dicomInfo') && isfield(ct.dicomInfo, 'PatientID')
     ct.dicomInfo = rmfield(ct.dicomInfo, 'PatientID');
 end
 
-ctDimensions = size(ct.cubeHU{1});
-spacingMm = [ct.resolution.x, ct.resolution.y, ct.resolution.z];
-originLpsMm = [ct.x(1), ct.y(1), ct.z(1)];
+% Validate the native matRad CT grid before retaining any imported data.
+ctVolume = ct.cubeHU{1};
+ctDimensions = size(ctVolume);
+if numel(ctDimensions) ~= 3 || any(~isfinite(double(ctDimensions))) || ...
+        any(ctDimensions < 1) || prod(double(ctDimensions)) ~= numel(ctVolume)
+    error('Imported CT volume must be a non-empty three-dimensional voxel grid.');
+end
 
-structures = struct('name', {}, 'type', {}, 'voxelCount', {}, 'volumeMl', {}, 'alphaX', {}, 'betaX', {});
+if ~isfield(ct, 'resolution') || ~all(isfield(ct.resolution, {'x', 'y', 'z'}))
+    error('Imported CT is missing voxel-spacing metadata.');
+end
+spacingMm = [double(ct.resolution.x), double(ct.resolution.y), double(ct.resolution.z)];
+if any(~isfinite(spacingMm)) || any(spacingMm <= 0)
+    error('Imported CT voxel spacing must contain three positive finite millimetre values.');
+end
+
+if ~all(isfield(ct, {'x', 'y', 'z'})) || ...
+        numel(ct.x) ~= ctDimensions(2) || ...
+        numel(ct.y) ~= ctDimensions(1) || ...
+        numel(ct.z) ~= ctDimensions(3)
+    error('Imported CT patient-coordinate axes do not match the native voxel-grid dimensions.');
+end
+if any(~isfinite(double(ct.x(:)))) || any(~isfinite(double(ct.y(:)))) || ...
+        any(~isfinite(double(ct.z(:))))
+    error('Imported CT patient-coordinate axes contain non-finite values.');
+end
+originLpsMm = [double(ct.x(1)), double(ct.y(1)), double(ct.z(1))];
+
+% Confirm that matRad returned one uniquely named structure row per ROI and
+% that every voxel index is a valid linear index into the imported CT grid.
+voxelGridCount = numel(ctVolume);
+structureNames = cell(size(cst, 1), 1);
+structures = struct('name', {}, 'type', {}, 'voxelCount', {}, 'volumeMl', {}, ...
+    'empty', {}, 'alphaX', {}, 'betaX', {});
 voxelVolumeMl = prod(spacingMm) / 1000;
 
 for structureIndex = 1:size(cst, 1)
-    indices = cst{structureIndex, 4};
-    voxelCount = 0;
+    structureName = strtrim(char(cst{structureIndex, 2}));
+    if isempty(structureName)
+        error('Imported structure %d has an empty ROI name.', structureIndex);
+    end
+    if any(strcmp(structureNames(1:structureIndex-1), structureName))
+        error('Imported RTSTRUCT contains duplicate ROI name "%s".', structureName);
+    end
+    structureNames{structureIndex} = structureName;
 
-    if iscell(indices) && ~isempty(indices)
-        voxelCount = numel(indices{1});
-    elseif ~isempty(indices)
-        voxelCount = numel(indices);
+    indices = cst{structureIndex, 4};
+    if iscell(indices)
+        if numel(indices) ~= 1
+            error('Structure "%s" does not contain exactly one supported 3D mask.', structureName);
+        end
+        voxelIndices = indices{1};
+    else
+        voxelIndices = indices;
+    end
+
+    if isempty(voxelIndices)
+        voxelCount = 0;
+    else
+        if ~isnumeric(voxelIndices) || ~isreal(voxelIndices) || ...
+                any(~isfinite(double(voxelIndices(:)))) || ...
+                any(double(voxelIndices(:)) ~= fix(double(voxelIndices(:)))) || ...
+                any(double(voxelIndices(:)) < 1) || ...
+                any(double(voxelIndices(:)) > voxelGridCount)
+            error('Structure "%s" contains voxel indices outside the imported CT grid.', structureName);
+        end
+        if numel(unique(double(voxelIndices(:)))) ~= numel(voxelIndices)
+            error('Structure "%s" contains duplicate voxel indices.', structureName);
+        end
+        voxelCount = numel(voxelIndices);
     end
 
     item = struct();
-    item.name = char(cst{structureIndex, 2});
+    item.name = structureName;
     item.type = char(cst{structureIndex, 3});
     item.voxelCount = double(voxelCount);
     item.volumeMl = double(voxelCount * voxelVolumeMl);
+    item.empty = logical(voxelCount == 0);
     item.alphaX = [];
     item.betaX = [];
     structureMetadata = cst{structureIndex, 5};
@@ -125,7 +181,12 @@ summary.ct.dimensionsYXZ = double(ctDimensions);
 summary.ct.spacingMmXYZ = double(spacingMm);
 summary.ct.originLpsMm = double(originLpsMm);
 summary.ct.sliceCount = double(ctCount);
+summary.ct.voxelCount = double(voxelGridCount);
+summary.ct.geometryValidated = true;
+summary.ct.coordinateSystem = 'matRad patient coordinates; source DICOM LPS mapping retained by matRad';
 summary.structureCount = double(size(cst, 1));
+summary.structureMasksValidated = true;
+summary.nonEmptyStructureCount = double(sum(~[structures.empty]));
 summary.structures = structures;
 summary.savedDataFile = 'patient_data.mat';
 summary.planningEnabled = false;

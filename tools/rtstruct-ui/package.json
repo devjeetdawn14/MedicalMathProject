@@ -1,0 +1,34 @@
+{
+  "name": "rtstruct-ui",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test src/*.test.js",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@cornerstonejs/core": "5.29.5",
+    "@cornerstonejs/dicom-image-loader": "5.29.5",
+    "@cornerstonejs/metadata": "5.29.5",
+    "@cornerstonejs/tools": "5.29.5",
+    "dcmjs": "1.1.1",
+    "dicom-parser": "1.8.21",
+    "events": "3.3.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  },
+  "overrides": {
+    "fflate": "0.7.5"
+  },
+  "allowScripts": {
+    "core-js-pure": false
+  }
+}

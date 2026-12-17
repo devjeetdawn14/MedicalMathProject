@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7f9">
+  <title>Medical Math | RTSTRUCT Workstation</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-identity">
+        <a class="brand" href="/" aria-label="Medical Math home">
+          <span class="brand-mark">MM</span>
+          <span class="brand-copy"><strong>MEDICAL MATH</strong><small>Research workstation</small></span>
+        </a>
+        <span class="header-divider" aria-hidden="true"></span>
+        <div class="page-title">
+          <span class="eyebrow">IMAGING &amp; STRUCTURES</span>
+          <h1>RTSTRUCT Workstation</h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="research-pill"><span></span> EDUCATIONAL / RESEARCH USE</span>
+        <button id="loadButton" class="button button-primary" type="button">
+          <span class="button-icon" aria-hidden="true">＋</span> Load CT DICOM Folder
+        </button>
+        <button id="saveSessionButton" class="button button-secondary" type="button" disabled>Save session</button>
+        <button id="loadSessionButton" class="button button-secondary" type="button">Load session</button>
+        <button id="importRTStructButton" class="button button-secondary" type="button">Import RTSTRUCT</button>
+        <button id="generateRTStructButton" class="button button-primary" type="button" disabled title="Load CT, add a structure, and paint a region first.">Generate RTSTRUCT</button>
+        <input id="folderInput" type="file" webkitdirectory multiple hidden>
+        <input id="sessionInput" type="file" accept="application/json,.json" hidden>
+        <input id="rtstructInput" type="file" accept=".dcm,application/dicom" hidden>
+      </div>
+    </header>
+    <div class="breadcrumb-bar" aria-label="Breadcrumb">
+      <span>MEDICAL MATH</span><span class="breadcrumb-separator">/</span><span>Imaging &amp; Structures</span><span class="breadcrumb-separator">/</span><strong>RTSTRUCT Workstation</strong>
+      <span class="breadcrumb-note"><i></i> Educational / research use</span>
+    </div>
+
+    <section class="study-strip" aria-label="Study status">
+      <div class="study-state">
+        <span class="state-indicator"></span>
+        <span id="studyStatus">No CT study loaded</span>
+      </div>
+      <div id="imageCount" class="study-count"></div>
+    </section>
+
+    <nav class="quick-tools" aria-label="Quick segmentation tools">
+      <div class="quick-tools-group">
+        <span class="quick-tools-label">DRAW</span>
+        <button id="quickPaintTool" class="quick-tool-button is-active" type="button" aria-pressed="true">✎ Paint</button>
+        <button id="quickEraseTool" class="quick-tool-button" type="button" aria-pressed="false">⌫ Erase</button>
+      </div>
+      <label class="quick-brush"><span>Brush</span><input id="quickBrushSize" type="number" min="0.5" max="50" step="0.5" value="5" aria-label="Brush diameter in millimetres"><small>mm</small></label>
+      <div class="quick-tools-group">
+        <span class="quick-tools-label">HISTORY</span>
+        <button id="quickUndoButton" class="quick-tool-button" type="button" disabled>↶ Undo</button>
+        <button id="quickRedoButton" class="quick-tool-button" type="button" disabled>↷ Redo</button>
+      </div>
+      <div class="quick-tools-group quick-view-tools">
+        <span class="quick-tools-label">VIEW</span>
+        <button id="quickWindowTool" class="quick-tool-button" type="button">Window</button>
+        <button id="quickPanTool" class="quick-tool-button" type="button">Pan</button>
+        <button id="quickZoomTool" class="quick-tool-button" type="button">Zoom</button>
+        <button id="quickScrollTool" class="quick-tool-button" type="button">Scroll</button>
+        <button id="quickPointerTool" class="quick-tool-button" type="button" aria-pressed="false" title="Click a point in any view to synchronize the other planes">↖ Pointer</button>
+      </div>
+      <details class="quick-shortcuts">
+        <summary>Shortcuts</summary>
+        <button class="quick-shortcuts-backdrop" type="button" aria-label="Close keyboard shortcuts"></button>
+        <div class="quick-shortcuts-popover" role="dialog" aria-modal="true" aria-labelledby="quickShortcutsTitle">
+          <div class="quick-shortcuts-header">
+            <strong id="quickShortcutsTitle">Keyboard shortcuts</strong>
+            <button class="quick-shortcuts-close" type="button" aria-label="Close keyboard shortcuts" title="Close">×</button>
+          </div>
+          <span><kbd>B</kbd> Paint</span><span><kbd>E</kbd> Erase</span>
+          <span><kbd>W</kbd> Window</span><span><kbd>H</kbd> Pan</span>
+          <span><kbd>Z</kbd> Zoom</span><span><kbd>S</kbd> Scroll</span>
+          <span><kbd>←</kbd><kbd>→</kbd> Axial slice</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo</span><span><kbd>Ctrl</kbd>+<kbd>Y</kbd> Redo</span>
+          <span><kbd>[</kbd><kbd>]</kbd> Coronal</span><span><kbd>,</kbd><kbd>.</kbd> Sagittal</span>
+        </div>
+      </details>
+      <span class="quick-tools-hint">Select a structure in the left panel to edit it</span>
+    </nav>
+
+    <main class="workspace">
+      <aside class="control-panel">
+        <section class="panel-section study-section">
+          <div class="section-heading">
+            <div><span class="section-kicker">01 / SOURCE</span><h2>Study details</h2></div>
+          </div>
+          <p id="seriesInfo" class="series-info">Select a CT DICOM folder to begin.</p>
+          <div id="geometryInfo" class="geometry-info"></div>
+        </section>
+
+        <section class="panel-section display-section">
+          <div class="section-heading">
+            <div><span class="section-kicker">02 / VIEW</span><h2>Image display</h2></div>
+          </div>
+          <div class="field-grid">
+            <label class="field"><span>Window width</span><input id="windowWidth" type="number" value="400" inputmode="decimal"></label>
+            <label class="field"><span>Window level</span><input id="windowCenter" type="number" value="40" inputmode="decimal"></label>
+          </div>
+          <button id="applyWindow" class="button button-secondary button-full" type="button">Apply window / level</button>
+        </section>
+
+        <section class="panel-section segmentation-section">
+          <div class="section-heading">
+            <div><span class="section-kicker">03 / CONTOURS</span><h2>Structures</h2></div>
+          </div>
+          <div class="new-structure">
+            <label class="field"><span>Structure name</span><input id="segmentName" type="text" maxlength="64" value="Target" placeholder="e.g. Target"></label>
+            <button id="addSegmentButton" class="button button-primary button-full" type="button">＋ Add structure</button>
+          </div>
+          <div id="segmentList" class="segment-list" aria-live="polite"></div>
+          <div class="segment-metrics-controls">
+            <button id="calculateMetricsButton" class="button button-secondary button-full" type="button" disabled>Calculate 3D volume &amp; statistics</button>
+            <button id="interpolateContoursButton" class="button button-secondary button-full" type="button" disabled>Interpolate between segmented slices</button>
+            <p class="mpr-note">Interpolation is optional and derived from manually painted keyframe slices. It fills only gaps between keyframes on existing CT slices; review the result before export.</p>
+            <div id="segmentMetrics" class="segment-metrics" hidden aria-live="polite"></div>
+            <p class="mpr-note">Measurements use the original CT pixel grid and validated uniform slice spacing. Empty slices are counted as zero; no resampling is performed.</p>
+          </div>
+          <section id="importedStructuresPanel" class="imported-structures-panel" hidden aria-label="Imported RTSTRUCT reference structures">
+            <div class="imported-structures-heading">
+              <div><span class="tool-group-label">IMPORTED RTSTRUCT</span><strong id="importedRTStructLabel">Reference structures</strong></div>
+              <button id="clearImportedRTStruct" class="button button-quiet" type="button">Clear</button>
+            </div>
+            <p class="imported-structures-note">Imported contours can be edited on their source axial slices and included in a revised RTSTRUCT export. Changes remain local until exported.</p>
+            <div id="importedStructureList" class="segment-list" aria-live="polite"></div>
+          </section>
+          <div class="brush-control">
+            <label class="field"><span>Brush diameter (mm)</span><input id="brushSize" type="number" min="0.5" max="50" step="0.5" value="5"></label>
+          </div>
+          <div class="tool-group">
+            <span class="tool-group-label">DRAWING</span>
+            <div class="tool-grid">
+              <button id="paintTool" class="tool-button tool-selected" type="button">Paint</button>
+              <button id="eraseTool" class="tool-button" type="button">Erase</button>
+            </div>
+          </div>
+          <div class="tool-group">
+            <span class="tool-group-label">VIEW CONTROLS</span>
+            <div class="tool-grid">
+              <button id="windowTool" class="tool-button" type="button">Window</button>
+              <button id="panTool" class="tool-button" type="button">Pan</button>
+              <button id="zoomTool" class="tool-button" type="button">Zoom</button>
+              <button id="scrollTool" class="tool-button" type="button">Scroll</button>
+              <button id="pointerTool" class="tool-button" type="button" title="Click the axial image to synchronize coronal and sagittal views">Pointer / crosshair</button>
+            </div>
+          </div>
+          <div class="tool-group history-group">
+            <span class="tool-group-label">EDIT HISTORY</span>
+            <div class="tool-grid">
+              <button id="undoButton" class="tool-button" type="button">↶ Undo</button>
+              <button id="redoButton" class="tool-button" type="button">↷ Redo</button>
+            </div>
+            <button id="clearSegmentButton" class="button button-quiet button-full" type="button">Clear active structure</button>
+          </div>
+          <p class="research-warning"><strong>Research prototype</strong> RTSTRUCT export preserves original CT image references and patient LPS contour coordinates. Independently validate every exported DICOM file; not for clinical use.</p>
+        </section>
+      </aside>
+
+      <section class="viewer-panel" aria-label="CT image viewer">
+        <div class="viewer-toolbar">
+          <div class="viewer-title"><span class="viewer-live-dot"></span><div><span class="section-kicker">IMAGE VIEWPORT</span><h2>Axial view</h2></div></div>
+          <span class="orientation-tag">AXIAL <span>·</span> LPS</span>
+        </div>
+        <div id="axialViewport" class="viewport">
+          <canvas id="segmentationOverlay" aria-label="Segmentation drawing layer"></canvas>
+          <div class="viewport-empty" aria-hidden="true"><span class="empty-cross">＋</span><strong>CT viewport</strong><small>Load a DICOM CT study to display images</small></div>
+        </div>
+        <div class="viewer-footer">
+          <div class="slice-navigation">
+            <button id="previousSlice" class="nav-button" type="button" aria-label="Previous slice">‹</button>
+            <div class="slice-readout"><span class="slice-caption">CURRENT SLICE</span><strong id="slicePosition">— / —</strong></div>
+            <button id="nextSlice" class="nav-button" type="button" aria-label="Next slice">›</button>
+          </div>
+          <span class="viewer-hint">Use the scroll tool or mouse wheel to navigate slices</span>
+        </div>
+      </section>
+
+      <section class="mpr-panel" aria-label="Orthogonal multiplanar reconstruction">
+        <div class="mpr-heading">
+          <div><span class="section-kicker">MULTIPLANAR RECONSTRUCTION</span><h2>Orthogonal views</h2></div>
+          <span class="orientation-tag">SAME CT VOLUME</span>
+        </div>
+        <div class="mpr-grid">
+          <article class="mpr-view-card">
+            <h3>Coronal</h3>
+            <div id="coronalViewport" class="mpr-viewport"><span>Load CT to render coronal view</span></div>
+            <div class="mpr-navigation"><button id="coronalPrev" type="button" aria-label="Previous coronal slice">−</button><output id="coronalPosition">—</output><button id="coronalNext" type="button" aria-label="Next coronal slice">＋</button></div>
+          </article>
+          <article class="mpr-view-card">
+            <h3>Sagittal</h3>
+            <div id="sagittalViewport" class="mpr-viewport"><span>Load CT to render sagittal view</span></div>
+            <div class="mpr-navigation"><button id="sagittalPrev" type="button" aria-label="Previous sagittal slice">−</button><output id="sagittalPosition">—</output><button id="sagittalNext" type="button" aria-label="Next sagittal slice">＋</button></div>
+          </article>
+        </div>
+        <p class="mpr-note">Select Pointer / crosshair, then click a location in any of the three views to navigate the other planes using patient-space coordinates. Paint and erase remain separate axial editing tools. Segmentation drawing remains on the axial source-slice view.</p>
+      </section>
+    </main>
+
+
+    <section class="surface-review-panel" aria-labelledby="surfaceReviewTitle">
+      <div class="surface-review-heading">
+        <div><span class="section-kicker">3D STRUCTURE REVIEW</span><h2 id="surfaceReviewTitle">Voxel surface preview</h2></div>
+        <div class="surface-review-actions">
+          <button id="refresh3DSurface" class="button button-secondary" type="button" disabled>Build / refresh surface</button>
+          <button id="reset3DSurface" class="button button-quiet" type="button">Reset view</button>
+        </div>
+      </div>
+      <canvas id="segmentation3DCanvas" class="segmentation-3d-canvas" aria-label="Interactive three-dimensional voxel surface preview. Drag to rotate and use the mouse wheel to zoom."></canvas>
+      <div class="surface-review-footer">
+        <span id="surface3DStatus">Select a painted structure, then build its 3D preview.</span>
+        <span>Drag to rotate · Scroll to zoom</span>
+      </div>
+      <p class="mpr-note">This is an interactive voxel-surface review aid generated from the original CT grid. It is not a smoothed anatomical model or a DICOM closed-surface representation. Imported reference contours are not included in this preview.</p>
+    </section>
+
+    <div id="status" class="status-bar" role="status" aria-live="polite"><span class="status-dot"></span> Ready. Load a CT study to begin.</div>
+
+    <footer class="app-footer">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <h3>Medical Math</h3>
+          <p>Research &amp; Educational Prototype</p>
+        </div>
+        <div class="footer-developer">
+          <h4>Developed by</h4>
+          <p>Devjeet Dawn</p>
+          <div class="social-links">
+            <a href="https://github.com/devjeetdawn14" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://www.linkedin.com/in/devjeet-dawn-183b2026b/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 Devjeet Dawn. All rights reserved.</p>
+        <p>Project ID: MM-DEVJEET-2026</p>
+      </div>
+    </footer>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

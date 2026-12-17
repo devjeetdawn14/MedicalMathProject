@@ -20,7 +20,6 @@ Medical Math is an educational and research-oriented prototype for exploring med
 - **Treatment analysis:** DVH display, physical-dose statistics and quality indicators, custom Dₓ/Vₓ evaluation, full cumulative DVH-curve CSV export, target/OAR dose summaries, interactive axial/coronal/sagittal and WebGL2 3D dose views, display-only Target D95 scaling, session history, saved presets, run logs and saved-plan comparison. For imported structures with user-supplied positive AlphaX/BetaX values, the browser can derive research-only LQ BED and EQD2 DVH curves and metrics from the physical-dose DVH. This is not variable-RBE modelling or biological-effect optimization.
 - **Research workspace:** Local sessions, planning presets and calculation history stored by the backend; captured Octave output can be copied or downloaded from the in-page execution panel.
 - **Research support tools:** Read-only inventory of installed matRad machine files, discoverable dose engines, steering generators and biological model compatibility. A restricted same-grid arithmetic dose-preview sum is available for separate additive, non-patient-specific research contributions only; it does not perform DVF registration, phase-dose calculation or recalculate DVHs. The separate imported-CT synthetic 4D workflow uses matRad's own movement/DVF and dose accumulation functions.
-- **Desktop packaging (experimental):** Windows Electron shell with local-only frontend/API servers, a writable matRad source copy and startup checks for a separately installed GNU Octave 8.4.x runtime.
 
 GNU Octave and matRad support two separate calculation paths: the TG-119 demonstration workflow and an experimental imported CT + RTSTRUCT research workflow. The imported-case path has not completed end-to-end validation on a target-containing dataset.
 
@@ -161,7 +160,7 @@ Open `http://localhost:8080` in your browser.
 
 Use the project frontend server rather than a generic static server: it serves the UI and proxies browser `/api/*` requests to the backend on loopback. Keep both terminals open while using the application.
 
-For the local one-click browser launcher, run `Start-MedicalMath.bat` from the project root. It starts the backend and a loopback-only static frontend server, performs health checks, and opens the browser. Use `scripts/Stop-MedicalMath.ps1` to stop only the processes it recorded.
+For the local browser launcher, run `npm start` from the project root. It starts the backend and same-origin frontend/API proxy, performs readiness checks, and prints the browser URL. Press `Ctrl+C` to stop both services. Alternatively, use `Start-MedicalMath.bat` on Windows and `scripts/Stop-MedicalMath.ps1` to stop the recorded processes.
 
 ## Tracked matRad workflow scripts
 
@@ -196,28 +195,6 @@ The planning configuration is written to the same runtime scripts directory. Num
 Workspace records are stored locally under `backend/data/workspace/` and are excluded from Git.
 
 
-## Experimental Windows desktop application
-
-The repository includes an Electron wrapper for the same local research workstation. It is an optional desktop shell; it does not replace GNU Octave or the matRad computation engine.
-
-Requirements: Windows x64, Node.js/npm for building, GNU Octave 8.4.x installed locally, and the matRad submodule. The installer bundles the application and matRad source but **does not bundle GNU Octave**. At launch, the app checks the Octave executable and copies matRad source into Electron's writable user-data folder, leaving matRad's generated `userdata/` results outside the packaged application.
-
-Development from the repository root:
-
-~~~powershell
-git submodule update --init --recursive
-npm install
-npm run desktop:dev
-~~~
-
-Build the Windows NSIS installer on a Windows x64 machine:
-
-~~~powershell
-npm run desktop:build:win
-~~~
-
-The installer is written to `release/`. See [desktop/README.md](desktop/README.md) for runtime, security and data-location details. The desktop build still requires local acceptance testing before distribution.
-
 ## Validation and limitations
 
 The Research Support Tools batch (PR #21) is merged into `main`. The audited 156-entry feature inventory and the separate deployment boundary are documented in [Feature Scope Audit](docs/FEATURE_SCOPE_AUDIT.md), [Release Readiness](docs/RELEASE_READINESS.md) and [Deployment Readiness](docs/DEPLOYMENT_READINESS.md).
@@ -234,7 +211,6 @@ The Research Support Tools batch (PR #21) is merged into `main`. The audited 156
 - Photon LQ effect/BED outputs are derived from reviewed AlphaX/BetaX values. Photon reference RBE is 1.0, so photon variable-RBE optimization is not enabled.
 - Optional synthetic 4D is limited to photon physical-dose research calculations. It is not measured patient motion, measured 4D CT, robust-motion optimization or clinical deformable-dose validation.
 - The optional synthetic 4D mode is not a measured patient motion model, measured 4D CT workflow, robust-motion optimization or clinical deformable-dose validation. Local Octave acceptance remains required.
-- The Electron desktop wrapper and PowerShell launcher are experimental and require local Windows acceptance testing.
 - Functionality depends on the local Octave installation, matRad version, installed dependencies and supported input data.
 
 Medical Math is **not a certified or clinically validated medical device**. It must not be used for diagnosis, clinical treatment planning, treatment decisions or actual patient treatment. All outputs require independent scientific and dosimetric validation before any clinical interpretation.

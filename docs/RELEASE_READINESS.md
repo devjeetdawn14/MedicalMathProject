@@ -49,10 +49,9 @@ The original inventory has 156 retained entries; features 57 and 58 remain exclu
 | Code path present in the current app or invoked matRad workflow | 152 |
 | Partial, safe research-only base-data/profile management | 2 |
 | MATLAB GUI — not part of the browser product | 1 |
-| Optional Electron distribution — Windows installer acceptance pending | 1 |
 | **Total** | **156** |
 
-“Code path present” is not a claim that every upstream algorithm, machine/model combination or catalogue item has an independent end-to-end test. Features 148 and 149 provide non-destructive staging/draft profiles, not editing, calibration or commissioning. Feature 150 is out of scope because the product is a browser application. Feature 158 is optional for website delivery.
+“Code path present” is not a claim that every upstream algorithm, machine/model combination or catalogue item has an independent end-to-end test. Features 148 and 149 provide non-destructive staging/draft profiles, not editing, calibration or commissioning. Feature 150 is out of scope because the product is a browser application. The former optional desktop-wrapper workstream has been removed; browser delivery is the sole supported application interface.
 
 The overall project estimate remains **88% provisional**. It is a separate project-level estimate, not a percentage calculated from the 156 catalogue rows.
 
@@ -68,7 +67,7 @@ npm run check
 npm test
 ~~~
 
-Then verify the local backend/frontend, TG-119 and CORT runs, imported photon/particle paths using suitable de-identified datasets, model-specific biology against independent research references, dose visualization/grid geometry, research-support tools, and optional synthetic 4D provenance. Run the Electron Windows installer check only if desktop distribution is required.
+Then verify the local backend/frontend, TG-119 and CORT runs, imported photon/particle paths using suitable de-identified datasets, model-specific biology against independent research references, dose visualization/grid geometry, research-support tools, and optional synthetic 4D provenance. Verify the browser frontend/API and the complete research calculation workflows.
 
 ## Explicit limitations
 
@@ -78,7 +77,6 @@ Then verify the local backend/frontend, TG-119 and CORT runs, imported photon/pa
 - LET reporting, measured 4D CT, measured patient motion, robust-motion optimization and general deformable dose mapping are not enabled.
 - Physical machine data editing/calibration/commissioning and biological kernel editing/commissioning are not provided.
 - MATLAB desktop GUI support is not part of the browser application.
-- Electron does not bundle GNU Octave.
 - Medical Math is not a certified or clinically validated medical device. Use de-identified research data only. Do not use it for diagnosis, prescription, clinical planning, treatment decisions or dose delivery. Independent scientific and dosimetric validation is required before clinical interpretation.
 
 ## Deployment boundary

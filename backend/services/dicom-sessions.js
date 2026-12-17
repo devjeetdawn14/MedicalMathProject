@@ -593,6 +593,7 @@ module.exports = {
     storeDicomFile,
     importSession,
     getSessionSummary,
+    saveStructureRoles,
     runPatientPlan,
     getPatientPlanResults,
     deleteSession

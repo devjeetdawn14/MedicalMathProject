@@ -18,6 +18,16 @@ const MAX_CT_FILES = 2000;
 const MAX_SESSION_BYTES = 1024 * 1024 * 1024;
 const activeImports = new Set();
 
+function normalizeImportedStructures(value) {
+    if (Array.isArray(value)) {
+        return value.filter(item => item && typeof item === "object" && !Array.isArray(item));
+    }
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+        return [value];
+    }
+    return [];
+}
+
 function assertSessionId(sessionId) {
     if (typeof sessionId !== "string" || !SESSION_PATTERN.test(sessionId)) {
         const error = new Error("Invalid DICOM import session identifier.");
@@ -353,9 +363,7 @@ async function saveStructureRoles(sessionId, submittedRoles) {
         throw error;
     }
 
-    const structures = Array.isArray(state.summary.structures)
-        ? state.summary.structures
-        : [];
+    const structures = normalizeImportedStructures(state.summary.structures);
 
     if (!structures.length) {
         const error = new Error("The imported dataset contains no structures to review.");
@@ -492,7 +500,7 @@ async function runPatientPlan(sessionId, planConfig, runPatientMatRad) {
 
     const targetRoles = state.roleReview.roles.filter(item => item.role === "TARGET");
     for (const target of targetRoles) {
-        const structure = state.summary.structures.find(
+        const structure = normalizeImportedStructures(state.summary.structures).find(
             item => String(item.name || "").trim() === String(target.name || "").trim()
         );
         if (!structure || !(Number(structure.voxelCount) > 0)) {

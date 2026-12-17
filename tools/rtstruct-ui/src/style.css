@@ -492,7 +492,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .segment-metric-row:last-child { border-bottom: 0; }
 .segment-metric-row span { color: #75848e; flex: 0 0 38%; }
 .segment-metric-row strong { color: #344f60; text-align: right; font-size: 10px; overflow-wrap: anywhere; }
-\n
+
+
 /* Dedicated interactive 3D voxel-surface review */
 .surface-review-panel {
   width: min(100% - 32px, 1704px);

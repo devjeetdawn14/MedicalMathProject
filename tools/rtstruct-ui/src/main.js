@@ -55,7 +55,8 @@ let importedEditStructureId = null;
 let activeImportedVertex = null;
 let selectedImportedContour = null;
 let overlayCanvas;
-let overlayContext;\nlet voxelSurfaceRenderer;
+let overlayContext;
+let voxelSurfaceRenderer;
 
 const renderingEngineId = 'RTSTRUCT_ENGINE';
 const viewportId = 'RTSTRUCT_AXIAL';
@@ -105,7 +106,9 @@ async function initialize() {
 
   viewport = renderingEngine.getViewport(viewportId);
   overlayCanvas = $('segmentationOverlay');
-  overlayContext = overlayCanvas.getContext('2d');\n  voxelSurfaceRenderer = createVoxelSurfaceRenderer($('segmentation3DCanvas'));\n  new ResizeObserver(() => voxelSurfaceRenderer?.resize()).observe($('segmentation3DCanvas'));
+  overlayContext = overlayCanvas.getContext('2d');
+  voxelSurfaceRenderer = createVoxelSurfaceRenderer($('segmentation3DCanvas'));
+  new ResizeObserver(() => voxelSurfaceRenderer?.resize()).observe($('segmentation3DCanvas'));
   resizeSegmentationOverlay();
   setDrawingMode('paint');
   new ResizeObserver(resizeSegmentationOverlay).observe($('axialViewport'));
@@ -1256,7 +1259,8 @@ $('reset3DSurface')?.addEventListener('click', () => {
   voxelSurfaceRenderer?.reset();
   setStatus('3D surface camera reset.');
 });
-\n$('calculateMetricsButton')?.addEventListener('click', calculateActiveSegmentMetrics);
+
+$('calculateMetricsButton')?.addEventListener('click', calculateActiveSegmentMetrics);
 
 $('interpolateContoursButton')?.addEventListener('click', () => {
   const segment = segmentation.activeSegment();

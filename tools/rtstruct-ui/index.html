@@ -203,6 +203,23 @@
       </section>
     </main>
 
+
+    <section class="surface-review-panel" aria-labelledby="surfaceReviewTitle">
+      <div class="surface-review-heading">
+        <div><span class="section-kicker">3D STRUCTURE REVIEW</span><h2 id="surfaceReviewTitle">Voxel surface preview</h2></div>
+        <div class="surface-review-actions">
+          <button id="refresh3DSurface" class="button button-secondary" type="button" disabled>Build / refresh surface</button>
+          <button id="reset3DSurface" class="button button-quiet" type="button">Reset view</button>
+        </div>
+      </div>
+      <canvas id="segmentation3DCanvas" class="segmentation-3d-canvas" aria-label="Interactive three-dimensional voxel surface preview. Drag to rotate and use the mouse wheel to zoom."></canvas>
+      <div class="surface-review-footer">
+        <span id="surface3DStatus">Select a painted structure, then build its 3D preview.</span>
+        <span>Drag to rotate · Scroll to zoom</span>
+      </div>
+      <p class="mpr-note">This is an interactive voxel-surface review aid generated from the original CT grid. It is not a smoothed anatomical model or a DICOM closed-surface representation. Imported reference contours are not included in this preview.</p>
+    </section>
+
     <div id="status" class="status-bar" role="status" aria-live="polite"><span class="status-dot"></span> Ready. Load a CT study to begin.</div>
 
     <footer class="app-footer">

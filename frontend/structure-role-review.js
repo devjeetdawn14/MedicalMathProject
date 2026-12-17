@@ -132,6 +132,19 @@
         }
     }
 
+    function normalizeStructures(value) {
+        // The DICOM import API historically returned a single ROI as an object,
+        // while multi-ROI imports return an array. Normalize both shapes so a
+        // valid one-structure case is not incorrectly treated as empty.
+        if (Array.isArray(value)) {
+            return value.filter(item => item && typeof item === "object");
+        }
+        if (value && typeof value === "object") {
+            return [value];
+        }
+        return [];
+    }
+
     function render(summary, roleReview, sessionId, patientPlan = null) {
         activeSessionId = sessionId || null;
         activeSummary = summary || null;
@@ -139,9 +152,7 @@
         activePatientPlan = patientPlan || null;
         list.replaceChildren();
 
-        const structures = Array.isArray(summary?.structures)
-            ? summary.structures
-            : [];
+        const structures = normalizeStructures(summary?.structures);
 
         if (!sessionId || !structures.length) {
             panel.hidden = true;

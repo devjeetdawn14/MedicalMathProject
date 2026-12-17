@@ -6,6 +6,7 @@ import { validateRTStructDataSet } from './rtstruct-validation.js';
 import { createRTStructBlob } from './rtstruct-export.js';
 import { moveContourVertex, deleteContour, validateEditableContour } from './rtstruct-contour-edit.js';
 import { masksToPatientContours } from './rtstruct-contours.js';
+import { createVoxelSurfaceRenderer } from './voxel-surface.js';
 import {
   initializeOrthogonalMPR,
   scrollMPRViewport,
@@ -55,6 +56,7 @@ let activeImportedVertex = null;
 let selectedImportedContour = null;
 let overlayCanvas;
 let overlayContext;
+let voxelSurfaceRenderer;
 
 const renderingEngineId = 'RTSTRUCT_ENGINE';
 const viewportId = 'RTSTRUCT_AXIAL';
@@ -105,6 +107,8 @@ async function initialize() {
   viewport = renderingEngine.getViewport(viewportId);
   overlayCanvas = $('segmentationOverlay');
   overlayContext = overlayCanvas.getContext('2d');
+  voxelSurfaceRenderer = createVoxelSurfaceRenderer($('segmentation3DCanvas'));
+  new ResizeObserver(() => voxelSurfaceRenderer?.resize()).observe($('segmentation3DCanvas'));
   resizeSegmentationOverlay();
   setDrawingMode('paint');
   new ResizeObserver(resizeSegmentationOverlay).observe($('axialViewport'));
@@ -425,6 +429,8 @@ async function loadDicomFolder(files) {
     // current work if loading or validation fails.
     segmentation = createSegmentationModel();
     importedRTStruct = null;
+    voxelSurfaceRenderer?.clear();
+    if ($('surface3DStatus')) $('surface3DStatus').textContent = 'New CT study loaded. Select a structure to build its preview.';
     refreshSegmentList();
     refreshImportedStructureList();
 
@@ -1002,6 +1008,8 @@ function refreshSegmentList() {
     select.title = 'Select and rename structure';
     select.addEventListener('click', () => {
       segmentation.selectSegment(segment.id);
+      voxelSurfaceRenderer?.clear();
+      if ($('surface3DStatus')) $('surface3DStatus').textContent = `Selected ${segment.name}. Build its 3D preview when ready.`;
       const renamed = window.prompt('Structure name', segment.name);
       if (renamed !== null) segmentation.renameSegment(segment.id, renamed);
       refreshSegmentList();
@@ -1231,6 +1239,30 @@ function finishStroke() {
 
 $("segmentationOverlay")?.addEventListener('pointerup', finishStroke);
 $("segmentationOverlay")?.addEventListener('pointercancel', finishStroke);
+
+
+function refreshActive3DSurface() {
+  const segment = segmentation.activeSegment();
+  if (!segment || !loadedGeometry.length || !voxelSurfaceRenderer) {
+    setStatus('Load a CT series and select a painted structure before building the 3D preview.');
+    return;
+  }
+  try {
+    const masks = segmentation.rasterizeSegment(segment.id, loadedGeometry);
+    const result = voxelSurfaceRenderer.update(masks, loadedGeometry, segment.color);
+    $('surface3DStatus').textContent = `${segment.name} · ${result.voxelCount.toLocaleString()} voxels · ${result.faceCount.toLocaleString()} exposed faces`;
+    setStatus(`3D voxel surface updated for "${segment.name}". The original CT grid was preserved.`);
+  } catch (error) {
+    $('surface3DStatus').textContent = error.message;
+    setStatus(`3D surface preview unavailable: ${error.message}`);
+  }
+}
+
+$('refresh3DSurface')?.addEventListener('click', refreshActive3DSurface);
+$('reset3DSurface')?.addEventListener('click', () => {
+  voxelSurfaceRenderer?.reset();
+  setStatus('3D surface camera reset.');
+});
 
 $('calculateMetricsButton')?.addEventListener('click', calculateActiveSegmentMetrics);
 

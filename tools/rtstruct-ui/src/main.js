@@ -429,6 +429,8 @@ async function loadDicomFolder(files) {
     // current work if loading or validation fails.
     segmentation = createSegmentationModel();
     importedRTStruct = null;
+    voxelSurfaceRenderer?.clear();
+    if ($('surface3DStatus')) $('surface3DStatus').textContent = 'New CT study loaded. Select a structure to build its preview.';
     refreshSegmentList();
     refreshImportedStructureList();
 
@@ -1006,6 +1008,8 @@ function refreshSegmentList() {
     select.title = 'Select and rename structure';
     select.addEventListener('click', () => {
       segmentation.selectSegment(segment.id);
+      voxelSurfaceRenderer?.clear();
+      if ($('surface3DStatus')) $('surface3DStatus').textContent = `Selected ${segment.name}. Build its 3D preview when ready.`;
       const renamed = window.prompt('Structure name', segment.name);
       if (renamed !== null) segmentation.renameSegment(segment.id, renamed);
       refreshSegmentList();

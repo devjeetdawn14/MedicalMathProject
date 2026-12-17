@@ -2,8 +2,11 @@
  * Convert binary masks on the original CT pixel grid into planar RTSTRUCT
  * contour loops. Coordinates are emitted in DICOM patient LPS millimetres.
  *
- * This module deliberately rejects ambiguous diagonal-touch topology rather
- * than guessing how separate regions should be connected.
+ * At a grid vertex shared only by diagonal foreground pixels, the boundary
+ * has more than one possible continuation. We resolve that ambiguity with a
+ * deterministic right-hand rule: keep foreground on the right and take the
+ * tightest right turn. This traces diagonal-touching pixels as separate
+ * simple contours without altering, dilating, or resampling the source mask.
  */
 const finiteVector = (value, length) =>
   Array.isArray(value) && value.length === length && value.every(Number.isFinite);
@@ -77,14 +80,29 @@ export function traceMaskContours(mask, rows, columns) {
     if (!outgoing.has(key)) outgoing.set(key,[]);
     outgoing.get(key).push(edge);
   }
-  for (const [vertex, list] of outgoing) {
-    if (list.length !== 1) {
-      throw new Error(`Ambiguous mask topology at grid vertex ${vertex}; separate diagonal-touching regions before export.`);
-    }
-  }
-
   const remaining = new Set(edges.keys());
   const loops=[];
+  const turnRank = (incoming, outgoing) => {
+    // Directions are [row, column], with row increasing down the image.
+    // Positive angular change is therefore a clockwise/right turn.
+    const angle = (direction) => Math.atan2(direction[0], direction[1]);
+    const twoPi = Math.PI * 2;
+    const delta = (angle(outgoing) - angle(incoming) + twoPi) % twoPi;
+    // Prefer right, straight, left, then reversal. The rightmost continuation
+    // keeps diagonally touching foreground pixels as separate components.
+    const ranks = [Math.PI / 2, 0, Math.PI * 1.5, Math.PI];
+    let best = 0;
+    let bestDistance = Infinity;
+    for (let i = 0; i < ranks.length; i++) {
+      const distance = Math.abs(delta - ranks[i]);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
+  };
+
   while (remaining.size) {
     const firstKey=remaining.values().next().value;
     const first=edges.get(firstKey);
@@ -95,10 +113,17 @@ export function traceMaskContours(mask, rows, columns) {
       remaining.delete(edgeKey(edge.a,edge.b));
       points.push(edge.b);
       if (edge.b[0]===first.a[0] && edge.b[1]===first.a[1]) break;
-      const candidates=outgoing.get(edge.b.join(',')) || [];
-      if (candidates.length!==1 || !remaining.has(edgeKey(candidates[0].a,candidates[0].b))) {
+      const candidates=(outgoing.get(edge.b.join(',')) || [])
+        .filter((candidate) => remaining.has(edgeKey(candidate.a,candidate.b)));
+      if (!candidates.length) {
         throw new Error('Mask boundary did not form a simple closed contour.');
       }
+      const incoming = [edge.b[0] - edge.a[0], edge.b[1] - edge.a[1]];
+      candidates.sort((left, right) => {
+        const leftDirection = [left.b[0] - left.a[0], left.b[1] - left.a[1]];
+        const rightDirection = [right.b[0] - right.a[0], right.b[1] - right.a[1]];
+        return turnRank(incoming, leftDirection) - turnRank(incoming, rightDirection);
+      });
       edge=candidates[0];
       if (++guard > edges.size) throw new Error('Mask contour tracing exceeded its safety limit.');
     }
